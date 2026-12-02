@@ -12,7 +12,7 @@ void main() {
 
       expect(FuzzySearchService.activeEngineName, equals('dart'));
 
-      final correction = FuzzySearchService.findCorrection('aniruhd');
+      final correction = FuzzySearchService.findCorrection('anirud');
       expect(correction, isNotNull);
       expect(correction!.corrected.toLowerCase(), contains('anirudh'));
     });

@@ -100,3 +100,41 @@ jobs:
         working-directory: mobile
         # golden snapshots are opt-in until baselines are committed
         run: flutter test --exclude-tags golden
+
+  rust-core:
+    name: Rust Core (Tests & WASM Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust Dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust_core/target/
+          key: ${{ runner.os }}-rust-ci-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-ci-
+
+      - name: Run Rust Unit & DSP Tests
+        working-directory: rust_core
+        run: cargo test
+
+      - name: Check Rust WASM Target Compilation
+        working-directory: rust_core
+        run: cargo check --target wasm32-unknown-unknown --features wasm
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+
+      - name: Build WASM Module
+        working-directory: rust_core
+        run: wasm-pack build --target web --release -- --features wasm

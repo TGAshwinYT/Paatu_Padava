@@ -8,6 +8,8 @@ import { getValidImage } from '../utils/imageUtils';
 import { useAuth } from '../context/AuthContext';
 import { Music, Trash2, Play, MoreVertical, Edit2, ArrowLeft, Clock } from 'lucide-react';
 import { useAudio } from '../context/AudioContext';
+import LocalSearchInput from '../components/LocalSearchInput';
+import { useLocalTrackSearch } from '../hooks/useLocalTrackSearch';
 
 const formatDuration = (secs?: number) => {
   if (!secs || isNaN(secs) || secs <= 0) return '3:45';
@@ -20,6 +22,7 @@ const PlaylistDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [songs, setSongs] = useState<Song[]>([]);
+  const { localQuery, setLocalQuery, filteredItems: filteredSongs } = useLocalTrackSearch(songs);
   const [playlistTitle, setPlaylistTitle] = useState('Playlist');
   const [playlistCover, setPlaylistCover] = useState<string | null>(null);
   const [playlistDescription, setPlaylistDescription] = useState<string | null>(null);
@@ -316,8 +319,11 @@ const PlaylistDetail: React.FC = () => {
             </div>
 
             {/* Song Rows */}
+            <div className="mb-3">
+              <LocalSearchInput value={localQuery} onChange={setLocalQuery} placeholder="Filter playlist tracks..." />
+            </div>
             <div className="flex flex-col space-y-1">
-              {songs.map((song, index) => {
+              {filteredSongs.map((song, index) => {
                 const isCurrent = currentTrack?.id === song.id;
                 const isTrackPlaying = isCurrent && isPlaying;
 

@@ -3,11 +3,15 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import '../platform/audio_platform.dart';
+import 'dsp/rust_dsp_service.dart';
 import 'settings_manager.dart';
 
 import 'package:paatu_padava_mobile/services/app_logger.dart';
 
 class EqualizerService {
+  static bool get useRustDsp => RustDspService.useRustDsp;
+  static set useRustDsp(bool value) => RustDspService.useRustDsp = value;
+
   static const MethodChannel _channel = MethodChannel('com.tamilgaming.paatupadava/equalizer');
 
   static int? _activeSessionId;
@@ -231,6 +235,10 @@ class EqualizerService {
     final clamped = factor.clamp(0.0, 1.0);
     _vocalAttenuation = clamped;
 
+    if (RustDspService.useRustDsp) {
+      await RustDspService.setKaraokeStrength(clamped);
+    }
+
     if (_isDspAvailable) {
       isDspActiveNotifier.value = clamped > 0.0;
       if (clamped == 0.0 || clamped == 1.0) {
@@ -272,6 +280,9 @@ class EqualizerService {
   /// Converts dB gains (-10.0 to +10.0 dB) to millibels (-1000 to +1000 mB) and sends to native.
   /// When native DSP is active, preserves clean baseline EQ without artificial mid scoops.
   static Future<void> applyCurrentBands() async {
+    if (RustDspService.useRustDsp) {
+      await RustDspService.setEqGains(SettingsManager.eqBands);
+    }
     if (defaultTargetPlatform != TargetPlatform.android) return;
     if (_activeSessionId == null || _activeSessionId == 0) return;
     try {

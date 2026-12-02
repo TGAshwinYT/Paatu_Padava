@@ -6,6 +6,8 @@ import { getLikedSongs } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useAudio } from '../context/AudioContext';
 import { Heart, Play, Pause, Shuffle, Sparkles, Compass } from 'lucide-react';
+import LocalSearchInput from '../components/LocalSearchInput';
+import { useLocalTrackSearch } from '../hooks/useLocalTrackSearch';
 
 const LikedSongs = () => {
   const [songs, setSongs] = useState<Song[]>([]);
@@ -13,6 +15,7 @@ const LikedSongs = () => {
   const { user } = useAuth();
   const { playContext, currentTrack, isPlaying, togglePlay } = useAudio();
   const navigate = useNavigate();
+  const { localQuery, setLocalQuery, filteredItems: filteredSongs } = useLocalTrackSearch(songs);
 
   useEffect(() => {
     const fetchLiked = async () => {
@@ -115,15 +118,18 @@ const LikedSongs = () => {
 
       {/* Song Grid */}
       {songs.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-          {songs.map(song => (
-            <SongCard 
+        <div className="flex flex-col gap-4">
+          <LocalSearchInput value={localQuery} onChange={setLocalQuery} placeholder="Filter liked songs..." />
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+            {filteredSongs.map(song => (
+              <SongCard 
               key={song.id} 
               song={song} 
               isInitiallyLiked={true} 
               context={songs}
             />
           ))}
+          </div>
         </div>
       ) : (
         <div className="text-neutral-400 text-center mt-16 flex flex-col items-center justify-center py-12 border border-dashed border-white/10 rounded-2xl">

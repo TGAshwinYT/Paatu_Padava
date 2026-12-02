@@ -32,4 +32,6 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
           script: cd mobile && flutter test integration_test/app_smoke_test.dart

@@ -54,6 +54,13 @@ abstract class RustLibApi {
     required String query,
     required int limit,
   });
+  void crateApiDspSetEqGains({required List<double> gainsDb});
+  void crateApiDspSetKaraokeStrength({required double strength});
+  void crateApiDspSetPreampDb({required double preampDb});
+  List<double> crateApiDspProcessInterleavedF32({
+    required List<double> samples,
+    required int sampleRate,
+  });
 }
 
 class _RustLibApiImpl implements RustLibApi {
@@ -71,6 +78,37 @@ class _RustLibApiImpl implements RustLibApi {
   }) {
     throw UnimplementedError(
       'Run flutter_rust_bridge_codegen generate to bind crateApiFuzzySearch.',
+    );
+  }
+
+  @override
+  void crateApiDspSetEqGains({required List<double> gainsDb}) {
+    throw UnimplementedError(
+      'Run flutter_rust_bridge_codegen generate to bind crateApiDspSetEqGains.',
+    );
+  }
+
+  @override
+  void crateApiDspSetKaraokeStrength({required double strength}) {
+    throw UnimplementedError(
+      'Run flutter_rust_bridge_codegen generate to bind crateApiDspSetKaraokeStrength.',
+    );
+  }
+
+  @override
+  void crateApiDspSetPreampDb({required double preampDb}) {
+    throw UnimplementedError(
+      'Run flutter_rust_bridge_codegen generate to bind crateApiDspSetPreampDb.',
+    );
+  }
+
+  @override
+  List<double> crateApiDspProcessInterleavedF32({
+    required List<double> samples,
+    required int sampleRate,
+  }) {
+    throw UnimplementedError(
+      'Run flutter_rust_bridge_codegen generate to bind crateApiDspProcessInterleavedF32.',
     );
   }
 }

@@ -28,6 +28,6 @@ abstract class FuzzyEngine {
   bool get isAvailable;
 
   Future<bool> init();
-  int buildIndex(List<FuzzyCatalogEntry> entries);
+  Future<int> buildIndex(List<FuzzyCatalogEntry> entries);
   List<FuzzyEngineHit> search(String query, {int limit = 10});
 }

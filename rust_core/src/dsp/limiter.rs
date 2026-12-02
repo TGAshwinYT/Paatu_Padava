@@ -35,7 +35,7 @@ impl SoftLimiter {
         let limited = if abs_v <= 0.85 {
             driven
         } else {
-            let excess = (abs_v - 0.85) / (1.0 - 0.85).max(0.01);
+            let excess = (abs_v - 0.85) / (1.0_f32 - 0.85).max(0.01);
             let soft = 0.85 + (self.ceiling - 0.85) * excess.tanh();
             soft.copysign(driven)
         };

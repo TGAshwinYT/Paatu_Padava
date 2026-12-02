@@ -33,7 +33,7 @@ void main() {
     test('DartFuzzyEngine builds index and ranks typo queries', () async {
       final engine = DartFuzzyEngine();
       await engine.init();
-      final count = engine.buildIndex(const [
+      final count = await engine.buildIndex(const [
         FuzzyCatalogEntry(id: '1', text: 'Anirudh Ravichander'),
         FuzzyCatalogEntry(id: '2', text: 'A.R. Rahman'),
         FuzzyCatalogEntry(id: '3', text: 'Hukum'),

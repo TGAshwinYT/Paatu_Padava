@@ -53,6 +53,11 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Build Rust Core for Android (16 KB NDK r28+)
+        uses: ./.github/actions/build-rust-android
+        with:
+          abis: 'arm64-v8a,armeabi-v7a'
+
       - name: Get Dependencies
         working-directory: mobile
         run: flutter pub get
@@ -223,6 +228,13 @@ jobs:
       - name: Install Dependencies
         working-directory: mobile
         run: flutter pub get
+
+      - name: Build Rust Core XCFramework for iOS
+        uses: ./.github/actions/build-rust-ios
+
+      - name: Install CocoaPods Dependencies
+        working-directory: mobile/ios
+        run: pod install --repo-update
 
       - name: Build Unsigned iOS IPA
         working-directory: mobile

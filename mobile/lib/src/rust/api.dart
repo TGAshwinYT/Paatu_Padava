@@ -1,9 +1,5 @@
-// Dart API surface mirroring `rust_core/src/api.rs`.
-//
-// When `flutter_rust_bridge_codegen generate` is executed, this file is
-// regenerated from `rust_core/src/api.rs`. Until codegen runs in CI or
-// locally with Rust installed, this provides the exact typed FFI contract
-// and safe library-loading failure behavior.
+// Dart API surface matching `rust_core/src/api.rs` until overwritten by
+// `flutter_rust_bridge_codegen generate` (v2.13.0).
 import 'frb_generated.dart';
 
 class CatalogEntryInput {
@@ -28,7 +24,7 @@ class FuzzySearchHit {
   });
 }
 
-int buildCatalogIndex({required List<CatalogEntryInput> entries}) =>
+Future<int> buildCatalogIndex({required List<CatalogEntryInput> entries}) =>
     RustLib.instance.api.crateApiBuildCatalogIndex(entries: entries);
 
 List<FuzzySearchHit> fuzzySearch({
@@ -36,19 +32,3 @@ List<FuzzySearchHit> fuzzySearch({
   required int limit,
 }) =>
     RustLib.instance.api.crateApiFuzzySearch(query: query, limit: limit);
-
-void dspSetEqGains({required List<double> gainsDb}) =>
-    RustLib.instance.api.crateApiDspSetEqGains(gainsDb: gainsDb);
-
-void dspSetKaraokeStrength({required double strength}) =>
-    RustLib.instance.api.crateApiDspSetKaraokeStrength(strength: strength);
-
-void dspSetPreampDb({required double preampDb}) =>
-    RustLib.instance.api.crateApiDspSetPreampDb(preampDb: preampDb);
-
-List<double> dspProcessInterleavedF32({
-  required List<double> samples,
-  required int sampleRate,
-}) =>
-    RustLib.instance.api
-        .crateApiDspProcessInterleavedF32(samples: samples, sampleRate: sampleRate);

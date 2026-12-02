@@ -1,10 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   indexLocalCatalog,
   initWasmSearch,
   isWasmReady,
   resetWasmSearchForTest,
   searchLocalTracks,
+  setWasmModuleForTest,
 } from '../wasmSearch';
 
 interface TestTrack {
@@ -40,6 +41,25 @@ describe('wasmSearch service (WASM + JS fallback)', () => {
     );
     expect(hits).toHaveLength(1);
     expect(hits[0].id).toBe('3');
+  });
+
+  it('indexes once per item array and queries WASM without rebuilding per keystroke', () => {
+    const initSpy = vi.fn(() => SAMPLE_TRACKS.length);
+    const searchSpy = vi.fn(() => [{ id: '1', score: 0.99 }]);
+    setWasmModuleForTest({
+      init_catalog_index: initSpy,
+      fuzzy_search_wasm: searchSpy,
+    });
+
+    const r1 = searchLocalTracks(SAMPLE_TRACKS, 'huk', (t) => t.id, (t) => t.title);
+    const r2 = searchLocalTracks(SAMPLE_TRACKS, 'huku', (t) => t.id, (t) => t.title);
+    const r3 = searchLocalTracks(SAMPLE_TRACKS, 'hukum', (t) => t.id, (t) => t.title);
+
+    expect(initSpy).toHaveBeenCalledTimes(1);
+    expect(searchSpy).toHaveBeenCalledTimes(3);
+    expect(r1[0].id).toBe('1');
+    expect(r2[0].id).toBe('1');
+    expect(r3[0].id).toBe('1');
   });
 
   it('returns all items when query is blank', () => {

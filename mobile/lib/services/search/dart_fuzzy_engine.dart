@@ -27,7 +27,7 @@ class DartFuzzyEngine implements FuzzyEngine {
   static String _normKey(String s) => s.toLowerCase().replaceAll(_wordSplitRegex, '');
 
   @override
-  int buildIndex(List<FuzzyCatalogEntry> entries) {
+  Future<int> buildIndex(List<FuzzyCatalogEntry> entries) async {
     final nextBk = BkTree<String>();
     final nextSym = SymSpell(maxEditDistance: 2);
     final nextTri = TrigramIndex<String>();

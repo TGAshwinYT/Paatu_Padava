@@ -1,3 +1,7 @@
+import 'dart:io';
+
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
+
 import '../../src/rust/api.dart';
 import '../../src/rust/frb_generated.dart';
 import '../app_logger.dart';
@@ -19,7 +23,10 @@ class RustFuzzyEngine implements FuzzyEngine {
     if (_initAttempted) return _available;
     _initAttempted = true;
     try {
-      await RustLib.init();
+      final externalLib = Platform.isIOS
+          ? ExternalLibrary.process(iKnowHowToUseIt: true)
+          : null;
+      await RustLib.init(externalLibrary: externalLib);
       _available = true;
     } catch (e) {
       _available = false;
@@ -32,7 +39,7 @@ class RustFuzzyEngine implements FuzzyEngine {
   }
 
   @override
-  int buildIndex(List<FuzzyCatalogEntry> entries) {
+  Future<int> buildIndex(List<FuzzyCatalogEntry> entries) async {
     if (!_available) {
       throw StateError('RustFuzzyEngine is not available.');
     }

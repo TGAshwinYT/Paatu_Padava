@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { initWasmSearch, isWasmReady, searchLocalTracks } from '../services/wasmSearch';
+import {
+  ensureItemsIndexed,
+  initWasmSearch,
+  isWasmReady,
+  searchLocalTracks,
+} from '../services/wasmSearch';
 
 export interface LocalTrackLike {
   id?: string | number;
@@ -9,6 +14,14 @@ export interface LocalTrackLike {
   primaryArtists?: string;
   album?: string;
 }
+
+const getTrackId = <T extends LocalTrackLike>(item: T, idx: number) =>
+  String(item.id ?? idx);
+
+const getTrackText = <T extends LocalTrackLike>(item: T) =>
+  [item.title ?? item.name ?? '', item.artist ?? item.primaryArtists ?? '', item.album ?? '']
+    .filter(Boolean)
+    .join(' ');
 
 export function useLocalTrackSearch<T extends LocalTrackLike>(items: readonly T[]) {
   const [localQuery, setLocalQuery] = useState('');
@@ -24,18 +37,15 @@ export function useLocalTrackSearch<T extends LocalTrackLike>(items: readonly T[
     };
   }, []);
 
+  useEffect(() => {
+    if (wasmReady) {
+      ensureItemsIndexed(items, getTrackId, getTrackText);
+    }
+  }, [items, wasmReady]);
+
   const filteredItems = useMemo(
-    () =>
-      searchLocalTracks(
-        items,
-        localQuery,
-        (item, idx) => String(item.id ?? idx),
-        (item) =>
-          [item.title ?? item.name ?? '', item.artist ?? item.primaryArtists ?? '', item.album ?? '']
-            .filter(Boolean)
-            .join(' '),
-      ),
-    [items, localQuery, wasmReady],
+    () => searchLocalTracks(items, localQuery, getTrackId, getTrackText),
+    [items, localQuery],
   );
 
   return { localQuery, setLocalQuery, filteredItems, wasmReady };

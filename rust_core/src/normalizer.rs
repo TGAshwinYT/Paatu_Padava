@@ -18,6 +18,15 @@ fn fold_diacritic(ch: char) -> char {
     }
 }
 
+/// Indic combining marks (virama, vowel signs, anusvara) are not `is_alphanumeric()`
+/// but are part of the word; stripping them shatters Tamil/Hindi/Telugu words.
+#[inline]
+fn is_indic_mark(ch: char) -> bool {
+    matches!(ch as u32, 0x0900..=0x0DFF)
+        && !matches!(ch as u32, 0x0964 | 0x0965)
+        && !ch.is_whitespace()
+}
+
 /// Normalize text by lowercasing, folding common diacritics, and collapsing separators.
 pub fn normalize_text(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
@@ -26,7 +35,7 @@ pub fn normalize_text(input: &str) -> String {
     for raw_ch in input.chars() {
         for lower_ch in raw_ch.to_lowercase() {
             let folded = fold_diacritic(lower_ch);
-            if folded.is_alphanumeric() {
+            if folded.is_alphanumeric() || is_indic_mark(folded) {
                 out.push(folded);
                 last_was_space = false;
             } else if !last_was_space {

@@ -27,6 +27,10 @@ jobs:
       - name: Get dependencies
         working-directory: mobile
         run: flutter pub get
+      - name: Build Rust Core for x86_64 Emulator
+        uses: ./.github/actions/build-rust-android
+        with:
+          abis: 'x86_64'
       - name: Run integration tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

@@ -1,0 +1,51 @@
+name: Generate & Commit Rust FFI Bindings
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generate:
+    name: Generate FRB v2.13.0 Bindings & Cargo.lock
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install flutter_rust_bridge_codegen 2.13.0
+        run: cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+
+      - name: Generate Cargo.lock
+        working-directory: rust_core
+        run: cargo generate-lockfile
+
+      - name: Run flutter_rust_bridge_codegen generate
+        working-directory: mobile
+        run: |
+          flutter pub get
+          flutter_rust_bridge_codegen generate
+
+      - name: Verify Rust & Flutter Tests
+        run: |
+          (cd rust_core && cargo test)
+          (cd mobile && flutter analyze --no-fatal-infos lib/src/rust/ lib/services/search/)
+
+      - name: Commit Generated Bindings & Cargo.lock
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rust_core/Cargo.lock rust_core/src/lib.rs rust_core/src/frb_generated.rs mobile/lib/src/rust/
+          if git diff --cached --quiet; then
+            echo "No binding changes to commit."
+          else
+            git commit -m "chore(rust): commit generated FRB v2.13.0 bindings and Cargo.lock"
+            git push
+          fi

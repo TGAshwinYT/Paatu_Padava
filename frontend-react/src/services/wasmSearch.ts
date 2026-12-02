@@ -9,7 +9,7 @@ export interface WasmSearchHit {
   score: number;
 }
 
-interface RustWasmExports {
+export interface RustWasmExports {
   default?: () => Promise<unknown>;
   init_catalog_index: (entries: WasmCatalogEntry[]) => number;
   fuzzy_search_wasm: (query: string, limit: number) => WasmSearchHit[];
@@ -19,6 +19,11 @@ let wasmModule: RustWasmExports | null = null;
 let wasmReady = false;
 let initAttempted = false;
 let initPromise: Promise<boolean> | null = null;
+
+// Cache the id->item map per items array reference so init_catalog_index only
+// runs once per list update rather than on every keystroke.
+let lastIndexedItems: readonly unknown[] | null = null;
+let lastIdMap = new Map<string, unknown>();
 
 // Resolved by Vite only when `src/wasm-pkg/rust_core.js` exists; empty `{}` otherwise.
 const wasmLoaders = import.meta.glob('../wasm-pkg/rust_core.js');
@@ -68,6 +73,16 @@ export function resetWasmSearchForTest(): void {
   wasmReady = false;
   initAttempted = false;
   initPromise = null;
+  lastIndexedItems = null;
+  lastIdMap = new Map<string, unknown>();
+}
+
+export function setWasmModuleForTest(mod: RustWasmExports): void {
+  wasmModule = mod;
+  wasmReady = true;
+  initAttempted = true;
+  lastIndexedItems = null;
+  lastIdMap = new Map<string, unknown>();
 }
 
 export function indexLocalCatalog(entries: WasmCatalogEntry[]): boolean {
@@ -80,12 +95,38 @@ export function indexLocalCatalog(entries: WasmCatalogEntry[]): boolean {
   }
 }
 
+export function ensureItemsIndexed<T>(
+  items: readonly T[],
+  getId: (item: T, index: number) => string,
+  getText: (item: T) => string,
+): boolean {
+  if (!isWasmReady() || !wasmModule) return false;
+  if (lastIndexedItems === items) return true;
+
+  try {
+    const idMap = new Map<string, T>();
+    const entries: WasmCatalogEntry[] = items.map((item, idx) => {
+      const id = getId(item, idx);
+      idMap.set(id, item);
+      return { id, text: getText(item), weight: 1.0 };
+    });
+    wasmModule.init_catalog_index(entries);
+    lastIndexedItems = items;
+    lastIdMap = idMap;
+    return true;
+  } catch {
+    lastIndexedItems = null;
+    return false;
+  }
+}
+
 function normalizeForJs(input: string): string {
   return input
     .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\p{Diacritic}/gu, '')
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/[^a-z0-9\u0900-\u0dff\s]+/g, ' ')
+    .replace(/[^\p{L}\p{N}\p{M}\s]+/gu, ' ')
     .trim();
 }
 
@@ -121,7 +162,7 @@ function jsFallbackFilter<T>(
 
 /**
  * Searches local library/playlist/history items using the Rust WASM index when
- * available, falling back cleanly to normalized JS token/substring filtering.
+ * available (rebuilding only when `items` changes), falling back cleanly to JS.
  */
 export function searchLocalTracks<T>(
   items: readonly T[],
@@ -133,19 +174,12 @@ export function searchLocalTracks<T>(
   const trimmed = query.trim();
   if (!trimmed) return items.slice(0, limit);
 
-  if (isWasmReady() && wasmModule) {
+  if (ensureItemsIndexed(items, getId, getText) && wasmModule) {
     try {
-      const idMap = new Map<string, T>();
-      const entries: WasmCatalogEntry[] = items.map((item, idx) => {
-        const id = getId(item, idx);
-        idMap.set(id, item);
-        return { id, text: getText(item), weight: 1.0 };
-      });
-      wasmModule.init_catalog_index(entries);
       const hits = wasmModule.fuzzy_search_wasm(trimmed, limit);
       const out: T[] = [];
       for (const hit of hits) {
-        const matched = idMap.get(hit.id);
+        const matched = lastIdMap.get(hit.id) as T | undefined;
         if (matched !== undefined) out.push(matched);
       }
       return out;

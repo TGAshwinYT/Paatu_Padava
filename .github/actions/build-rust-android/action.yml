@@ -38,7 +38,7 @@ runs:
           ~/.cargo/registry/cache/
           ~/.cargo/git/db/
           rust_core/target/
-        key: ${{ runner.os }}-rust-android-${{ inputs.abis }}-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
+        key: ${{ runner.os }}-rust-android-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
         restore-keys: |
           ${{ runner.os }}-rust-android-${{ inputs.abis }}-
           ${{ runner.os }}-rust-android-

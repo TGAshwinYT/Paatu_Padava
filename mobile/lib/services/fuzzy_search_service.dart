@@ -205,6 +205,8 @@ class FuzzySearchService {
     if (needsRebuild) {
       _rebuildAll();
       _correctionCache.clear();
+    } else {
+      FuzzyEngineRouter.rebuildIndex(_candidateDictionary);
     }
   }
 

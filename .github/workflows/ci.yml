@@ -157,7 +157,7 @@ jobs:
         env:
           REQUIRE_RUST_CORE: "1"
           FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR: "../rust_core/target/release/"
-        run: flutter test test/rust_live_bridge_test.dart
+        run: flutter test --reporter expanded test/rust_live_bridge_test.dart
 
   rust-core:
     name: Rust Core (Tests & WASM Build)

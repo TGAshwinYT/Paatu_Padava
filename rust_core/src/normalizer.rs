@@ -1,0 +1,75 @@
+/// Fast ASCII/Unicode normalization, basic Latin diacritic folding, and tokenization.
+
+/// Fold common Latin diacritics to their ASCII base character.
+#[inline]
+fn fold_diacritic(ch: char) -> char {
+    match ch {
+        'á' | 'à' | 'â' | 'ä' | 'ã' | 'å' | 'ā' => 'a',
+        'é' | 'è' | 'ê' | 'ë' | 'ē' => 'e',
+        'í' | 'ì' | 'î' | 'ï' | 'ī' => 'i',
+        'ó' | 'ò' | 'ô' | 'ö' | 'õ' | 'ø' | 'ō' => 'o',
+        'ú' | 'ù' | 'û' | 'ü' | 'ū' => 'u',
+        'ñ' => 'n',
+        'ç' => 'c',
+        'ý' | 'ÿ' => 'y',
+        'ž' => 'z',
+        'š' => 's',
+        _ => ch,
+    }
+}
+
+/// Normalize text by lowercasing, folding common diacritics, and collapsing separators.
+pub fn normalize_text(input: &str) -> String {
+    let mut out = String::with_capacity(input.len());
+    let mut last_was_space = true;
+
+    for raw_ch in input.chars() {
+        for lower_ch in raw_ch.to_lowercase() {
+            let folded = fold_diacritic(lower_ch);
+            if folded.is_alphanumeric() {
+                out.push(folded);
+                last_was_space = false;
+            } else if !last_was_space {
+                out.push(' ');
+                last_was_space = true;
+            }
+        }
+    }
+
+    if out.ends_with(' ') {
+        out.pop();
+    }
+    out
+}
+
+/// Split normalized text into non-empty tokens.
+pub fn tokenize(input: &str) -> Vec<String> {
+    normalize_text(input)
+        .split_whitespace()
+        .map(str::to_string)
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalizes_case_diacritics_and_punctuation() {
+        assert_eq!(normalize_text("  Café  del_Mar!! "), "cafe del mar");
+        assert_eq!(normalize_text("A.R. Rahman - Roja"), "a r rahman roja");
+    }
+
+    #[test]
+    fn preserves_unicode_indic_characters() {
+        assert_eq!(normalize_text("பொன்னியின் செல்வன்!"), "பொன்னியின் செல்வன்");
+    }
+
+    #[test]
+    fn tokenizes_cleanly() {
+        assert_eq!(
+            tokenize("Anirudh_Ravichander (Hukum)"),
+            vec!["anirudh", "ravichander", "hukum"]
+        );
+    }
+}

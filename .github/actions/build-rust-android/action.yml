@@ -69,4 +69,5 @@ runs:
         for abi in "${ABI_ARR[@]}"; do
           TARGET_ARGS="$TARGET_ARGS -t $abi"
         done
-        cargo ndk $TARGET_ARGS -o mobile/android/app/src/main/jniLibs --manifest-path rust_core/Cargo.toml build --release
+        cd rust_core
+        cargo ndk $TARGET_ARGS -o ../mobile/android/app/src/main/jniLibs build --release

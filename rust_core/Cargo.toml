@@ -20,7 +20,9 @@ serde-wasm-bindgen = { version = "0.6", optional = true }
 opt-level = 3
 lto = true
 codegen-units = 1
-strip = true
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

@@ -205,4 +205,4 @@ jobs:
 
       - name: Build WASM Module
         working-directory: rust_core
-        run: wasm-pack build --target web --release -- --features wasm
+        run: wasm-pack build --target web --release --no-opt -- --features wasm

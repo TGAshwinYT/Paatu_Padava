@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/generate-icons.js && tsc -b && vite build",
-    "build:wasm": "wasm-pack build ../rust_core --target web --out-dir ../frontend-react/src/wasm-pkg -- --features wasm",
+    "build:wasm": "wasm-pack build ../rust_core --target web --no-opt --out-dir ../frontend-react/src/wasm-pkg -- --features wasm",
     "lint": "eslint .",
     "test": "vitest run",
     "preview": "vite preview"

@@ -1,0 +1,26 @@
+name: Ensure FRB v2.13.0 Bindings
+description: Installs/caches flutter_rust_bridge_codegen 2.13.0 and generates bindings if absent or stale.
+runs:
+  using: composite
+  steps:
+    - name: Cache flutter_rust_bridge_codegen
+      uses: actions/cache@v4
+      with:
+        path: ~/.cargo/bin/flutter_rust_bridge_codegen
+        key: ${{ runner.os }}-frb-codegen-2.13.0
+
+    - name: Install flutter_rust_bridge_codegen 2.13.0
+      shell: bash
+      run: |
+        if ! command -v flutter_rust_bridge_codegen >/dev/null 2>&1; then
+          cargo install flutter_rust_bridge_codegen --version 2.13.0 --locked
+        fi
+
+    - name: Generate FRB bindings if missing
+      shell: bash
+      run: |
+        if [ ! -f rust_core/src/frb_generated.rs ] || [ ! -f mobile/lib/src/rust/frb_generated.io.dart ]; then
+          cd mobile
+          flutter pub get
+          flutter_rust_bridge_codegen generate
+        fi

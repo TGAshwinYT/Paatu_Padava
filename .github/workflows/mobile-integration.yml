@@ -8,7 +8,7 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v5
@@ -27,9 +27,20 @@ jobs:
       - name: Get dependencies
         working-directory: mobile
         run: flutter pub get
+      - name: Build Rust Core for x86_64 Emulator
+        uses: ./.github/actions/build-rust-android
+        with:
+          abis: 'x86_64'
       - name: Run integration tests on emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: 33
+          target: google_apis
           arch: x86_64
-          script: cd mobile && flutter test integration_test/app_smoke_test.dart
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: |
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            cd mobile && timeout 8m flutter test --no-enable-impeller --reporter expanded integration_test/app_smoke_test.dart

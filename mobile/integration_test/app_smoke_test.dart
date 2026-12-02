@@ -28,41 +28,58 @@ Future<bool> _pumpUntil(
   return false;
 }
 
+Future<void> _pumpFor(WidgetTester tester, Duration duration) async {
+  final end = DateTime.now().add(duration);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('cold start -> Home/Search/Library tabs -> no layout errors', (tester) async {
-    final errors = <String>[];
-    final previous = FlutterError.onError;
-    FlutterError.onError = (details) {
-      errors.add(details.exceptionAsString().split('\n').first);
-      previous?.call(details);
-    };
+  testWidgets(
+    'cold start -> Home/Search/Library tabs -> no layout errors',
+    (tester) async {
+      final errors = <String>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = (details) {
+        errors.add(details.exceptionAsString().split('\n').first);
+        previous?.call(details);
+      };
 
-    app.main();
+      try {
+        await app.bootstrapAppForTest();
 
-    final navBar = find.byType(BottomNavigationBar);
-    final found = await _pumpUntil(tester, navBar);
-    expect(found, isTrue,
-        reason: 'Bottom navigation never appeared within 30s. '
-            'Is onboarding/auth blocking the app on this emulator?');
+        final navBar = find.byType(BottomNavigationBar);
+        final found = await _pumpUntil(tester, navBar);
+        expect(found, isTrue,
+            reason: 'Bottom navigation never appeared within 30s. '
+                'Is onboarding/auth blocking the app on this emulator?');
 
-    for (final label in ['Search', 'Library', 'Home']) {
-      final tab = find.descendant(of: navBar, matching: find.text(label));
-      expect(tab, findsOneWidget, reason: 'Bottom tab "$label" missing');
-      await tester.tap(tab);
-      await tester.pump(const Duration(milliseconds: 800));
-      await binding.takeScreenshot('tab_${label.toLowerCase()}');
-    }
+        for (final label in ['Search', 'Library', 'Home']) {
+          final tab = find.descendant(of: navBar, matching: find.text(label));
+          expect(tab, findsOneWidget, reason: 'Bottom tab "$label" missing');
+          await tester.tap(tab);
+          await _pumpFor(tester, const Duration(seconds: 1));
+          try {
+            await binding.takeScreenshot('tab_${label.toLowerCase()}');
+          } catch (_) {
+            // Headless SwiftShader emulators may not support surface screenshots.
+          }
+        }
 
-    final layoutErrors = errors.where((e) =>
-        e.contains('overflowed') ||
-        e.contains('RenderFlex') ||
-        e.contains('unbounded') ||
-        e.contains('not laid out'));
-    expect(layoutErrors, isEmpty,
-        reason: 'Layout errors during smoke run:\n${layoutErrors.join('\n')}');
-
-    FlutterError.onError = previous;
-  });
+        final layoutErrors = errors.where((e) =>
+            e.contains('overflowed') ||
+            e.contains('RenderFlex') ||
+            e.contains('unbounded') ||
+            e.contains('not laid out'));
+        expect(layoutErrors, isEmpty,
+            reason: 'Layout errors during smoke run:\n${layoutErrors.join('\n')}');
+      } finally {
+        FlutterError.onError = previous;
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
 }

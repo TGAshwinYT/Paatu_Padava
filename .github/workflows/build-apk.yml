@@ -33,6 +33,15 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Build Rust Core for Android (16 KB NDK r28+)
+        uses: ./.github/actions/build-rust-android
+        with:
+          abis: 'arm64-v8a,armeabi-v7a'
+
+      - name: Run Rust Core Tests
+        working-directory: rust_core
+        run: cargo test
+
       - name: Get Android Dependencies
         working-directory: mobile
         run: flutter pub get
@@ -194,6 +203,9 @@ jobs:
       - name: Get Flutter Dependencies
         working-directory: mobile
         run: flutter pub get
+
+      - name: Build Rust Core XCFramework for iOS
+        uses: ./.github/actions/build-rust-ios
 
       - name: Generate Native iOS App Icons
         run: |

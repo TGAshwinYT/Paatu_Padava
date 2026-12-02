@@ -38,8 +38,19 @@ Future<void> _initSupabase() async {
 
 Future<void> main() async {
   runZonedGuarded(() async {
-    WidgetsFlutterBinding.ensureInitialized();
+    await _bootstrapApp();
+  }, (error, stack) {
+    AppLogger.recordError(error, stack, context: 'runZonedGuarded');
+  });
+}
 
+@visibleForTesting
+Future<void> bootstrapAppForTest() => _bootstrapApp(isTest: true);
+
+Future<void> _bootstrapApp({bool isTest = false}) async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  if (!isTest) {
     // 1. Catch framework-level errors (widget build, layout assertions)
     FlutterError.onError = (FlutterErrorDetails details) {
       FlutterError.presentError(details);
@@ -51,6 +62,7 @@ Future<void> main() async {
       AppLogger.recordError(error, stack, context: 'PlatformDispatcher.onError');
       return true; // Mark as handled to prevent abrupt native teardown where possible
     };
+  }
 
     // Set system UI overlay style (dark status bar and harmonized navigation bar)
     SystemChrome.setSystemUIOverlayStyle(
@@ -105,9 +117,6 @@ Future<void> main() async {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_initDeferredServices());
     });
-  }, (error, stack) {
-    AppLogger.recordError(error, stack, context: 'runZonedGuarded');
-  });
 }
 
 Future<void> _initDeferredServices() async {

@@ -5,6 +5,8 @@ import api, { getListenHistory, mapHistoryToSong } from '../services/api';
 import { useAudio } from '../context/AudioContext';
 import { getValidImage } from '../utils/imageUtils';
 import { useMobile } from '../hooks/useMobile';
+import LocalSearchInput from '../components/LocalSearchInput';
+import { useLocalTrackSearch } from '../hooks/useLocalTrackSearch';
 
 const groupHistoryBySessions = (historyArray: any[]) => {
   const dateGroups: { label: string, rawDate?: string, sessions: any[] }[] = [];
@@ -139,7 +141,8 @@ const History = () => {
     setExpandedSessions(newExpanded);
   };
 
-  const groupedSessions = groupHistoryBySessions(history);
+  const { localQuery, setLocalQuery, filteredItems: filteredHistory } = useLocalTrackSearch(history);
+  const groupedSessions = groupHistoryBySessions(filteredHistory);
 
   if (isLoading) {
     return (
@@ -162,13 +165,16 @@ const History = () => {
         </div>
 
         {/* Filter Chip */}
-        <div className="px-4 -mt-2">
-          <div className="inline-flex items-center px-4 py-1.5 bg-surface text-white rounded-full text-xs font-medium border border-transparent">
+        <div className="px-4 -mt-2 flex flex-col gap-3">
+          <div className="inline-flex self-start items-center px-4 py-1.5 bg-surface text-white rounded-full text-xs font-medium border border-transparent">
             Music
           </div>
+          {history.length > 0 && (
+            <LocalSearchInput value={localQuery} onChange={setLocalQuery} placeholder="Filter history..." />
+          )}
         </div>
 
-        {groupedSessions.length > 0 ? (
+      {groupedSessions.length > 0 ? (
           <div className="flex flex-col gap-6">
             {groupedSessions.map(({ label: dateCategory, rawDate, sessions }) => (
               <div key={dateCategory} className="flex flex-col gap-2">
@@ -305,6 +311,10 @@ const History = () => {
           </button>
         )}
       </div>
+
+      {history.length > 0 && (
+        <LocalSearchInput value={localQuery} onChange={setLocalQuery} placeholder="Filter history..." />
+      )}
 
       {groupedSessions.length > 0 ? (
         <div className="flex flex-col gap-8">

@@ -1,0 +1,46 @@
+name: Build Rust Core XCFramework for iOS
+description: Compiles rust_core staticlibs for iOS device + simulators and packages rust_core.xcframework.
+runs:
+  using: composite
+  steps:
+    - name: Set up Rust iOS Targets
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: aarch64-apple-ios,aarch64-apple-ios-sim,x86_64-apple-ios
+
+    - name: Cache Rust iOS Build
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/bin/
+          ~/.cargo/registry/index/
+          ~/.cargo/registry/cache/
+          ~/.cargo/git/db/
+          rust_core/target/
+        key: ${{ runner.os }}-rust-ios-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-rust-ios-
+
+    - name: Ensure FRB bindings exist
+      uses: ./.github/actions/ensure-frb-codegen
+
+    - name: Compile iOS Staticlibs & Package XCFramework
+      shell: bash
+      run: |
+        cargo build --manifest-path rust_core/Cargo.toml --release --target aarch64-apple-ios
+        cargo build --manifest-path rust_core/Cargo.toml --release --target aarch64-apple-ios-sim
+        cargo build --manifest-path rust_core/Cargo.toml --release --target x86_64-apple-ios
+
+        mkdir -p rust_core/target/ios-sim-universal/release
+        lipo -create \
+          rust_core/target/aarch64-apple-ios-sim/release/librust_core.a \
+          rust_core/target/x86_64-apple-ios/release/librust_core.a \
+          -output rust_core/target/ios-sim-universal/release/librust_core.a
+
+        rm -rf mobile/ios/rust_core/rust_core.xcframework
+        xcodebuild -create-xcframework \
+          -library rust_core/target/aarch64-apple-ios/release/librust_core.a \
+          -headers mobile/ios/rust_core/Headers \
+          -library rust_core/target/ios-sim-universal/release/librust_core.a \
+          -headers mobile/ios/rust_core/Headers \
+          -output mobile/ios/rust_core/rust_core.xcframework

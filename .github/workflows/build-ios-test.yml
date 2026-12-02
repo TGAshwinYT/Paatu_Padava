@@ -36,6 +36,9 @@ jobs:
         working-directory: mobile
         run: flutter pub get
 
+      - name: Build Rust Core XCFramework for iOS
+        uses: ./.github/actions/build-rust-ios
+
       - name: Generate Native iOS App Icons
         run: |
           echo "== Generating iOS App Icons from assets/logo.png using macOS sips =="

@@ -9,6 +9,7 @@ import 'saavn_client.dart';
 import 'fuzzy_dictionary.dart';
 import '../logic/lyrics/indic_romanizer.dart';
 import 'app_logger.dart';
+import 'search/fuzzy_engine_router.dart';
 
 class FuzzyCorrectionResult {
   final String original;
@@ -23,6 +24,14 @@ class FuzzyCorrectionResult {
 }
 
 class FuzzySearchService {
+  static bool get useRustEngine => FuzzyEngineRouter.useRustEngine;
+  static set useRustEngine(bool value) {
+    FuzzyEngineRouter.useRustEngine = value;
+    _correctionCache.clear();
+  }
+
+  static String get activeEngineName => FuzzyEngineRouter.activeEngineName;
+
   static const Set<String> _coreDictionary = kCoreFuzzyDictionary;
 
   static final Set<String> _candidateDictionary = Set<String>.from(_coreDictionary);
@@ -72,6 +81,7 @@ class FuzzySearchService {
     _symSpell = nextSymSpell;
     _trigramIndex = nextTrigram;
     _correctionCache.clear();
+    FuzzyEngineRouter.rebuildIndex(nextDict);
   }
 
   static void _ensureInitialized() {
@@ -83,6 +93,7 @@ class FuzzySearchService {
 
   /// Asynchronously builds dictionaries without UI hitch
   static Future<void> ensureInitializedAsync() async {
+    await FuzzyEngineRouter.init();
     if (_bkTreeInitialized) return;
     await Future.microtask(() => _ensureInitialized());
   }
@@ -194,6 +205,8 @@ class FuzzySearchService {
     if (needsRebuild) {
       _rebuildAll();
       _correctionCache.clear();
+    } else {
+      FuzzyEngineRouter.rebuildIndex(_candidateDictionary);
     }
   }
 
@@ -263,17 +276,35 @@ class FuzzySearchService {
 
     FuzzyCorrectionResult? result;
     try {
+      // 0. Native Rust engine fast-path when available and enabled
+      if (FuzzyEngineRouter.activeEngineName == 'rust') {
+        final rustHits = FuzzyEngineRouter.search(cleanQuery, limit: 3);
+        if (rustHits.isNotEmpty) {
+          final best = rustHits.first;
+          final scorePct = (best.score * 100).round();
+          if (scorePct >= 65 && best.id.toLowerCase() != lowerQuery) {
+            result = FuzzyCorrectionResult(
+              original: cleanQuery,
+              corrected: best.id,
+              score: scorePct,
+            );
+          }
+        }
+      }
+
       // 0a. Ultra-fast O(1) SymSpell typo lookup (< 0.2ms)
-      final symSpellMatches = _symSpell.lookup(cleanQuery, maxDistance: 2, limit: 3);
-      if (symSpellMatches.isNotEmpty) {
-        final best = symSpellMatches.first;
-        final resolved = _normalizedToOriginal[best.term] ?? best.term;
-        if (best.distance > 0 && resolved.toLowerCase() != lowerQuery) {
-          final tokenScore = tokenSetRatio(cleanQuery, resolved);
-          final weightScore = weightedRatio(cleanQuery, resolved);
-          final combinedScore = (((1.0 - (best.distance / cleanQuery.length)) * 100).toInt() + tokenScore + weightScore) ~/ 3;
-          if (combinedScore >= 65) {
-            result = FuzzyCorrectionResult(original: cleanQuery, corrected: resolved, score: combinedScore);
+      if (result == null) {
+        final symSpellMatches = _symSpell.lookup(cleanQuery, maxDistance: 2, limit: 3);
+        if (symSpellMatches.isNotEmpty) {
+          final best = symSpellMatches.first;
+          final resolved = _normalizedToOriginal[best.term] ?? best.term;
+          if (best.distance > 0 && resolved.toLowerCase() != lowerQuery) {
+            final tokenScore = tokenSetRatio(cleanQuery, resolved);
+            final weightScore = weightedRatio(cleanQuery, resolved);
+            final combinedScore = (((1.0 - (best.distance / cleanQuery.length)) * 100).toInt() + tokenScore + weightScore) ~/ 3;
+            if (combinedScore >= 65) {
+              result = FuzzyCorrectionResult(original: cleanQuery, corrected: resolved, score: combinedScore);
+            }
           }
         }
       }

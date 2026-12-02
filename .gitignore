@@ -37,3 +37,8 @@ dist/
 
 # Auto-generated Flutter registrant
 **/GeneratedPluginRegistrant.java
+
+# Compiled Rust native binaries & WASM packages (built in CI)
+mobile/android/app/src/main/jniLibs/**/*.so
+mobile/ios/rust_core/rust_core.xcframework/
+frontend-react/src/wasm-pkg/

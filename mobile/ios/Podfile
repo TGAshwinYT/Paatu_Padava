@@ -31,6 +31,9 @@ target 'Runner' do
   use_modular_headers!
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  if File.exist?(File.join(__dir__, 'rust_core', 'rust_core.xcframework'))
+    pod 'rust_core', :path => 'rust_core'
+  end
   target 'RunnerTests' do
     inherit! :search_paths
   end

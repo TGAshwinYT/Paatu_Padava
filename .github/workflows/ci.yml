@@ -41,21 +41,49 @@ jobs:
           python -m unittest discover -s tests
 
   frontend-build:
-    name: Frontend Build (React 19 / Vite)
+    name: Frontend Build (React 19 / Vite + WASM)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Rust (WASM)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust WASM Dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust_core/target/
+          key: ${{ runner.os }}-rust-wasm-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-wasm-
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: frontend-react/package-lock.json
 
       - name: Install Dependencies
         working-directory: frontend-react
         run: npm ci
+
+      - name: Build Rust WASM Module
+        working-directory: frontend-react
+        run: npm run build:wasm
+
+      - name: Run Unit Tests
+        working-directory: frontend-react
+        run: npm run test
 
       - name: Run ESLint
         working-directory: frontend-react
@@ -66,7 +94,7 @@ jobs:
         run: npm run build
 
   mobile-tests:
-    name: Mobile Test Suite (Flutter SDK)
+    name: Mobile Test Suite (Flutter SDK + Live Rust FFI)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,6 +115,29 @@ jobs:
           channel: 'stable'
           cache: true
 
+      - name: Set up Rust Host Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Host Rust Build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust_core/target/
+          key: ${{ runner.os }}-rust-host-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-host-
+
+      - name: Ensure FRB bindings exist
+        uses: ./.github/actions/ensure-frb-codegen
+
+      - name: Build Host librust_core.so
+        working-directory: rust_core
+        run: cargo build --release
+
       - name: Get Dependencies
         working-directory: mobile
         run: flutter pub get
@@ -100,3 +151,58 @@ jobs:
         working-directory: mobile
         # golden snapshots are opt-in until baselines are committed
         run: flutter test --exclude-tags golden
+
+      - name: Run Live Rust FFI Bridge Test
+        working-directory: mobile
+        env:
+          REQUIRE_RUST_CORE: "1"
+          FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR: "../rust_core/target/release/"
+        run: flutter test --reporter expanded test/rust_live_bridge_test.dart
+
+  rust-core:
+    name: Rust Core (Tests & WASM Build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter (for FRB codegen)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache Rust Dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust_core/target/
+          key: ${{ runner.os }}-rust-ci-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-rust-ci-
+
+      - name: Ensure FRB bindings exist
+        uses: ./.github/actions/ensure-frb-codegen
+
+      - name: Run Rust Unit & DSP Tests
+        working-directory: rust_core
+        run: cargo test
+
+      - name: Check Rust WASM Target Compilation
+        working-directory: rust_core
+        run: cargo check --target wasm32-unknown-unknown --features wasm
+
+      - name: Install wasm-pack
+        uses: jetli/wasm-pack-action@v0.4.0
+
+      - name: Build WASM Module
+        working-directory: rust_core
+        run: wasm-pack build --target web --release -- --features wasm

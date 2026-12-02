@@ -1,0 +1,73 @@
+name: Build Rust Core for Android
+description: Compiles rust_core with NDK r28+ (16 KB page alignment) into mobile/android/app/src/main/jniLibs.
+inputs:
+  abis:
+    description: Comma-separated Android ABIs (e.g. arm64-v8a,armeabi-v7a or x86_64)
+    required: false
+    default: 'arm64-v8a,armeabi-v7a'
+runs:
+  using: composite
+  steps:
+    - name: Determine Rust targets from ABIs
+      id: targets
+      shell: bash
+      run: |
+        RUST_TARGETS=""
+        IFS=',' read -ra ABI_ARR <<< "${{ inputs.abis }}"
+        for abi in "${ABI_ARR[@]}"; do
+          case "$abi" in
+            arm64-v8a) RUST_TARGETS="$RUST_TARGETS aarch64-linux-android" ;;
+            armeabi-v7a) RUST_TARGETS="$RUST_TARGETS armv7-linux-androideabi" ;;
+            x86_64) RUST_TARGETS="$RUST_TARGETS x86_64-linux-android" ;;
+            x86) RUST_TARGETS="$RUST_TARGETS i686-linux-android" ;;
+          esac
+        done
+        echo "rust_targets=$(echo $RUST_TARGETS | xargs)" >> "$GITHUB_OUTPUT"
+
+    - name: Set up Rust Toolchain
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: ${{ steps.targets.outputs.rust_targets }}
+
+    - name: Cache Rust & cargo-ndk
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.cargo/bin/
+          ~/.cargo/registry/index/
+          ~/.cargo/registry/cache/
+          ~/.cargo/git/db/
+          rust_core/target/
+        key: ${{ runner.os }}-rust-android-${{ inputs.abis }}-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-rust-android-${{ inputs.abis }}-
+          ${{ runner.os }}-rust-android-
+
+    - name: Ensure FRB bindings exist
+      uses: ./.github/actions/ensure-frb-codegen
+
+    - name: Ensure Android NDK r28+ (16 KB page alignment)
+      shell: bash
+      run: |
+        SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+        NDK_DIR="$SDK_ROOT/ndk/28.2.13676358"
+        if [ ! -d "$NDK_DIR" ]; then
+          yes | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --install "ndk;28.2.13676358"
+        fi
+        echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+
+    - name: Build librust_core.so with cargo-ndk
+      shell: bash
+      run: |
+        if ! command -v cargo-ndk >/dev/null 2>&1; then
+          cargo install cargo-ndk --locked
+        fi
+        mkdir -p mobile/android/app/src/main/jniLibs
+        TARGET_ARGS=""
+        IFS=',' read -ra ABI_ARR <<< "${{ inputs.abis }}"
+        for abi in "${ABI_ARR[@]}"; do
+          TARGET_ARGS="$TARGET_ARGS -t $abi"
+        done
+        cd rust_core
+        cargo ndk $TARGET_ARGS -o ../mobile/android/app/src/main/jniLibs build --release

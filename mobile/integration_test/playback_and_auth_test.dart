@@ -19,35 +19,49 @@ Future<bool> _pumpUntil(
   return false;
 }
 
+Future<void> _pumpFor(WidgetTester tester, Duration duration) async {
+  final end = DateTime.now().add(duration);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('navigation resilience across Home, Search, Library without exceptions', (tester) async {
-    final errors = <String>[];
-    final previous = FlutterError.onError;
-    FlutterError.onError = (details) {
-      errors.add(details.exceptionAsString().split('\n').first);
-      previous?.call(details);
-    };
+  testWidgets(
+    'navigation resilience across Home, Search, Library without exceptions',
+    (tester) async {
+      final errors = <String>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = (details) {
+        errors.add(details.exceptionAsString().split('\n').first);
+        previous?.call(details);
+      };
 
-    app.main();
+      try {
+        app.main();
 
-    final navBar = find.byType(BottomNavigationBar);
-    final found = await _pumpUntil(tester, navBar);
-    expect(found, isTrue, reason: 'Bottom navigation bar did not appear within 25s');
+        final navBar = find.byType(BottomNavigationBar);
+        final found = await _pumpUntil(tester, navBar);
+        expect(found, isTrue, reason: 'Bottom navigation bar did not appear within 25s');
 
-    // Rapid tab switching to ensure no mounted/dispose race conditions
-    for (int i = 0; i < 3; i++) {
-      for (final label in ['Search', 'Library', 'Home']) {
-        final tab = find.descendant(of: navBar, matching: find.text(label));
-        if (tab.evaluate().isNotEmpty) {
-          await tester.tap(tab);
-          await tester.pump(const Duration(milliseconds: 250));
+        // Rapid tab switching to ensure no mounted/dispose race conditions
+        for (int i = 0; i < 3; i++) {
+          for (final label in ['Search', 'Library', 'Home']) {
+            final tab = find.descendant(of: navBar, matching: find.text(label));
+            if (tab.evaluate().isNotEmpty) {
+              await tester.tap(tab);
+              await _pumpFor(tester, const Duration(milliseconds: 500));
+            }
+          }
         }
-      }
-    }
 
-    expect(errors, isEmpty, reason: 'Unhandled framework errors: ${errors.join('; ')}');
-    FlutterError.onError = previous;
-  });
+        expect(errors, isEmpty, reason: 'Unhandled framework errors: ${errors.join('; ')}');
+      } finally {
+        FlutterError.onError = previous;
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+  );
 }

@@ -49,7 +49,7 @@ void main() {
       };
 
       try {
-        app.main();
+        await app.bootstrapAppForTest();
 
         final navBar = find.byType(BottomNavigationBar);
         final found = await _pumpUntil(tester, navBar);
@@ -62,7 +62,11 @@ void main() {
           expect(tab, findsOneWidget, reason: 'Bottom tab "$label" missing');
           await tester.tap(tab);
           await _pumpFor(tester, const Duration(seconds: 1));
-          await binding.takeScreenshot('tab_${label.toLowerCase()}');
+          try {
+            await binding.takeScreenshot('tab_${label.toLowerCase()}');
+          } catch (_) {
+            // Headless SwiftShader emulators may not support surface screenshots.
+          }
         }
 
         final layoutErrors = errors.where((e) =>

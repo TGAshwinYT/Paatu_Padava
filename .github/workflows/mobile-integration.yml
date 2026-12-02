@@ -39,4 +39,4 @@ jobs:
             adb shell settings put global window_animation_scale 0
             adb shell settings put global transition_animation_scale 0
             adb shell settings put global animator_duration_scale 0
-            cd mobile && timeout 8m flutter test --no-enable-impeller integration_test/app_smoke_test.dart
+            cd mobile && timeout 8m flutter test --no-enable-impeller --reporter expanded integration_test/app_smoke_test.dart

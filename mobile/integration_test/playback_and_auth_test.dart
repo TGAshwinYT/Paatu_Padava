@@ -40,7 +40,7 @@ void main() {
       };
 
       try {
-        app.main();
+        await app.bootstrapAppForTest();
 
         final navBar = find.byType(BottomNavigationBar);
         final found = await _pumpUntil(tester, navBar);

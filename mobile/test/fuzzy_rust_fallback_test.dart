@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/services/fuzzy_search_service.dart';
 import 'package:paatu_padava_mobile/services/search/dart_fuzzy_engine.dart';
@@ -6,11 +8,21 @@ import 'package:paatu_padava_mobile/services/search/fuzzy_engine_router.dart';
 
 void main() {
   group('FuzzySearchService Rust -> Dart Fallback', () {
-    test('falls back silently to DartFuzzyEngine when native lib is absent', () async {
+    test('uses Rust when native lib is present or falls back silently to Dart', () async {
       FuzzySearchService.useRustEngine = true;
       await FuzzySearchService.ensureInitializedAsync();
+      await FuzzyEngineRouter.flushPendingSyncForTest();
 
-      expect(FuzzySearchService.activeEngineName, equals('dart'));
+      final hasLocalBuiltLib =
+          File('../rust_core/target/release/librust_core.so').existsSync() ||
+          File('../rust_core/target/release/librust_core.dylib').existsSync() ||
+          File('../rust_core/target/release/rust_core.dll').existsSync();
+
+      if (!hasLocalBuiltLib) {
+        expect(FuzzySearchService.activeEngineName, equals('dart'));
+      } else {
+        expect(FuzzySearchService.activeEngineName, equals('rust'));
+      }
 
       final correction = FuzzySearchService.findCorrection('anirud');
       expect(correction, isNotNull);

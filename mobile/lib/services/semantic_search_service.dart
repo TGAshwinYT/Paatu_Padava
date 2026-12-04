@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import '../models/song.dart';
+import '../src/rust/api.dart' as rust_api;
+import '../src/rust/ranking.dart' as rust_ranking;
+import 'search/fuzzy_engine_router.dart';
 
 /// Dense 8-dimensional semantic vector representing musical mood, tempo, and intent.
 class SemanticVector {
@@ -259,6 +262,32 @@ class SemanticSearchService {
   }) async {
     if (songs.length < 20) {
       return rankBySemanticIntent(songs, query, threshold: threshold);
+    }
+    if (FuzzyEngineRouter.isRustSearchReady) {
+      try {
+        final inputs = songs
+            .map((s) => rust_ranking.TrackRankInput(
+                  id: s.id,
+                  title: s.title,
+                  artist: s.artist,
+                  album: s.album,
+                  lyricSnippet: s.matchedLyricSnippet ?? '',
+                ))
+            .toList(growable: false);
+        final ranked = rust_api.rankTracksBatch(
+          query: query,
+          candidates: inputs,
+          threshold: threshold,
+        );
+        final byId = {for (final s in songs) s.id: s};
+        final out = <Song>[];
+        for (final r in ranked) {
+          final song = byId.remove(r.id);
+          if (song != null) out.add(song);
+        }
+        if (byId.isNotEmpty) out.addAll(byId.values);
+        return out;
+      } catch (_) {}
     }
     return compute(_rankWorker, _RankWorkerParams(songs, query, threshold));
   }

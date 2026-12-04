@@ -14,6 +14,7 @@ Future<void> _notifyHostPlayImpl(
 
   final cmdId = PartySyncCoordinator._uuid.v4();
   PartySyncCoordinator._pendingPrepareCmdId = cmdId;
+  PartySyncCoordinator._ackedPeersForCmd.clear();
   final seq = ++PartySyncCoordinator._currentHostSeq;
 
   final directUrl = song.streamUrl ??

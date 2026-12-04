@@ -1,6 +1,7 @@
 package com.ryanheise.just_audio;
 
 import androidx.media3.common.C;
+import androidx.media3.common.audio.AudioProcessor;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -12,6 +13,7 @@ public class KaraokeDsp {
     private static final KaraokeDsp INSTANCE = new KaraokeDsp();
 
     private final CenterCancellationAudioProcessor processor;
+    private volatile AudioProcessor rustProcessor = null;
     private volatile boolean isAttached = false;
     private volatile float targetAttenuation = 0.0f;
 
@@ -25,6 +27,14 @@ public class KaraokeDsp {
 
     public CenterCancellationAudioProcessor getProcessor() {
         return processor;
+    }
+
+    public void setRustProcessor(AudioProcessor customProcessor) {
+        this.rustProcessor = customProcessor;
+    }
+
+    public AudioProcessor getRustProcessor() {
+        return rustProcessor;
     }
 
     public synchronized void setAttached(boolean attached) {

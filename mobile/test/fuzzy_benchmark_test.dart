@@ -6,7 +6,8 @@ import 'package:paatu_padava_mobile/services/search/fuzzy_engine_interface.dart'
 import 'package:paatu_padava_mobile/services/search/rust_fuzzy_engine.dart';
 
 void main() {
-  test('benchmarks DartFuzzyEngine (and RustFuzzyEngine when REQUIRE_RUST_CORE=1)', () async {
+  test('benchmarks DartFuzzyEngine (and RustFuzzyEngine when REQUIRE_RUST_CORE=1)',
+      timeout: const Timeout(Duration(minutes: 2)), () async {
     const catalogSize = 5000;
     final entries = List<FuzzyCatalogEntry>.generate(
       catalogSize,

@@ -148,6 +148,14 @@ Future<String?> _startPartyImpl({String? pin}) async {
       },
     );
 
+    channel.onBroadcast(
+      event: 'sync_queue_add',
+      callback: (payload) {
+        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+        _handleGuestQueueSuggestionImpl(payload);
+      },
+    );
+
     channel.subscribe((status, [error]) {
       debugPrint('[PartySyncCoordinator] Host channel status: $status');
       if (status == RealtimeSubscribeStatus.closed || status == RealtimeSubscribeStatus.timedOut) {
@@ -171,6 +179,8 @@ Future<String?> _startPartyImpl({String? pin}) async {
       PartySyncCoordinator._handlePeerReady(payload);
     } else if (event == 'request_state') {
       PartySyncCoordinator._broadcastCurrentState();
+    } else if (event == 'sync_queue_add') {
+      _handleGuestQueueSuggestionImpl(payload);
     }
   };
   PartyLanAccelerator.startHost(
@@ -217,6 +227,8 @@ Future<void> _leavePartyImpl() async {
   PartySyncCoordinator._ntpHandshakeTimer = null;
   PartySyncCoordinator._rollingNtpTimer?.cancel();
   PartySyncCoordinator._rollingNtpTimer = null;
+  PartySyncCoordinator._reconnectTimer?.cancel();
+  PartySyncCoordinator._reconnectTimer = null;
   PartyLanAccelerator.onSyncEventReceived = null;
   PartyLanAccelerator.onNtpPongReceived = null;
   PartyLanAccelerator.onNtpPingReceived = null;
@@ -265,6 +277,7 @@ Future<void> _leavePartyImpl() async {
   PartySyncCoordinator._ntpSamples.clear();
   PartySyncCoordinator._processedEventKeys.clear();
   PartySyncCoordinator._processedCmdIds.clear();
+  PartySyncCoordinator._ackedPeersForCmd.clear();
   PartySyncCoordinator._peerReadyCompleter = null;
   PartySyncCoordinator._pendingPrepareCmdId = null;
   PartySyncCoordinator._lastProcessedSeq = 0;
@@ -298,13 +311,21 @@ void _handlePeerReadyImpl(Map<String, dynamic> payload) {
   if (payload['lookahead'] == true) {
     final lookaheadSongId = payload['songId']?.toString();
     if (lookaheadSongId != null && lookaheadSongId.isNotEmpty) {
-      _lookaheadAckedSongIds.add(lookaheadSongId);
+      _rememberLookaheadId(_lookaheadAckedSongIds, lookaheadSongId);
     }
     return;
   }
   if (PartySyncCoordinator._pendingPrepareCmdId != null &&
       cmdId == PartySyncCoordinator._pendingPrepareCmdId) {
-    if (PartySyncCoordinator._peerReadyCompleter != null &&
+    if (peerId != null && peerId.isNotEmpty) {
+      PartySyncCoordinator._ackedPeersForCmd.add(peerId);
+    }
+    final activeRemotePeerIds = PartySyncCoordinator._knownPeers.values
+        .where((p) => !p.isSelf)
+        .map((p) => p.id);
+    final allAcked = activeRemotePeerIds.every(PartySyncCoordinator._ackedPeersForCmd.contains);
+    if (allAcked &&
+        PartySyncCoordinator._peerReadyCompleter != null &&
         !PartySyncCoordinator._peerReadyCompleter!.isCompleted) {
       PartySyncCoordinator._peerReadyCompleter!.complete();
     }
@@ -345,5 +366,22 @@ bool _shouldProcessEventImpl(String event, Map<String, dynamic> payload) {
     PartySyncCoordinator._lastProcessedSeq = seq;
   }
 
+  return true;
+}
+
+bool _handleGuestQueueSuggestionImpl(Map<String, dynamic> payload) {
+  if (!PartySyncCoordinator.isHost) return false;
+  if (!PartySyncCoordinator._shouldProcessEvent('sync_queue_add', payload)) return false;
+  final songMap = payload['song'];
+  if (songMap is! Map) return false;
+  final song = Song.fromMap(Map<String, dynamic>.from(songMap));
+  if (song.id.isEmpty) return false;
+  if (isAudioHandlerInitialized) {
+    audioHandler.insertNext(song);
+    PartySyncCoordinator.notifyHostQueueUpdated(
+      audioHandler.playlist,
+      audioHandler.queueHandler.currentIndex,
+    );
+  }
   return true;
 }

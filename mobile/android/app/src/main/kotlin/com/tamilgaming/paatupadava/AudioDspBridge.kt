@@ -8,6 +8,7 @@ import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.os.Build
+import com.ryanheise.just_audio.KaraokeDsp
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import kotlin.math.roundToInt
@@ -26,6 +27,17 @@ class AudioDspBridge(private val activity: Activity) {
     private var dpConfig: DynamicsProcessing.Config? = null
     private var currentStereoBalance: Double = 0.0
     private var currentVocalAttenuation: Double = 0.0
+    private val rustAudioProcessor: RustAudioProcessor? = try {
+        val proc = RustAudioProcessor()
+        if (proc.isNativeAvailable) {
+            KaraokeDsp.getInstance().setRustProcessor(proc)
+            proc
+        } else {
+            null
+        }
+    } catch (_: Throwable) {
+        null
+    }
 
     fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -39,14 +51,22 @@ class AudioDspBridge(private val activity: Activity) {
                 result.success(applyStereoBalance(balance))
             }
             "getDspStatus" -> {
+                val karaokeStatus = KaraokeDsp.getInstance().getDspStatus()
+                val karaokeAttached = (karaokeStatus["attached"] as? Boolean) == true
+                val isRustDsp = rustAudioProcessor != null && karaokeAttached
                 result.success(
                     mapOf(
-                        "attached" to (sessionId != 0 && (dynamicsProcessing != null || equalizer != null)),
+                        "attached" to (karaokeAttached || (sessionId != 0 && (dynamicsProcessing != null || equalizer != null))),
                         "active" to (currentStereoBalance != 0.0 || currentVocalAttenuation > 0.0),
                         "attenuation" to currentVocalAttenuation,
                         "stereoBalance" to currentStereoBalance,
                         "stereoBalanceSupported" to (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P),
-                        "mode" to if (dynamicsProcessing != null) "dynamics_processing" else "legacy_eq",
+                        "mode" to when {
+                            isRustDsp -> "rust_dsp_pipeline"
+                            karaokeAttached -> (karaokeStatus["mode"] ?: "exo_center_cancellation")
+                            dynamicsProcessing != null -> "dynamics_processing"
+                            else -> "legacy_eq"
+                        },
                         "channelCount" to 2
                     )
                 )
@@ -107,6 +127,8 @@ class AudioDspBridge(private val activity: Activity) {
             "setVocalCancellation" -> {
                 val attenuation = (call.argument<Double>("attenuation") ?: 0.0).coerceIn(0.0, 1.0)
                 currentVocalAttenuation = attenuation
+                rustAudioProcessor?.setAttenuation(attenuation.toFloat())
+                KaraokeDsp.getInstance().setAttenuation(attenuation.toFloat())
                 result.success(true)
             }
             "openSystemEqualizer" -> {

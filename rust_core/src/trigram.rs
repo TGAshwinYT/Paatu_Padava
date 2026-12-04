@@ -187,6 +187,39 @@ pub fn extract_trigrams(normalized: &str) -> Vec<u64> {
 pub struct SearchIndex {
     entries: Vec<CatalogEntry>,
     trigrams: HashMap<u64, Vec<usize>>,
+    word_set: HashSet<String>,
+    word_casing: HashMap<String, String>,
+    word_deletes: HashMap<String, Vec<String>>,
+}
+
+fn generate_word_deletes(word: &str, max_distance: usize) -> HashSet<String> {
+    let mut deletes = HashSet::new();
+    let chars: Vec<char> = word.chars().collect();
+    if max_distance == 0 || chars.len() <= 1 {
+        return deletes;
+    }
+    let mut queue = vec![chars];
+    for _depth in 0..max_distance {
+        let mut next = Vec::new();
+        for cur in queue {
+            if cur.len() <= 1 {
+                continue;
+            }
+            for i in 0..cur.len() {
+                let mut d = String::with_capacity(cur.len() - 1);
+                for (j, &ch) in cur.iter().enumerate() {
+                    if i != j {
+                        d.push(ch);
+                    }
+                }
+                if deletes.insert(d.clone()) {
+                    next.push(d.chars().collect());
+                }
+            }
+        }
+        queue = next;
+    }
+    deletes
 }
 
 impl SearchIndex {
@@ -194,13 +227,16 @@ impl SearchIndex {
         Self::default()
     }
 
-    /// Build or replace the in-memory trigram inverted index.
+    /// Build or replace the in-memory trigram + word-correction inverted index.
     pub fn rebuild<I>(&mut self, items: I)
     where
         I: IntoIterator<Item = (String, String, f64)>,
     {
         self.entries.clear();
         self.trigrams.clear();
+        self.word_set.clear();
+        self.word_casing.clear();
+        self.word_deletes.clear();
 
         for (id, text, weight) in items {
             let normalized = normalize_text(&text);
@@ -213,6 +249,23 @@ impl SearchIndex {
 
             for gram in extract_trigrams(&normalized) {
                 self.trigrams.entry(gram).or_default().push(idx);
+            }
+
+            for raw_tok in text.split(|c: char| !c.is_alphanumeric()) {
+                let clean = raw_tok.trim();
+                if clean.chars().count() < 3 {
+                    continue;
+                }
+                let lower = normalize_text(clean);
+                if lower.chars().count() < 3 {
+                    continue;
+                }
+                if self.word_set.insert(lower.clone()) {
+                    self.word_casing.insert(lower.clone(), clean.to_string());
+                    for del in generate_word_deletes(&lower, 2) {
+                        self.word_deletes.entry(del).or_default().push(lower.clone());
+                    }
+                }
             }
 
             self.entries.push(CatalogEntry {
@@ -309,6 +362,118 @@ impl SearchIndex {
         }
         hits.truncate(limit);
         hits
+    }
+
+    /// Word-by-word and `artist + song` typo correction over the indexed catalog vocabulary.
+    pub fn correct_query_words(&self, query: &str) -> Option<SearchHit> {
+        let raw_tokens: Vec<&str> = query.split_whitespace().filter(|t| !t.is_empty()).collect();
+        if raw_tokens.len() < 2 || raw_tokens.len() > 6 || self.word_set.is_empty() {
+            return None;
+        }
+
+        let mut scratch = ScoringScratch::default();
+        let mut out_tokens: Vec<String> = Vec::with_capacity(raw_tokens.len());
+        let mut changed = 0usize;
+        let mut known_or_matched = 0usize;
+
+        for raw_tok in raw_tokens {
+            let norm_tok = normalize_text(raw_tok);
+            if norm_tok.is_empty() {
+                continue;
+            }
+            if self.word_set.contains(&norm_tok) {
+                out_tokens.push(raw_tok.to_string());
+                known_or_matched += 1;
+                continue;
+            }
+            let char_len = norm_tok.chars().count();
+            if char_len < 4 {
+                out_tokens.push(raw_tok.to_string());
+                continue;
+            }
+
+            let max_dist = if char_len >= 6 { 2 } else { 1 };
+            let mut candidates: HashSet<&str> = HashSet::new();
+            if let Some(list) = self.word_deletes.get(&norm_tok) {
+                for w in list {
+                    candidates.insert(w.as_str());
+                }
+            }
+            for del in generate_word_deletes(&norm_tok, max_dist) {
+                if self.word_set.contains(&del) {
+                    if let Some(exact) = self.word_set.get(&del) {
+                        candidates.insert(exact.as_str());
+                    }
+                }
+                if let Some(list) = self.word_deletes.get(&del) {
+                    for w in list {
+                        candidates.insert(w.as_str());
+                    }
+                }
+            }
+
+            let mut best: Option<(&str, usize, f64)> = None;
+            for cand in candidates {
+                let cand_len = cand.chars().count();
+                if cand_len.abs_diff(char_len) > max_dist {
+                    continue;
+                }
+                let dl_sim = scratch.normalized_damerau_levenshtein(&norm_tok, cand);
+                let dist = ((1.0 - dl_sim) * (char_len.max(cand_len) as f64)).round() as usize;
+                if dist == 0 || dist > max_dist {
+                    continue;
+                }
+                let jw = scratch.jaro_winkler(&norm_tok, cand);
+                if jw < 0.72 {
+                    continue;
+                }
+                let replace = match best {
+                    None => true,
+                    Some((_, best_dist, best_jw)) => {
+                        dist < best_dist || (dist == best_dist && jw > best_jw)
+                    }
+                };
+                if replace {
+                    best = Some((cand, dist, jw));
+                }
+            }
+
+            if let Some((cand, _, _)) = best {
+                let formatted = if raw_tok == raw_tok.to_lowercase() {
+                    cand.to_string()
+                } else {
+                    self.word_casing
+                        .get(cand)
+                        .cloned()
+                        .unwrap_or_else(|| cand.to_string())
+                };
+                out_tokens.push(formatted);
+                changed += 1;
+                known_or_matched += 1;
+            } else {
+                out_tokens.push(raw_tok.to_string());
+            }
+        }
+
+        if changed == 0 || known_or_matched == 0 {
+            return None;
+        }
+
+        let corrected = out_tokens.join(" ");
+        let norm_q = normalize_text(query);
+        let norm_c = normalize_text(&corrected);
+        if norm_q == norm_c {
+            return None;
+        }
+        let score = scratch.normalized_damerau_levenshtein(&norm_q, &norm_c)
+            .max(scratch.jaro_winkler(&norm_q, &norm_c));
+        if score < 0.70 {
+            return None;
+        }
+        Some(SearchHit {
+            id: corrected,
+            score,
+        })
     }
 }
 
@@ -440,5 +605,17 @@ mod tests {
         assert_eq!(hits[0].id, "good");
         let min_allowed = (hits[0].score * 0.65).max(0.45);
         assert!(hits.iter().skip(1).all(|h| h.score >= min_allowed));
+    }
+
+    #[test]
+    fn correct_query_words_fixes_artist_plus_song_typo() {
+        let mut idx = SearchIndex::new();
+        idx.rebuild(vec![
+            ("a1".into(), "Anirudh Ravichander".into(), 1.0),
+            ("s1".into(), "Hukum - Thalaivar Alappara".into(), 1.0),
+        ]);
+        let hit = idx.correct_query_words("anirudh hukm").expect("should correct");
+        assert_eq!(hit.id, "anirudh hukum");
+        assert!(hit.score >= 0.78);
     }
 }

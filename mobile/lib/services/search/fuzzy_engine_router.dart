@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../src/rust/api.dart' as rust_api;
 import '../app_logger.dart';
 import 'dart_fuzzy_engine.dart';
 import 'fuzzy_engine_interface.dart';
@@ -149,5 +150,18 @@ class FuzzyEngineRouter {
       }
     }
     return Future<List<FuzzyEngineHit>>(() => _dartEngine.search(query, limit: limit));
+  }
+
+  static FuzzyEngineHit? correctQueryWords(String query) {
+    ensureInitializedSync();
+    if (!isRustSearchReady) return null;
+    try {
+      final hit = rust_api.correctQueryWords(query: query);
+      if (hit == null) return null;
+      return FuzzyEngineHit(id: hit.id, score: hit.score);
+    } catch (e) {
+      _disableRust('correctQueryWords', e);
+      return null;
+    }
   }
 }

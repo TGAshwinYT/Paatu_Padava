@@ -406,6 +406,19 @@ class FuzzySearchService {
   }
 
   static FuzzyCorrectionResult? _correctWordByWord(String cleanQuery) {
+    if (FuzzyEngineRouter.isRustSearchReady) {
+      final rustWordHit = FuzzyEngineRouter.correctQueryWords(cleanQuery);
+      if (rustWordHit != null) {
+        final pct = (rustWordHit.score * 100).round();
+        if (pct >= 70 && rustWordHit.id.toLowerCase() != cleanQuery.toLowerCase()) {
+          return FuzzyCorrectionResult(
+            original: cleanQuery,
+            corrected: Song.sanitize(rustWordHit.id),
+            score: pct,
+          );
+        }
+      }
+    }
     final tokens = cleanQuery.split(_whitespaceSplitRegex).where((t) => t.isNotEmpty).toList();
     if (tokens.length < 2 || tokens.length > 6) return null;
 

@@ -119,6 +119,7 @@ class PartySyncCoordinator {
   static Timer? _rollingNtpTimer;
   static Timer? _pendingScheduledPlayTimer;
   static Timer? _pendingSeekTimer;
+  static Timer? _reconnectTimer;
 
   static final String _clientId = _uuid.v4();
   static String _sessionSecret = '';
@@ -127,6 +128,7 @@ class PartySyncCoordinator {
   static final List<NtpSample> _ntpSamples = [];
   static final Set<String> _processedEventKeys = {};
   static final Set<String> _processedCmdIds = {};
+  static final Set<String> _ackedPeersForCmd = {};
   static Completer<void>? _peerReadyCompleter;
   static String? _pendingPrepareCmdId;
   static String? get pendingPrepareCmdId => _pendingPrepareCmdId;
@@ -206,7 +208,7 @@ class PartySyncCoordinator {
   static Future<bool> joinParty(String rawCode, {String? pin}) =>
       _joinPartyImpl(rawCode, pin: pin);
 
-  static void _startNtpHandshake(RealtimeChannel channel) => _startNtpHandshakeImpl(channel);
+  static void _startNtpHandshake(RealtimeChannel? channel) => _startNtpHandshakeImpl(channel);
 
   /// Host: Broadcasts current playing track, reference epoch, position, and peer devices
   static void _broadcastCurrentState() => _broadcastCurrentStateImpl();
@@ -255,6 +257,32 @@ class PartySyncCoordinator {
   /// Host: Notifies connected speakers when playback queue is updated or modified
   static void notifyHostQueueUpdated(List<Song> queue, int currentIndex) =>
       _notifyHostQueueUpdatedImpl(queue, currentIndex);
+
+  /// Joiner or Host: Suggests/inserts [song] into the active party queue (Jam parity).
+  static Future<bool> suggestSongToQueue(Song song) async {
+    if (role == PartyRole.none) return false;
+    if (isHost) {
+      if (isAudioHandlerInitialized) {
+        audioHandler.insertNext(song);
+        notifyHostQueueUpdated(audioHandler.playlist, audioHandler.queueHandler.currentIndex);
+      }
+      return true;
+    }
+
+    final payload = {
+      'cmdId': _uuid.v4(),
+      'token': _sessionSecret,
+      'song': song.toMap(),
+      'requestedBy': localDeviceName,
+    };
+    _partyChannel?.sendBroadcastMessage(event: 'sync_queue_add', payload: payload);
+    PartyLanAccelerator.sendDirect('sync_queue_add', payload);
+    return true;
+  }
+
+  @visibleForTesting
+  static bool handleGuestQueueSuggestionForTest(Map<String, dynamic> payload) =>
+      _handleGuestQueueSuggestionImpl(payload);
 
   /// Host: Notifies connected speakers when playback pauses
   static Future<void> notifyHostPause() => _notifyHostPauseImpl();

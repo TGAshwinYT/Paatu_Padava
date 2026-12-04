@@ -56,19 +56,19 @@ void _handleNtpPongImpl(
   }
 }
 
-void _startNtpHandshakeImpl(RealtimeChannel channel) {
+void _startNtpHandshakeImpl(RealtimeChannel? channel) {
   PartySyncCoordinator._ntpSamples.clear();
   int pingsSent = 0;
 
   PartySyncCoordinator._ntpHandshakeTimer?.cancel();
   PartySyncCoordinator._ntpHandshakeTimer = Timer.periodic(const Duration(milliseconds: 150), (timer) {
-    if (PartySyncCoordinator.role != PartyRole.joiner || PartySyncCoordinator._partyChannel == null) {
+    if (PartySyncCoordinator.role != PartyRole.joiner) {
       timer.cancel();
       return;
     }
 
     final t0 = DateTime.now().millisecondsSinceEpoch;
-    channel.sendBroadcastMessage(
+    channel?.sendBroadcastMessage(
       event: 'ntp_ping',
       payload: {
         't0': t0,
@@ -87,19 +87,19 @@ void _startNtpHandshakeImpl(RealtimeChannel channel) {
   });
 }
 
-void _startRollingNtpImpl(RealtimeChannel channel) {
+void _startRollingNtpImpl(RealtimeChannel? channel) {
   PartySyncCoordinator._rollingNtpTimer?.cancel();
   int pingsSent = 0;
 
   PartySyncCoordinator._rollingNtpTimer = Timer.periodic(const Duration(milliseconds: 3000), (timer) {
-    if (PartySyncCoordinator.role != PartyRole.joiner || PartySyncCoordinator._partyChannel == null) {
+    if (PartySyncCoordinator.role != PartyRole.joiner) {
       timer.cancel();
       return;
     }
 
     final t0 = DateTime.now().millisecondsSinceEpoch;
     final bool sendCloud = (pingsSent % 2 == 0) || !PartyLanAccelerator.isLanActiveNotifier.value;
-    if (sendCloud) {
+    if (sendCloud && channel != null) {
       channel.sendBroadcastMessage(
         event: 'ntp_ping',
         payload: {
@@ -111,5 +111,6 @@ void _startRollingNtpImpl(RealtimeChannel channel) {
       );
     }
     PartyLanAccelerator.sendLanNtpPing(t0, PartySyncCoordinator._clientId, isRolling: true);
+    pingsSent++;
   });
 }

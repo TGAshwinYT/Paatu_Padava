@@ -1,5 +1,7 @@
 import 'dart:isolate';
 import 'dart:math' as math;
+import '../../services/search/fuzzy_engine_router.dart';
+import '../../src/rust/api.dart' as rust_api;
 
 /// Represents a compact 64-dimensional MinHash sketch signature.
 ///
@@ -162,5 +164,20 @@ class MinHash {
       artist: artist,
       album: album,
     ));
+  }
+
+  /// Batch computes 64-dim MinHash signatures via `rust_core` when available,
+  /// falling back to Dart when the native library is not loaded.
+  static List<MinHashSignature> computeBatchFromTexts(List<String> texts) {
+    if (texts.isEmpty) return const [];
+    if (FuzzyEngineRouter.isRustSearchReady) {
+      try {
+        final raw = rust_api.minhashSignaturesBatch(texts: texts);
+        return raw
+            .map((arr) => MinHashSignature(arr.toList(growable: false)))
+            .toList(growable: false);
+      } catch (_) {}
+    }
+    return texts.map(instance.computeFromText).toList(growable: false);
   }
 }

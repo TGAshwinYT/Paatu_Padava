@@ -1,5 +1,11 @@
 use std::sync::{OnceLock, RwLock};
 
+use crate::ranking::{
+    minhash_signatures_batch as minhash_batch_impl,
+    rank_tracks_batch as rank_tracks_batch_impl,
+    TrackRankInput,
+    TrackRankResult,
+};
 use crate::trigram::SearchIndex;
 
 #[derive(Clone, Debug)]
@@ -47,6 +53,34 @@ pub fn fuzzy_search(query: String, limit: u32) -> Vec<FuzzySearchHit> {
 /// searches run off the Dart UI thread.
 pub fn fuzzy_search_async(query: String, limit: u32) -> Vec<FuzzySearchHit> {
     fuzzy_search(query, limit)
+}
+
+/// Word-by-word and `artist + song` typo correction over the indexed Rust vocabulary.
+#[flutter_rust_bridge::frb(sync)]
+pub fn correct_query_words(query: String) -> Option<FuzzySearchHit> {
+    let guard = global_index().read().unwrap_or_else(|e| e.into_inner());
+    guard
+        .correct_query_words(&query)
+        .map(|h| FuzzySearchHit {
+            id: h.id,
+            score: h.score,
+        })
+}
+
+/// Batch 64-dimensional MinHash signatures matching `MinHash` in Dart.
+#[flutter_rust_bridge::frb(sync)]
+pub fn minhash_signatures_batch(texts: Vec<String>) -> Vec<Vec<u32>> {
+    minhash_batch_impl(&texts)
+}
+
+/// Batch 8D semantic intent ranking replacing Dart `compute()` isolate overhead.
+#[flutter_rust_bridge::frb(sync)]
+pub fn rank_tracks_batch(
+    query: String,
+    candidates: Vec<TrackRankInput>,
+    threshold: f64,
+) -> Vec<TrackRankResult> {
+    rank_tracks_batch_impl(&query, &candidates, threshold)
 }
 
 #[cfg(test)]

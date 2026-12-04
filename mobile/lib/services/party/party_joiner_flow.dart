@@ -169,6 +169,8 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
     channel.subscribe((status, [error]) {
       debugPrint('[PartySyncCoordinator] Joiner channel status: $status');
       if (status == RealtimeSubscribeStatus.subscribed) {
+        PartySyncCoordinator._reconnectTimer?.cancel();
+        PartySyncCoordinator._reconnectTimer = null;
         channel.sendBroadcastMessage(
           event: 'peer_join',
           payload: {
@@ -194,12 +196,23 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
             AppLogger.debug('PartySyncCoordinator', 'Could not reset playback speed: $e');
           }
         }
+        if (PartySyncCoordinator.role == PartyRole.joiner &&
+            PartySyncCoordinator._reconnectTimer == null) {
+          PartySyncCoordinator._reconnectTimer = Timer(const Duration(seconds: 3), () {
+            PartySyncCoordinator._reconnectTimer = null;
+            if (PartySyncCoordinator.role == PartyRole.joiner &&
+                PartySyncCoordinator._partyChannel != null) {
+              PartySyncCoordinator._partyChannel!.subscribe();
+            }
+          });
+        }
       }
     });
 
     PartySyncCoordinator._partyChannel = channel;
   } else {
     PartyLanAccelerator.sendDirect('request_state', {'senderId': PartySyncCoordinator._clientId, 'token': PartySyncCoordinator._sessionSecret});
+    PartySyncCoordinator._startNtpHandshake(null);
   }
 
   return true;

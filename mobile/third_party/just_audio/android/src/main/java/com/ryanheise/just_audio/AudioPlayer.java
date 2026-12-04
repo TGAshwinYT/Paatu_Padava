@@ -782,11 +782,12 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                         Context context,
                         boolean enableFloatOutput,
                         boolean enableAudioTrackPlaybackParams) {
+                    AudioProcessor rustProc = KaraokeDsp.getInstance().getRustProcessor();
                     return new DefaultAudioSink.Builder(context)
                             .setEnableFloatOutput(enableFloatOutput)
                             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                             .setAudioProcessors(new AudioProcessor[] {
-                                KaraokeDsp.getInstance().getProcessor()
+                                rustProc != null ? rustProc : KaraokeDsp.getInstance().getProcessor()
                             })
                             .build();
                 }

@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import '../platform/sync_platform.dart';
 import 'app_logger.dart';
 
+part 'party/party_lan_transport.dart';
+
 /// Represents a registered Joiner device on the local Wi-Fi network
 class LanJoinerPeer {
   final String id;
@@ -45,51 +47,10 @@ class PartyLanAccelerator {
   static void Function(String event, Map<String, dynamic> payload)? onSyncEventReceived;
 
   /// Refreshes local subnet broadcast addresses using native Wi-Fi subnet mask, hotspot subnets, and network interfaces
-  static Future<void> _refreshBroadcastAddresses() async {
-    _broadcastAddresses.clear();
-    _broadcastAddresses.add(InternetAddress('255.255.255.255'));
-    // Always include standard Android personal hotspot and Wi-Fi Direct broadcast subnets
-    _broadcastAddresses.add(InternetAddress('192.168.43.255'));
-    _broadcastAddresses.add(InternetAddress('192.168.49.255'));
-    try {
-      final wifiBroadcast = await SyncPlatform.getWifiBroadcastAddress();
-      if (wifiBroadcast != null && wifiBroadcast.isNotEmpty) {
-        _broadcastAddresses.add(InternetAddress(wifiBroadcast));
-      }
-    } catch (e) {
-      AppLogger.debug('PartyLanAccelerator', 'Handled exception: $e');
-    }
-
-    try {
-      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
-      for (final iface in interfaces) {
-        for (final addr in iface.addresses) {
-          if (!addr.isLoopback) {
-            final parts = addr.address.split('.');
-            if (parts.length == 4) {
-              _broadcastAddresses.add(InternetAddress('${parts[0]}.${parts[1]}.${parts[2]}.255'));
-            }
-          }
-        }
-      }
-    } catch (e) {
-      AppLogger.debug('PartyLanAccelerator', 'Handled exception: $e');
-    }
-  }
+  static Future<void> _refreshBroadcastAddresses() => _refreshBroadcastAddressesImpl();
 
   /// Returns active non-loopback local IPv4 addresses
-  static Future<List<String>> getLocalIpAddresses() async {
-    try {
-      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
-      return interfaces
-          .expand((i) => i.addresses)
-          .where((a) => !a.isLoopback)
-          .map((a) => a.address)
-          .toList();
-    } catch (_) {
-      return [];
-    }
-  }
+  static Future<List<String>> getLocalIpAddresses() => _getLocalIpAddressesImpl();
 
   /// Registers a known peer LAN address from cloud handshake
   /// (Does not activate LAN flag until a verified UDP packet arrives)
@@ -244,32 +205,8 @@ class PartyLanAccelerator {
     }
   }
 
-  static dynamic _canonicalize(dynamic value) {
-    if (value is Map) {
-      final sorted = SplayTreeMap<String, dynamic>();
-      for (final entry in value.entries) {
-        sorted[entry.key.toString()] = _canonicalize(entry.value);
-      }
-      return sorted;
-    }
-    if (value is List) {
-      return value.map(_canonicalize).toList();
-    }
-    return value;
-  }
-
   /// Constant-time string comparison to prevent timing side-channels.
-  static bool constantTimeEquals(String? a, String? b) {
-    if (a == null || b == null) return false;
-    final bytesA = utf8.encode(a);
-    final bytesB = utf8.encode(b);
-    if (bytesA.length != bytesB.length || bytesA.isEmpty) return false;
-    int diff = 0;
-    for (int i = 0; i < bytesA.length; i++) {
-      diff |= bytesA[i] ^ bytesB[i];
-    }
-    return diff == 0;
-  }
+  static bool constantTimeEquals(String? a, String? b) => _constantTimeEqualsImpl(a, b);
 
   /// Computes deterministic HMAC-SHA256 signature over partyCode, event, timestamp, and canonical payload.
   static String computePacketSignature(
@@ -278,56 +215,25 @@ class PartyLanAccelerator {
     int ts,
     Map<String, dynamic> payload,
     String roomToken,
-  ) {
-    final canonicalPayload = jsonEncode(_canonicalize(payload));
-    final signingInput = '$partyCode|$event|$ts|$canonicalPayload';
-    final hmac = Hmac(sha256, utf8.encode(roomToken));
-    return hmac.convert(utf8.encode(signingInput)).toString();
-  }
+  ) =>
+      _computePacketSignatureImpl(partyCode, event, ts, payload, roomToken);
 
   /// Verifies incoming LAN packet room token signature and replay timestamp window.
-  /// `host_beacon` packets are discovery-only and carry no control state or room secrets.
   static bool verifyIncomingPacket(
     Map<String, dynamic> json, {
     required String expectedCode,
     required String? expectedRoomToken,
     int? nowEpochMs,
-  }) {
-    final code = json['partyCode']?.toString();
-    if (code == null || code != expectedCode) return false;
-    if (json['payload'] is! Map) return false;
+  }) =>
+      _verifyIncomingPacketImpl(
+        json,
+        expectedCode: expectedCode,
+        expectedRoomToken: expectedRoomToken,
+        nowEpochMs: nowEpochMs,
+      );
 
-    final event = json['event']?.toString() ?? '';
-    if (event.isEmpty) return false;
-    if (event == 'host_beacon') return true;
-
-    if (expectedRoomToken == null || expectedRoomToken.isEmpty) return false;
-
-    final ts = (json['ts'] as num?)?.toInt();
-    final sig = json['sig']?.toString();
-    if (ts == null || sig == null || sig.isEmpty) return false;
-
-    final now = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
-    if ((now - ts).abs() > maxClockSkewMs) return false;
-
-    final payloadMap = Map<String, dynamic>.from(json['payload'] as Map);
-    final expectedSig = computePacketSignature(code, event, ts, payloadMap, expectedRoomToken);
-    return constantTimeEquals(sig, expectedSig);
-  }
-
-  static String _encodePacket(String event, Map<String, dynamic> payload) {
-    final packet = <String, dynamic>{
-      'partyCode': _currentPartyCode,
-      'event': event,
-      'payload': payload,
-    };
-    if (event != 'host_beacon' && _roomToken != null && _roomToken!.isNotEmpty) {
-      final ts = DateTime.now().millisecondsSinceEpoch;
-      packet['ts'] = ts;
-      packet['sig'] = computePacketSignature(_currentPartyCode!, event, ts, payload, _roomToken!);
-    }
-    return jsonEncode(packet);
-  }
+  static String _encodePacket(String event, Map<String, dynamic> payload) =>
+      _encodeLanPacketImpl(event, payload);
 
   static void _sendJoinerProbe() {
     final payload = {
@@ -459,109 +365,8 @@ class PartyLanAccelerator {
     );
   }
 
-  static void _handleIncomingDatagram(Datagram datagram) {
-    try {
-      final text = utf8.decode(datagram.data);
-      final json = jsonDecode(text) as Map<String, dynamic>?;
-      if (json == null || _currentPartyCode == null) return;
-
-      if (!verifyIncomingPacket(
-        json,
-        expectedCode: _currentPartyCode!,
-        expectedRoomToken: _roomToken,
-      )) {
-        return;
-      }
-
-      final event = json['event']?.toString() ?? '';
-      final payload = Map<String, dynamic>.from(json['payload'] as Map);
-
-      // 1. Host Discovery Beacon (Joiner detects host on local Wi-Fi)
-      if (event == 'host_beacon' && !_isHost) {
-        final wasUnset = _discoveredHostAddress == null;
-        _discoveredHostAddress = datagram.address;
-        _discoveredHostPort = (payload['port'] as num?)?.toInt() ?? defaultPort;
-        _recordLanActivity();
-        if (wasUnset && _selfClientId != null) {
-          // Immediately send burst of 4 LAN NTP pings to lock clock (< 50ms)
-          for (int i = 0; i < 4; i++) {
-            Future.delayed(Duration(milliseconds: i * 40), () {
-              if (_discoveredHostAddress != null && _selfClientId != null) {
-                sendLanNtpPing(DateTime.now().millisecondsSinceEpoch, _selfClientId!);
-              }
-            });
-          }
-        }
-        return;
-      }
-
-      // 2. Joiner Probe (Host detects joiner on local Wi-Fi)
-      if (event == 'joiner_probe' && _isHost) {
-        final senderId = payload['senderId']?.toString();
-        if (senderId != null && senderId.isNotEmpty) {
-          _registeredJoiners[senderId] = LanJoinerPeer(
-            id: senderId,
-            address: datagram.address,
-            port: datagram.port,
-            lastSeen: DateTime.now(),
-          );
-        }
-        _recordLanActivity();
-
-        // Reply with immediate host beacon directly to joiner
-        sendDirect(
-          'host_beacon',
-          {
-            'code': _currentPartyCode,
-            'port': defaultPort,
-            'timestamp': DateTime.now().millisecondsSinceEpoch,
-          },
-          targetAddress: datagram.address,
-          targetPort: datagram.port,
-        );
-        return;
-      }
-
-      // 3. Ultra-Low-Latency NTP Ping (Host handles Joiner ping in < 1ms)
-      if (event == 'ntp_ping' && _isHost) {
-        final t1 = DateTime.now().millisecondsSinceEpoch;
-        final t0 = (payload['t0'] as num?)?.toInt();
-        final senderId = payload['senderId']?.toString();
-        final isRolling = payload['isRolling'] == true;
-        if (senderId != null && senderId.isNotEmpty) {
-          _registeredJoiners[senderId] = LanJoinerPeer(
-            id: senderId,
-            address: datagram.address,
-            port: datagram.port,
-            lastSeen: DateTime.now(),
-          );
-        }
-        _recordLanActivity();
-
-        if (t0 != null && senderId != null) {
-          final t2 = DateTime.now().millisecondsSinceEpoch;
-          sendLanNtpPong(t0, t1, t2, senderId, datagram.address, datagram.port, isRolling: isRolling);
-        }
-        return;
-      }
-
-      // 4. Low-Latency NTP Pong (Joiner receives Host response)
-      if (event == 'ntp_pong' && !_isHost) {
-        _recordLanActivity();
-        payload['isLan'] = true;
-        onNtpPongReceived?.call(payload);
-        return;
-      }
-
-      // 5. Synchronized Playback Events (sync_play, sync_prepare, sync_pause, sync_seek, sync_heartbeat, peer_ready, request_state)
-      if (!_isHost || event == 'peer_ready' || event == 'request_state') {
-        _recordLanActivity();
-        onSyncEventReceived?.call(event, payload);
-      }
-    } catch (e) {
-      AppLogger.debug('PartyLanAccelerator', 'Handled exception: $e');
-    }
-  }
+  static void _handleIncomingDatagram(Datagram datagram) =>
+      _handleIncomingDatagramImpl(datagram);
 
   /// Stops LAN accelerator socket and timers
   static Future<void> stop() async {

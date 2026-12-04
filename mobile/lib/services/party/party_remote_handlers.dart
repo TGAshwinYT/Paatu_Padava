@@ -23,7 +23,7 @@ Future<void> _handleRemotePrepareNextImpl(Map<String, dynamic> payload) async {
       }
     }
 
-    _lookaheadPreparedIds.add(song.id);
+    _rememberLookaheadId(_lookaheadPreparedIds, song.id);
     final ackPayload = {
       'peerId': PartySyncCoordinator._clientId,
       'cmdId': payload['cmdId'],

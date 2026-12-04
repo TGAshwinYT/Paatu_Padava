@@ -1,7 +1,15 @@
 part of '../party_sync_coordinator.dart';
 
+const int _maxLookaheadEntries = 40;
 final Set<String> _lookaheadAckedSongIds = <String>{};
 final Set<String> _lookaheadPreparedIds = <String>{};
+
+void _rememberLookaheadId(Set<String> set, String id) {
+  if (id.isEmpty) return;
+  if (set.add(id) && set.length > _maxLookaheadEntries) {
+    set.remove(set.first);
+  }
+}
 double _lastAppliedSpeed = 1.0;
 int _lastScheduledPlayActualEpochMs = 0;
 final DriftSmoother _driftSmoother = DriftSmoother();
@@ -50,12 +58,29 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
   final refPosMs = (payload['referencePositionMs'] as num?)?.toInt();
   if (refHostEpochMs == null || refPosMs == null) return;
 
+  final heartbeatSongId = payload['songId']?.toString();
+  final currentSongId = audioHandler.currentSong?.id;
+  if (heartbeatSongId != null &&
+      heartbeatSongId.isNotEmpty &&
+      heartbeatSongId != currentSongId &&
+      payload['song'] is Map) {
+    PartySyncCoordinator._isSyncLoading = true;
+    unawaited(
+      PartySyncCoordinator._handleRemotePlay({
+        ...payload,
+        'startAtEpochMs': refHostEpochMs,
+        'positionMs': refPosMs,
+      }).whenComplete(() => PartySyncCoordinator._isSyncLoading = false),
+    );
+    return;
+  }
+
   final expectedPos = ScheduledPlaybackCalculator.calculateExpectedPositionMs(
     referenceHostEpochMs: refHostEpochMs,
     referenceTrackPositionMs: refPosMs,
     currentLocalEpochMs: nowMs,
     clockOffsetMs: PartySyncCoordinator.clockOffsetMsNotifier.value,
-    bluetoothDelayMs: SettingsManager.bluetoothDelayMs,
+    bluetoothDelayMs: PartySyncCoordinator._effectiveBluetoothDelayMs,
     hardwareLatencyMs: SettingsManager.hardwareAudioLatencyMs,
     isPlaying: isPlaying,
   );

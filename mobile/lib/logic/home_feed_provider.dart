@@ -14,6 +14,7 @@ import '../services/youtube_client.dart';
 import '../services/artist_sanitizer.dart';
 import '../services/spotify_import_service.dart';
 import '../services/cache_manager.dart';
+import '../services/recent_containers_manager.dart';
 import 'stream_resolver.dart';
 import 'client_home_feed_engine.dart';
 import '../domain/models/track_entity.dart';
@@ -341,6 +342,9 @@ class HomeFeedProvider extends ChangeNotifier {
             activeFeeling: savedFeeling,
             isLoading: false, // Instant cache-first render: no loading spinner
           );
+          if (dailyMixes.isNotEmpty) {
+            unawaited(RecentContainersManager.hydrateMixContainers(dailyMixes));
+          }
           notifyListeners();
 
           // Silently prewarm top 3 tracks in background for instant sub-second playback
@@ -624,6 +628,9 @@ class HomeFeedProvider extends ChangeNotifier {
           isLoading: false,
         );
         _persistFeedToCache(lang, _state);
+        if (_state.dailyMixes.isNotEmpty) {
+          unawaited(RecentContainersManager.hydrateMixContainers(_state.dailyMixes));
+        }
         notifyListeners();
 
         // Silently prewarm top 3 tracks in background for instant playback
@@ -702,6 +709,9 @@ class HomeFeedProvider extends ChangeNotifier {
         );
         if (hasFreshData) {
           _persistFeedToCache(lang, _state);
+        }
+        if (_state.dailyMixes.isNotEmpty) {
+          unawaited(RecentContainersManager.hydrateMixContainers(_state.dailyMixes));
         }
       } else {
         _state = _state.copyWith(isLoading: false);

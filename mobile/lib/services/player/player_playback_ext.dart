@@ -97,6 +97,7 @@ extension PlayerPlaybackExt on PaatuAudioHandler {
         subtitle: context.subtitle ?? context.type.toUpperCase(),
         coverUrl: context.coverUrl ?? song.coverUrl,
         type: context.type,
+        tracks: (queue != null && queue.isNotEmpty) ? queue : const [],
       );
     }
     final reqId = ++_playSongRequestId;

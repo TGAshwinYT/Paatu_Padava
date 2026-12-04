@@ -3,11 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../domain/models/home_feed_models.dart';
+import '../../../logic/home_feed_provider.dart';
 import '../../../services/player_handler.dart';
+import '../../../services/playlist_manager.dart';
 import '../../../services/recent_containers_manager.dart';
 import '../../screens/liked_songs_screen.dart';
 import '../../screens/history_screen.dart';
 import '../../screens/album_screen.dart';
+import '../../screens/playlist_screen.dart';
 import '../../screens/remote_playlist_screen.dart';
 import '../../screens/daily_mix_detail_screen.dart';
 import '../../theme/app_theme.dart';
@@ -96,69 +99,122 @@ class _QuickTileItem extends StatelessWidget {
     }
   }
 
+  HomeQuickTile _resolveLiveTile() {
+    if (tile.type == 'mix' && (tile.tracks.isEmpty || tile.coverUrl.isEmpty)) {
+      final mixes = HomeFeedProvider.instance.state.dailyMixes;
+      if (mixes.isNotEmpty) {
+        final mixIndex = int.tryParse(tile.id.replaceAll(RegExp(r'[^0-9]'), ''));
+        final matched = (mixIndex != null
+                ? mixes.where((m) => m.index == mixIndex).firstOrNull
+                : null) ??
+            mixes.where((m) => m.title.toLowerCase() == tile.title.toLowerCase()).firstOrNull;
+        if (matched != null && matched.tracks.isNotEmpty) {
+          return HomeQuickTile(
+            id: tile.id,
+            title: matched.title,
+            subtitle: matched.subtitle,
+            coverUrl: matched.coverUrl.isNotEmpty ? matched.coverUrl : tile.coverUrl,
+            gradient: tile.gradient,
+            tracks: tile.tracks.isNotEmpty ? tile.tracks : matched.tracks,
+            type: tile.type,
+          );
+        }
+      }
+    } else if (tile.type == 'playlist' && tile.tracks.isEmpty) {
+      final plId = tile.id.startsWith('playlist_') ? tile.id.substring(9) : tile.id;
+      final localPl = PlaylistManager.getPlaylist(plId);
+      if (localPl != null && localPl.tracks.isNotEmpty) {
+        return HomeQuickTile(
+          id: tile.id,
+          title: localPl.title,
+          subtitle: '${localPl.tracks.length} songs',
+          coverUrl: localPl.coverUrl.isNotEmpty ? localPl.coverUrl : tile.coverUrl,
+          gradient: tile.gradient,
+          tracks: localPl.tracks,
+          type: tile.type,
+        );
+      }
+    }
+    return tile;
+  }
+
   void _onTileTapped(BuildContext context) {
     HapticFeedback.lightImpact();
-    if (tile.type == 'liked') {
+    final resolved = _resolveLiveTile();
+    if (resolved.type == 'liked') {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const LikedSongsScreen()),
       );
-    } else if (tile.type == 'history') {
+    } else if (resolved.type == 'history') {
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => const HistoryScreen()),
       );
-    } else if (tile.type == 'album') {
-      final albId = tile.id.startsWith('album_') ? tile.id.substring(6) : tile.id;
+    } else if (resolved.type == 'album') {
+      final albId = resolved.id.startsWith('album_') ? resolved.id.substring(6) : resolved.id;
       Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => AlbumScreen(
             albumId: albId,
-            albumTitle: tile.title,
-            imageUrl: tile.coverUrl,
+            albumTitle: resolved.title,
+            imageUrl: resolved.coverUrl,
           ),
         ),
       );
-    } else if (tile.type == 'playlist') {
-      final plId = tile.id.startsWith('playlist_') ? tile.id.substring(9) : tile.id;
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => RemotePlaylistScreen(
-            playlistId: plId,
-            playlistTitle: tile.title,
-            imageUrl: tile.coverUrl,
+    } else if (resolved.type == 'playlist') {
+      final plId = resolved.id.startsWith('playlist_') ? resolved.id.substring(9) : resolved.id;
+      final localPlaylist = PlaylistManager.getPlaylist(plId);
+      if (localPlaylist != null) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PlaylistScreen(
+              playlistId: localPlaylist.id,
+              playlistTitle: localPlaylist.title,
+            ),
           ),
-        ),
-      );
-    } else if (tile.type == 'mix') {
-      final mixIndex = int.tryParse(tile.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1;
+        );
+      } else {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => RemotePlaylistScreen(
+              playlistId: plId,
+              playlistTitle: resolved.title,
+              imageUrl: resolved.coverUrl,
+            ),
+          ),
+        );
+      }
+    } else if (resolved.type == 'mix') {
+      final mixIndex = int.tryParse(resolved.id.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1;
       final mix = DailyMix(
         index: mixIndex,
-        title: tile.title,
-        subtitle: tile.subtitle ?? 'Your Daily Mix',
-        coverUrl: tile.coverUrl,
-        accentColor: tile.gradient.isNotEmpty ? tile.gradient.last : const Color(0xFF10B981),
-        tracks: tile.tracks,
+        title: resolved.title,
+        subtitle: resolved.subtitle ?? 'Your Daily Mix',
+        coverUrl: resolved.coverUrl,
+        accentColor: resolved.gradient.isNotEmpty ? resolved.gradient.last : const Color(0xFF10B981),
+        tracks: resolved.tracks,
       );
       Navigator.push(
         context,
         MaterialPageRoute(builder: (_) => DailyMixDetailScreen(mix: mix)),
       );
-    } else if (tile.tracks.isNotEmpty) {
+    } else if (resolved.tracks.isNotEmpty) {
       final playbackCtx = PlaybackContext(
-        id: tile.id,
-        title: tile.title,
-        subtitle: tile.subtitle,
-        type: tile.type,
-        coverUrl: tile.coverUrl,
+        id: resolved.id,
+        title: resolved.title,
+        subtitle: resolved.subtitle,
+        type: resolved.type,
+        coverUrl: resolved.coverUrl,
       );
-      audioHandler.playSong(tile.tracks.first, queue: tile.tracks, context: playbackCtx);
+      audioHandler.playSong(resolved.tracks.first, queue: resolved.tracks, context: playbackCtx);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Opening ${tile.title}...'),
+          content: Text('Opening ${resolved.title}...'),
           duration: const Duration(seconds: 1),
         ),
       );
@@ -167,28 +223,25 @@ class _QuickTileItem extends StatelessWidget {
 
   void _onPlayTapped(BuildContext context) {
     HapticFeedback.mediumImpact();
-    if (tile.tracks.isNotEmpty) {
+    final resolved = _resolveLiveTile();
+    if (resolved.tracks.isNotEmpty) {
       final playbackCtx = PlaybackContext(
-        id: tile.id,
-        title: tile.title,
-        subtitle: tile.subtitle,
-        type: tile.type,
-        coverUrl: tile.coverUrl,
+        id: resolved.id,
+        title: resolved.title,
+        subtitle: resolved.subtitle,
+        type: resolved.type,
+        coverUrl: resolved.coverUrl,
       );
-      audioHandler.playSong(tile.tracks.first, queue: tile.tracks, context: playbackCtx);
+      audioHandler.playSong(resolved.tracks.first, queue: resolved.tracks, context: playbackCtx);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Starting ${tile.title}...'),
-          duration: const Duration(seconds: 1),
-        ),
-      );
+      _onTileTapped(context);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasCover = tile.coverUrl.isNotEmpty;
+    final displayTile = _resolveLiveTile();
+    final hasCover = displayTile.coverUrl.isNotEmpty;
     final isCompact = AppDimensions.isCompact(context);
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final tileHeight = (56.0 * textScale.clamp(1.0, 1.25)).ceilToDouble();
@@ -214,7 +267,7 @@ class _QuickTileItem extends StatelessWidget {
                 height: tileHeight,
                 child: hasCover
                     ? CachedNetworkImage(
-                        imageUrl: tile.coverUrl,
+                        imageUrl: displayTile.coverUrl,
                         fit: BoxFit.cover,
                         memCacheWidth: AppDimensions.memCachePhysical(context, thumbSize),
                         memCacheHeight: AppDimensions.memCachePhysical(context, thumbSize),
@@ -256,7 +309,7 @@ class _QuickTileItem extends StatelessWidget {
             // Middle: Title & Subtitle
             Expanded(
               child: Text(
-                tile.title,
+                displayTile.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 textHeightBehavior: AppTheme.defaultTextHeightBehavior,

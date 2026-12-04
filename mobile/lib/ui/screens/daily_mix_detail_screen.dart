@@ -4,7 +4,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../domain/models/home_feed_models.dart';
 import '../../models/song.dart';
 import '../../services/player_handler.dart';
+import '../../services/playlist_manager.dart';
 import '../theme/app_theme.dart';
+import 'playlist_screen.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/batch_download_button.dart';
 import '../widgets/common/song_tile.dart';
@@ -24,6 +26,47 @@ class DailyMixDetailScreen extends StatefulWidget {
 }
 
 class _DailyMixDetailScreenState extends State<DailyMixDetailScreen> {
+  bool _isSavingPlaylist = false;
+  String? _savedPlaylistId;
+
+  Future<void> _saveToPlaylists() async {
+    if (_isSavingPlaylist || widget.mix.tracks.isEmpty) return;
+    setState(() => _isSavingPlaylist = true);
+    try {
+      final playlist = await PlaylistManager.saveDailyMixAsPlaylist(
+        title: widget.mix.title,
+        subtitle: widget.mix.subtitle,
+        tracks: widget.mix.tracks,
+      );
+      if (!mounted) return;
+      setState(() {
+        _savedPlaylistId = playlist.id;
+        _isSavingPlaylist = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Saved "${playlist.title}" to Playlists'),
+          action: SnackBarAction(
+            label: 'Open',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PlaylistScreen(
+                    playlistId: playlist.id,
+                    playlistTitle: playlist.title,
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted) setState(() => _isSavingPlaylist = false);
+    }
+  }
+
   void _playAll({bool shuffle = false}) {
     if (widget.mix.tracks.isEmpty) return;
     final playbackCtx = PlaybackContext(
@@ -208,6 +251,24 @@ class _DailyMixDetailScreenState extends State<DailyMixDetailScreen> {
                             onPressed: () => _playAll(shuffle: true),
                           ),
                           const Spacer(),
+                          IconButton(
+                            tooltip: _savedPlaylistId != null
+                                ? 'Saved to Playlists'
+                                : 'Save to Playlists',
+                            icon: _isSavingPlaylist
+                                ? const SizedBox(
+                                    width: 20,
+                                    height: 20,
+                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                  )
+                                : Icon(
+                                    _savedPlaylistId != null
+                                        ? Icons.playlist_add_check_rounded
+                                        : Icons.playlist_add_rounded,
+                                    color: _savedPlaylistId != null ? accent : Colors.white,
+                                  ),
+                            onPressed: widget.mix.tracks.isEmpty ? null : _saveToPlaylists,
+                          ),
                           BatchDownloadButton(songs: mix.tracks),
                         ],
                       ),

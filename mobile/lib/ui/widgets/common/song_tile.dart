@@ -57,7 +57,7 @@ class SongTile extends StatelessWidget {
     final cleanArtist = song.artist;
 
     final tile = ValueListenableBuilder<Song?>(
-      valueListenable: audioHandler.currentSongNotifier,
+      valueListenable: activeSongNotifier,
       builder: (context, currentSong, _) {
         final isPlayingThis = currentSong?.id == song.id;
 

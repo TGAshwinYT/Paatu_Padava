@@ -140,17 +140,25 @@ class RecentContainersManager {
   }) async {
     final current = List<HomeQuickTile>.from(containersNotifier.value);
 
-    // Remove if already exists (to hoist to top [0][0])
-    current.removeWhere((tile) => tile.id == id);
+    // Preserve existing tracks/metadata if caller didn't supply them (e.g. PlaybackContext)
+    HomeQuickTile? existing;
+    final existingIdx = current.indexWhere((tile) => tile.id == id);
+    if (existingIdx != -1) {
+      existing = current.removeAt(existingIdx);
+    }
+
+    final resolvedTracks = tracks.isNotEmpty ? tracks : (existing?.tracks ?? const <Song>[]);
+    final resolvedCover = coverUrl.isNotEmpty ? coverUrl : (existing?.coverUrl ?? '');
+    final resolvedSubtitle = (subtitle != null && subtitle.isNotEmpty) ? subtitle : existing?.subtitle;
 
     // Create the tile
     final newTile = HomeQuickTile(
       id: id,
       title: title,
-      subtitle: subtitle,
-      coverUrl: coverUrl,
+      subtitle: resolvedSubtitle,
+      coverUrl: resolvedCover,
       gradient: gradient,
-      tracks: tracks,
+      tracks: resolvedTracks,
       type: type,
     );
 
@@ -164,6 +172,53 @@ class RecentContainersManager {
 
     containersNotifier.value = List.unmodifiable(current);
     await _persist();
+  }
+
+  /// Hydrates any cached or default-seeded Daily Mix tiles with live tracks & covers.
+  static Future<void> hydrateMixContainers(List<DailyMix> dailyMixes) async {
+    if (dailyMixes.isEmpty) return;
+    final current = List<HomeQuickTile>.from(containersNotifier.value);
+    bool changed = false;
+
+    for (int i = 0; i < current.length; i++) {
+      final tile = current[i];
+      if (tile.type != 'mix') continue;
+
+      final mixIndex = int.tryParse(tile.id.replaceAll(RegExp(r'[^0-9]'), ''));
+      DailyMix? matched;
+      if (mixIndex != null) {
+        matched = dailyMixes.where((m) => m.index == mixIndex).firstOrNull;
+      }
+      matched ??= dailyMixes
+          .where((m) => m.title.toLowerCase() == tile.title.toLowerCase())
+          .firstOrNull;
+
+      if (matched == null || matched.tracks.isEmpty) continue;
+
+      final needsUpdate = tile.tracks.isEmpty ||
+          tile.coverUrl != matched.coverUrl ||
+          tile.subtitle != matched.subtitle ||
+          tile.tracks.length != matched.tracks.length ||
+          tile.tracks.first.id != matched.tracks.first.id;
+
+      if (needsUpdate) {
+        current[i] = HomeQuickTile(
+          id: tile.id,
+          title: matched.title,
+          subtitle: matched.subtitle,
+          coverUrl: matched.coverUrl.isNotEmpty ? matched.coverUrl : tile.coverUrl,
+          gradient: tile.gradient,
+          tracks: matched.tracks,
+          type: 'mix',
+        );
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      containersNotifier.value = List.unmodifiable(current);
+      await _persist();
+    }
   }
 
   /// Clears all recent containers (e.g. for testing or user profile reset)

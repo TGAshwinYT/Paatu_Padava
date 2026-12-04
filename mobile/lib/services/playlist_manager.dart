@@ -376,6 +376,26 @@ class PlaylistManager {
     await SyncManager.renamePlaylist(playlistId, newTitle);
   }
 
+  /// Saves a temporary Daily Mix as a persistent user playlist (local for guests, synced for accounts).
+  static Future<UserPlaylist> saveDailyMixAsPlaylist({
+    required String title,
+    String? subtitle,
+    required List<Song> tracks,
+  }) async {
+    final sub = subtitle?.trim() ?? '';
+    final rawName = sub.isNotEmpty ? '$title • $sub' : title;
+    final cleanName = rawName.length > 60 ? '${rawName.substring(0, 57)}...' : rawName;
+    final copyTracks = List<Song>.from(tracks);
+    final playlist = await createPlaylist(cleanName, initialTracks: copyTracks);
+    if (playlist.tracks.isEmpty && copyTracks.isNotEmpty) {
+      for (final song in copyTracks) {
+        await addSongToPlaylist(playlist.id, song);
+      }
+      return getPlaylist(playlist.id) ?? playlist;
+    }
+    return playlist;
+  }
+
   /// Creates a Spotify-style Blend playlist merging user tracks with a partner's tracks.
   static Future<UserPlaylist> createBlendPlaylist({
     required String partnerName,

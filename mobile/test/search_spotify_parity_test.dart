@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/models/song.dart';
 import 'package:paatu_padava_mobile/services/fuzzy_search_service.dart';
+import 'package:paatu_padava_mobile/services/search/fuzzy_engine_router.dart';
 import 'package:paatu_padava_mobile/services/search_service.dart';
 import 'package:paatu_padava_mobile/services/youtube_client.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_correction_banner.dart';
@@ -232,6 +233,153 @@ void main() {
       expect(find.text('Leo'), findsOneWidget);
       expect(find.text('Movie • 2023 Soundtrack'), findsOneWidget);
       expect(selectedQuery, isNull);
+    });
+
+    test('findCorrection does not drop words from valid multi-word queries', () {
+      CatalogVocabularyService.seedForTest(const [
+        TypeaheadSuggestion(
+          id: 'mov_vikram',
+          title: 'Vikram',
+          subtitle: '2022 Soundtrack',
+          type: TypeaheadEntityType.movie,
+        ),
+        TypeaheadSuggestion(
+          id: 'art_ani',
+          title: 'Anirudh Ravichander',
+          subtitle: 'Music Director',
+          type: TypeaheadEntityType.artist,
+        ),
+      ]);
+
+      final result = FuzzySearchService.findCorrection('vikram vedha');
+      expect(result?.corrected.toLowerCase(), isNot('vikram'));
+    });
+
+    test('registerCandidates does not overwrite larger seeded vocabulary index', () {
+      CatalogVocabularyService.seedForTest(const [
+        TypeaheadSuggestion(
+          id: 's1',
+          title: 'Vikram',
+          subtitle: 'Movie',
+          type: TypeaheadEntityType.movie,
+        ),
+        TypeaheadSuggestion(
+          id: 's2',
+          title: 'Anirudh Ravichander',
+          subtitle: 'Artist',
+          type: TypeaheadEntityType.artist,
+        ),
+        TypeaheadSuggestion(
+          id: 's3',
+          title: 'Hukum',
+          subtitle: 'Song',
+          type: TypeaheadEntityType.song,
+        ),
+        TypeaheadSuggestion(
+          id: 's4',
+          title: 'Jailer',
+          subtitle: 'Movie',
+          type: TypeaheadEntityType.movie,
+        ),
+      ]);
+
+      final beforeCount = FuzzyEngineRouter.indexedCount;
+      expect(beforeCount, greaterThanOrEqualTo(4));
+
+      FuzzySearchService.registerCandidates(const ['random term xyz']);
+      expect(FuzzyEngineRouter.indexedCount, greaterThanOrEqualTo(beforeCount));
+    });
+
+    test('calculateSourcePopularity normalizes Saavn plays vs YouTube views', () {
+      final saavn10M = Song(
+        id: 'saavn_1',
+        title: 'Hukum',
+        artist: 'Anirudh',
+        album: 'Jailer',
+        coverUrl: 'https://example.com/saavn.jpg',
+        duration: 210,
+        streamUrl: 'https://example.com/saavn.m4a',
+        source: 'saavn',
+        playCount: 10000000,
+      );
+      final yt10M = Song(
+        id: 'yt_1',
+        title: 'Hukum',
+        artist: 'Anirudh',
+        album: 'Jailer',
+        coverUrl: 'https://example.com/yt.jpg',
+        duration: 210,
+        streamUrl: 'https://youtube.com/watch?v=yt_1',
+        source: 'youtube',
+        playCount: 10000000,
+      );
+
+      final saavnPop = SearchResultRanker.calculateSourcePopularity(saavn10M);
+      final ytPop = SearchResultRanker.calculateSourcePopularity(yt10M);
+      expect(saavnPop, greaterThan(ytPop));
+    });
+
+    test('SearchClickFeedbackService applies 0.03 first-tap and 14-day half-life', () async {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final song = Song(
+        id: 'song_decay_1',
+        title: 'Hukum',
+        artist: 'Anirudh',
+        album: 'Jailer',
+        coverUrl: 'https://example.com/decay.jpg',
+        duration: 210,
+        streamUrl: 'https://example.com/decay.m4a',
+        source: 'saavn',
+      );
+      await SearchClickFeedbackService.recordSelection('hukum', song);
+
+      final firstTap = SearchClickFeedbackService.getClickBoost(
+        'hukum',
+        'song_decay_1',
+        nowEpochMs: nowMs,
+      );
+      expect(firstTap, closeTo(0.03, 0.005));
+
+      await SearchClickFeedbackService.recordSelection('hukum', song);
+      final secondTap = SearchClickFeedbackService.getClickBoost(
+        'hukum',
+        'song_decay_1',
+        nowEpochMs: nowMs,
+      );
+      expect(secondTap, greaterThan(firstTap));
+
+      final fourteenDaysLater =
+          nowMs + const Duration(days: 14).inMilliseconds;
+      final decayed = SearchClickFeedbackService.getClickBoost(
+        'hukum',
+        'song_decay_1',
+        nowEpochMs: fourteenDaysLater,
+      );
+      expect(decayed, closeTo(secondTap * 0.5, 0.01));
+    });
+
+    test('CatalogVocabularyService.queryEntities uses prefix trie and preserves weight', () {
+      CatalogVocabularyService.seedForTest(const [
+        TypeaheadSuggestion(
+          id: 'art_ani',
+          title: 'Anirudh Ravichander',
+          subtitle: 'Music Director',
+          type: TypeaheadEntityType.artist,
+          weight: 1.3,
+        ),
+        TypeaheadSuggestion(
+          id: 'mov_leo',
+          title: 'Leo',
+          subtitle: '2023',
+          type: TypeaheadEntityType.movie,
+          weight: 1.1,
+        ),
+      ]);
+
+      final matches = CatalogVocabularyService.queryEntities('anirudh');
+      expect(matches, hasLength(1));
+      expect(matches.first.id, 'art_ani');
+      expect(matches.first.weight, 1.3);
     });
   });
 }

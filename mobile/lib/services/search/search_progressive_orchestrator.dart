@@ -58,7 +58,11 @@ class SearchProgressiveOrchestrator {
       if (candidate != null &&
           candidate.score >= 78 &&
           candidate.corrected.toLowerCase() != intent.cleanQuery.toLowerCase()) {
-        autoCorrection = candidate;
+        final origTokens = intent.cleanQuery.split(RegExp(r'\s+')).where((t) => t.length >= 3).length;
+        final corrTokens = candidate.corrected.split(RegExp(r'\s+')).where((t) => t.length >= 3).length;
+        if (origTokens < 2 || corrTokens >= origTokens) {
+          autoCorrection = candidate;
+        }
       }
     }
     final String? autoCorrectedFrom = autoCorrection != null ? intent.cleanQuery : null;

@@ -226,7 +226,7 @@ class FuzzySearchService {
     if (needsRebuild) {
       _rebuildAll();
       _correctionCache.clear();
-    } else {
+    } else if (CatalogVocabularyService.entities.length <= _candidateDictionary.length) {
       FuzzyEngineRouter.rebuildIndex(_candidateDictionary);
     }
   }
@@ -272,6 +272,13 @@ class FuzzySearchService {
     if (terms.isNotEmpty) registerCandidates(terms);
   }
 
+  static bool _dropsQueryWords(String query, String candidate) {
+    final qTokens = query.toLowerCase().split(_whitespaceSplitRegex).where((t) => t.length >= 3).toList();
+    if (qTokens.length < 2) return false;
+    final cTokens = candidate.toLowerCase().split(_whitespaceSplitRegex).where((t) => t.length >= 3).toList();
+    return cTokens.length < qTokens.length;
+  }
+
   /// Evaluate if query contains a typo and locate the best match using O(log N) BK-Tree metric space search
   static FuzzyCorrectionResult? findCorrection(
     String query, {
@@ -307,7 +314,9 @@ class FuzzySearchService {
         if (rustHits.isNotEmpty) {
           final best = rustHits.first;
           final scorePct = (best.score * 100).round();
-          if (scorePct >= 65 && best.id.toLowerCase() != lowerQuery) {
+          if (scorePct >= 65 &&
+              best.id.toLowerCase() != lowerQuery &&
+              !_dropsQueryWords(cleanQuery, best.id)) {
             result = FuzzyCorrectionResult(
               original: cleanQuery,
               corrected: best.id,
@@ -323,7 +332,9 @@ class FuzzySearchService {
         if (symSpellMatches.isNotEmpty) {
           final best = symSpellMatches.first;
           final resolved = _normalizedToOriginal[best.term] ?? best.term;
-          if (best.distance > 0 && resolved.toLowerCase() != lowerQuery) {
+          if (best.distance > 0 &&
+              resolved.toLowerCase() != lowerQuery &&
+              !_dropsQueryWords(cleanQuery, resolved)) {
             final tokenScore = tokenSetRatio(cleanQuery, resolved);
             final weightScore = weightedRatio(cleanQuery, resolved);
             final combinedScore = (((1.0 - (best.distance / cleanQuery.length)) * 100).toInt() + tokenScore + weightScore) ~/ 3;
@@ -346,7 +357,9 @@ class FuzzySearchService {
         if (triMatches.isNotEmpty) {
           final best = triMatches.first;
           final resolved = best.payload ?? _normalizedToOriginal[_normKey(best.term)] ?? best.term;
-          if (resolved.toLowerCase() != lowerQuery && best.similarity >= 0.55) {
+          if (resolved.toLowerCase() != lowerQuery &&
+              best.similarity >= 0.55 &&
+              !_dropsQueryWords(cleanQuery, resolved)) {
             result = FuzzyCorrectionResult(original: cleanQuery, corrected: resolved, score: (best.similarity * 100).toInt());
           }
         }
@@ -363,7 +376,9 @@ class FuzzySearchService {
           final similarityPct = (best.similarity * 100).toInt();
           final combinedScore = (similarityPct + tokenScore + weightScore) ~/ 3;
 
-          if (combinedScore >= 65 && resolved.toLowerCase() != lowerQuery) {
+          if (combinedScore >= 65 &&
+              resolved.toLowerCase() != lowerQuery &&
+              !_dropsQueryWords(cleanQuery, resolved)) {
             result = FuzzyCorrectionResult(original: cleanQuery, corrected: resolved, score: combinedScore);
           }
         }
@@ -388,7 +403,10 @@ class FuzzySearchService {
           final choiceTokens = best.choice.toLowerCase().split(_whitespaceSplitRegex).where((t) => t.length > 2).toSet();
           final extraTokens = choiceTokens.difference(queryTokens);
 
-          if (combinedScore >= 70 && best.choice.toLowerCase() != lowerQuery && extraTokens.length <= 1) {
+          if (combinedScore >= 70 &&
+              best.choice.toLowerCase() != lowerQuery &&
+              extraTokens.length <= 1 &&
+              !_dropsQueryWords(cleanQuery, best.choice)) {
             result = FuzzyCorrectionResult(
               original: cleanQuery,
               corrected: Song.sanitize(best.choice),

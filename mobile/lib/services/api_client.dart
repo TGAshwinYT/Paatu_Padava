@@ -46,7 +46,7 @@ class ApiClient {
 
   // ================= 1. Machine Learning & Listen History ================= //
 
-  static Future<void> recordSearchClick(Song song) async {
+  static Future<void> recordSearchClick(Song song, {String? query}) async {
     try {
       final uri = Uri.parse('$baseUrl/api/history/search-click');
       final body = json.encode({
@@ -56,6 +56,7 @@ class ApiClient {
         'cover_url': song.coverUrl,
         'audio_url': song.streamUrl ?? '',
         'language': song.language ?? '',
+        if (query != null && query.trim().isNotEmpty) 'query': query.trim(),
       });
 
       await UnifiedHttpClient.post(uri, headers: _headers, body: body, timeout: const Duration(seconds: 4));

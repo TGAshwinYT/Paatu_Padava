@@ -1,13 +1,18 @@
 import asyncio
+import hashlib
+import json
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse
 import httpx
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth_utils import get_current_user_optional
 from connection import get_db
 from graph import recommendation_graph
+from limiter_config import limiter
 import models
 from services import youtube
 from services.recommender import (
@@ -19,6 +24,7 @@ from services.search_scoring import get_user_search_languages
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/music", tags=["music-catalog"])
+search_router = APIRouter(prefix="/api/search", tags=["search"])
 
 
 @router.get("/recommendations/{song_id}")
@@ -190,37 +196,78 @@ async def get_album_details(album_id: str):
         )
 
 
-@router.get("/api/search/vocabulary")
-async def get_search_vocabulary(limit: int = 50000):
+@search_router.get("/vocabulary")
+@limiter.limit("20/minute")
+async def get_search_vocabulary(
+    request: Request,
+    limit: int = Query(50000, ge=100, le=100000),
+    db: AsyncSession = Depends(get_db),
+):
     """
     Return a compact, weight-sorted vocabulary of song titles, artist names,
-    and album/movie names for offline typo correction and instant entity typeahead.
+    and album/movie names backed by catalog delta + DB history, with ETag caching.
     """
-    from routers.music_catalog import sqlite_db_service
+    from routers.music import get_catalog_delta
 
     entries = []
     seen = set()
     cap = max(100, min(limit, 100000))
 
+    def add_entry(eid: str, text: str, etype: str, weight: float, subtitle: str = ""):
+        clean = str(text or "").strip()
+        if not clean or len(entries) >= cap:
+            return
+        key = (etype, clean.lower())
+        if key in seen:
+            return
+        seen.add(key)
+        item = {"id": eid or f"{etype}:{clean}", "text": clean, "type": etype, "weight": weight}
+        if subtitle:
+            item["subtitle"] = subtitle
+        entries.append(item)
+
     try:
-        catalog_songs = getattr(sqlite_db_service, "get_all_songs_summary", lambda _l: [])(cap)
-        for s in catalog_songs:
+        delta = await get_catalog_delta(since=0)
+        for m in delta.get("movies", []):
+            title = str(m.get("title", "")).strip()
+            composer = str(m.get("composer", "")).strip()
+            add_entry(str(m.get("id", "")), title, "movie", 1.25, composer)
+            for art in composer.split(","):
+                add_entry(f"artist:{art.strip()}", art.strip(), "artist", 1.3, "Composer")
+        for s in delta.get("songs", []):
             sid = str(s.get("id", ""))
             title = str(s.get("title", "")).strip()
-            artist = str(s.get("artist", "")).strip()
-            movie = str(s.get("movie_title") or s.get("album") or "").strip()
-            if title and ("song", title.lower()) not in seen:
-                seen.add(("song", title.lower()))
-                entries.append({"id": sid or f"song:{title}", "text": title, "type": "song", "weight": 1.2})
-            if artist and ("artist", artist.lower()) not in seen:
-                seen.add(("artist", artist.lower()))
-                entries.append({"id": f"artist:{artist}", "text": artist, "type": "artist", "weight": 1.3})
-            if movie and ("movie", movie.lower()) not in seen:
-                seen.add(("movie", movie.lower()))
-                entries.append({"id": f"movie:{movie}", "text": movie, "type": "movie", "weight": 1.1})
-            if len(entries) >= cap:
-                break
+            singers = str(s.get("singers") or s.get("composer") or "").strip()
+            movie = str(s.get("movie_title") or "").strip()
+            add_entry(sid, title, "song", 1.1, singers)
+            for art in singers.split(","):
+                add_entry(f"artist:{art.strip()}", art.strip(), "artist", 1.3, "Artist")
+            if movie:
+                add_entry(f"movie:{movie}", movie, "movie", 1.2)
     except Exception as e:
-        logger.warning("Vocabulary export notice: %s", e)
+        logger.warning("Vocabulary catalog delta notice: %s", e)
 
-    return {"version": len(entries), "entries": entries[:cap]}
+    try:
+        stmt = (
+            select(models.SearchClickHistory.song_id, models.SearchClickHistory.title, models.SearchClickHistory.artist)
+            .limit(min(5000, cap))
+        )
+        rows = (await db.execute(stmt)).all()
+        for sid, title, artist in rows:
+            add_entry(str(sid or ""), str(title or ""), "song", 1.0, str(artist or ""))
+            for art in str(artist or "").split(","):
+                add_entry(f"artist:{art.strip()}", art.strip(), "artist", 1.25, "Artist")
+    except Exception as e:
+        logger.debug("Vocabulary DB history skipped: %s", e)
+
+    entries.sort(key=lambda x: (-float(x.get("weight", 1.0)), x.get("text", "").lower()))
+    trimmed = entries[:cap]
+    digest = hashlib.sha256(json.dumps(trimmed, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+    etag = f'"{digest}"'
+    headers = {"ETag": etag, "Cache-Control": "public, max-age=3600"}
+
+    inm = (request.headers.get("if-none-match") or "").strip()
+    if inm and (inm == etag or inm == f"W/{etag}"):
+        return Response(status_code=304, headers=headers)
+
+    return JSONResponse(content={"version": digest, "entries": trimmed}, headers=headers)

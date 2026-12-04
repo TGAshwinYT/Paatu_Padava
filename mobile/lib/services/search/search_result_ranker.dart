@@ -167,8 +167,9 @@ class SearchResultRanker {
     }
 
     if (song.playCount != null && song.playCount! > 0) {
-      // Log10 scaling maps 1k views -> ~0.33, 1M -> ~0.67, 1B -> 1.0.
-      final logPop = (math.log(song.playCount!) / math.ln10 / 9.0).clamp(0.0, 1.0);
+      // Normalize per source: JioSaavn plays (~30M max) vs YouTube views (~1B max).
+      final divisor = song.source == 'saavn' ? 7.5 : 9.0;
+      final logPop = (math.log(song.playCount!) / math.ln10 / divisor).clamp(0.0, 1.0);
       score = (score * 0.55) + (logPop * 0.45);
     }
 

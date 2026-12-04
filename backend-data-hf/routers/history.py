@@ -5,7 +5,7 @@ from connection import get_db
 from models import User
 from auth_utils import get_current_user
 from typing import List, Optional, Dict, Any
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from repositories.history_repo import HistoryRepository
 
 class HistoryCreate(BaseModel):
@@ -15,6 +15,7 @@ class HistoryCreate(BaseModel):
     cover_url: Optional[str] = None
     audio_url: Optional[str] = None
     language: Optional[str] = None
+    query: Optional[str] = Field(default=None, max_length=200)
 
 router = APIRouter(prefix="/api/history", tags=["history"])
 

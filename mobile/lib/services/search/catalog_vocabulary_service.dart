@@ -3,8 +3,10 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:http/http.dart' as http;
+import '../../core/dsa/prefix_trie.dart';
 import '../../core/dsa/symspell.dart';
 import '../api_client.dart';
+import '../app_logger.dart';
 import '../catalog_database.dart';
 import '../connectivity_service.dart';
 import '../download_manager.dart';
@@ -14,7 +16,7 @@ import 'fuzzy_engine_router.dart';
 import 'search_models.dart';
 
 /// Syncs a large (up to 50k+) typed vocabulary of songs, artists, albums, and movies
-/// from `/api/search/vocabulary`, caches it in Hive, and powers instant 0ms entity typeahead.
+/// from `/api/search/vocabulary`, caches it in Hive with ETag revalidation, and powers instant 0ms entity typeahead.
 class CatalogVocabularyService {
   CatalogVocabularyService._();
 
@@ -22,6 +24,8 @@ class CatalogVocabularyService {
   static const int maxEntries = 50000;
   static const int maxWordTokens = 15000;
   static final List<TypeaheadSuggestion> _entities = <TypeaheadSuggestion>[];
+  static final List<(TypeaheadSuggestion, String)> _lowercasedEntities = <(TypeaheadSuggestion, String)>[];
+  static PrefixTrie<TypeaheadSuggestion> _entityTrie = PrefixTrie<TypeaheadSuggestion>();
   static final Set<String> _knownWords = <String>{};
   static final Map<String, String> _wordCasing = <String, String>{};
   static SymSpell _wordSymSpell = SymSpell(maxEditDistance: 2);
@@ -65,6 +69,7 @@ class CatalogVocabularyService {
               title: r['text']?.toString() ?? '',
               subtitle: r['subtitle']?.toString(),
               type: entityType,
+              weight: (r['weight'] as num?)?.toDouble() ?? 1.0,
             ));
           }
         }
@@ -83,6 +88,7 @@ class CatalogVocabularyService {
           subtitle: 'Artist',
           type: TypeaheadEntityType.artist,
           coverUrl: a['image']?.toString(),
+          weight: 1.25,
         ));
       }
       for (final h in historySongs) {
@@ -92,6 +98,7 @@ class CatalogVocabularyService {
           subtitle: h.artist,
           type: TypeaheadEntityType.song,
           coverUrl: h.coverUrl,
+          weight: 1.1,
         ));
       }
       for (final d in downloadSongs) {
@@ -101,6 +108,7 @@ class CatalogVocabularyService {
           subtitle: d.artist,
           type: TypeaheadEntityType.song,
           coverUrl: d.coverUrl,
+          weight: 1.1,
         ));
       }
     } catch (_) {}
@@ -109,20 +117,21 @@ class CatalogVocabularyService {
       ..clear()
       ..addAll(loaded.take(maxEntries));
 
-    _rebuildWordIndex();
-
-    if (_entities.isNotEmpty) {
-      FuzzyEngineRouter.rebuildEntries(
-        _entities.map((e) => FuzzyCatalogEntry(id: e.title, text: e.title, weight: 1.0)),
-      );
-    }
+    _rebuildIndexes();
   }
 
-  static void _rebuildWordIndex() {
+  static void _rebuildIndexes() {
     _knownWords.clear();
     _wordCasing.clear();
+    _lowercasedEntities.clear();
     final nextSymSpell = SymSpell(maxEditDistance: 2);
+    final nextTrie = PrefixTrie<TypeaheadSuggestion>();
+
     for (final entity in _entities) {
+      final lowerTitle = entity.title.toLowerCase();
+      _lowercasedEntities.add((entity, lowerTitle));
+      nextTrie.insert(entity.title, payload: entity, weight: (entity.weight * 100).round());
+
       final rawTokens = entity.title.split(_tokenSplitRegex);
       for (final tok in rawTokens) {
         final clean = tok.trim();
@@ -134,9 +143,15 @@ class CatalogVocabularyService {
           nextSymSpell.insert(lower);
         }
       }
-      if (_knownWords.length >= maxWordTokens) break;
     }
     _wordSymSpell = nextSymSpell;
+    _entityTrie = nextTrie;
+
+    if (_entities.isNotEmpty) {
+      FuzzyEngineRouter.rebuildEntries(
+        _entities.map((e) => FuzzyCatalogEntry(id: e.title, text: e.title, weight: e.weight)),
+      );
+    }
   }
 
   /// Returns true when [token] appears in the synced catalog vocabulary.
@@ -157,40 +172,62 @@ class CatalogVocabularyService {
   static Future<void> syncFromBackend() async {
     try {
       final baseUrl = ApiClient.baseUrl;
+      final box = Hive.isBoxOpen(boxName) ? Hive.box(boxName) : await Hive.openBox(boxName);
+      final cachedEtag = box.get('etag')?.toString();
+      final headers = <String, String>{
+        if (cachedEtag != null && cachedEtag.isNotEmpty) 'If-None-Match': cachedEtag,
+      };
       final res = await http
-          .get(Uri.parse('$baseUrl/api/search/vocabulary?limit=$maxEntries'))
+          .get(Uri.parse('$baseUrl/api/search/vocabulary?limit=$maxEntries'), headers: headers)
           .timeout(const Duration(seconds: 6));
-      if (res.statusCode != 200) return;
+      if (res.statusCode == 304) return;
+      if (res.statusCode != 200) {
+        AppLogger.log('CatalogVocabularyService', 'Vocabulary sync failed with HTTP ${res.statusCode}');
+        return;
+      }
       final decoded = json.decode(res.body);
       if (decoded is! Map || decoded['entries'] is! List) return;
 
       final list = (decoded['entries'] as List).take(maxEntries).toList();
-      final box = Hive.isBoxOpen(boxName) ? Hive.box(boxName) : await Hive.openBox(boxName);
       await box.put('entries', list);
+      final nextEtag = res.headers['etag'];
+      if (nextEtag != null && nextEtag.isNotEmpty) {
+        await box.put('etag', nextEtag);
+      }
+      if (decoded['version'] != null) {
+        await box.put('version', decoded['version'].toString());
+      }
       await _loadFromHiveAndLocal();
     } catch (e) {
-      debugPrint('[CatalogVocabularyService] sync notice: $e');
+      AppLogger.log('CatalogVocabularyService', 'Vocabulary sync error: $e');
     }
   }
 
-  /// Instant 0ms offline entity suggestions matching [query].
+  /// Instant O(K + M) offline entity suggestions matching [query].
   static List<TypeaheadSuggestion> queryEntities(String query, {int limit = 8}) {
     final clean = query.trim().toLowerCase();
     if (clean.isEmpty || _entities.isEmpty) return const [];
-    final prefixMatches = <TypeaheadSuggestion>[];
-    final containsMatches = <TypeaheadSuggestion>[];
 
-    for (final e in _entities) {
-      final lower = e.title.toLowerCase();
-      if (lower.startsWith(clean)) {
-        prefixMatches.add(e);
-      } else if (lower.contains(clean)) {
-        containsMatches.add(e);
+    final results = <TypeaheadSuggestion>[];
+    final seenKeys = <String>{};
+
+    for (final m in _entityTrie.findByPrefix(clean, limit: limit)) {
+      final e = m.payload;
+      if (e != null && seenKeys.add('${e.type.name}:${e.title}')) {
+        results.add(e);
       }
-      if (prefixMatches.length >= limit) break;
     }
 
-    return [...prefixMatches, ...containsMatches].take(limit).toList(growable: false);
+    if (results.length < limit) {
+      for (final (entity, lowerTitle) in _lowercasedEntities) {
+        if (results.length >= limit) break;
+        if (lowerTitle.contains(clean) && seenKeys.add('${entity.type.name}:${entity.title}')) {
+          results.add(entity);
+        }
+      }
+    }
+
+    return results.take(limit).toList(growable: false);
   }
 
   @visibleForTesting
@@ -198,11 +235,6 @@ class CatalogVocabularyService {
     _entities
       ..clear()
       ..addAll(items);
-    _rebuildWordIndex();
-    if (_entities.isNotEmpty) {
-      FuzzyEngineRouter.rebuildEntries(
-        _entities.map((e) => FuzzyCatalogEntry(id: e.title, text: e.title, weight: 1.0)),
-      );
-    }
+    _rebuildIndexes();
   }
 }

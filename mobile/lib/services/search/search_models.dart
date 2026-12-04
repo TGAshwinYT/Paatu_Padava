@@ -90,6 +90,7 @@ class TypeaheadSuggestion {
   final String? subtitle;
   final TypeaheadEntityType type;
   final String? coverUrl;
+  final double weight;
 
   const TypeaheadSuggestion({
     required this.id,
@@ -97,6 +98,7 @@ class TypeaheadSuggestion {
     this.subtitle,
     required this.type,
     this.coverUrl,
+    this.weight = 1.0,
   });
 }
 

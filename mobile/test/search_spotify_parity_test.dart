@@ -1,0 +1,237 @@
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hive_flutter/hive_flutter.dart';
+import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/services/fuzzy_search_service.dart';
+import 'package:paatu_padava_mobile/services/search_service.dart';
+import 'package:paatu_padava_mobile/services/youtube_client.dart';
+import 'package:paatu_padava_mobile/ui/widgets/search/search_correction_banner.dart';
+import 'package:paatu_padava_mobile/ui/widgets/search/search_active_typing_suggestions.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tempDir;
+
+  setUpAll(() async {
+    tempDir = Directory.systemTemp.createTempSync('paatu_spotify_parity_');
+    Hive.init(tempDir.path);
+    await SearchClickFeedbackService.init();
+  });
+
+  tearDown(() {
+    SearchClickFeedbackService.clearForTest();
+    CatalogVocabularyService.seedForTest(const []);
+  });
+
+  tearDownAll(() async {
+    await Hive.close();
+    if (tempDir.existsSync()) {
+      tempDir.deleteSync(recursive: true);
+    }
+  });
+
+  group('Spotify-Parity Search Upgrades', () {
+    test('word-by-word artist+song typo correction fixes mixed queries', () {
+      CatalogVocabularyService.seedForTest(const [
+        TypeaheadSuggestion(
+          id: 'artist_anirudh',
+          title: 'Anirudh Ravichander',
+          subtitle: 'Artist',
+          type: TypeaheadEntityType.artist,
+        ),
+        TypeaheadSuggestion(
+          id: 'song_hukum',
+          title: 'Hukum - Thalaivar Alappara',
+          subtitle: 'Anirudh Ravichander',
+          type: TypeaheadEntityType.song,
+        ),
+      ]);
+
+      final res = FuzzySearchService.findCorrection('anirudh hukm');
+      expect(res, isNotNull);
+      expect(res!.corrected.toLowerCase(), 'anirudh hukum');
+      expect(res.score, greaterThanOrEqualTo(78));
+
+      // Disabled word-by-word should fall back to whole-phrase only and not produce 'anirudh hukum'
+      final wholeOnly = FuzzySearchService.findCorrection('anirudh hukm', allowWordByWord: false);
+      expect(wholeOnly?.corrected.toLowerCase(), isNot('anirudh hukum'));
+    });
+
+    test('YouTubeClient.parseCompactViewCount parses compact and comma numbers', () {
+      expect(YouTubeClient.parseCompactViewCount('12M views'), 12000000);
+      expect(YouTubeClient.parseCompactViewCount('4.5K views'), 4500);
+      expect(YouTubeClient.parseCompactViewCount('1.2B'), 1200000000);
+      expect(YouTubeClient.parseCompactViewCount('1,234,567 views'), 1234567);
+      expect(YouTubeClient.parseCompactViewCount('850'), 850);
+      expect(YouTubeClient.parseCompactViewCount(null), isNull);
+      expect(YouTubeClient.parseCompactViewCount(''), isNull);
+    });
+
+    test('SearchResultRanker boosts tracks by log10 playCount and query click feedback', () async {
+      final hitSong = Song(
+        id: 'song_hit',
+        title: 'Hukum',
+        artist: 'Anirudh Ravichander',
+        album: 'Jailer',
+        duration: 207,
+        coverUrl: 'https://example.com/hukum.jpg',
+        source: 'saavn',
+        streamUrl: 'https://example.com/hukum.m4a',
+        playCount: 150000000,
+      );
+      final obscureCover = Song(
+        id: 'song_cover',
+        title: 'Hukum',
+        artist: 'Anirudh Ravichander',
+        album: 'Jailer',
+        duration: 207,
+        coverUrl: 'https://example.com/cover.jpg',
+        source: 'saavn',
+        streamUrl: 'https://example.com/cover.m4a',
+        playCount: 12,
+      );
+
+      final popHit = SearchResultRanker.calculateSourcePopularity(hitSong);
+      final popObscure = SearchResultRanker.calculateSourcePopularity(obscureCover);
+      expect(popHit, greaterThan(popObscure));
+
+      final intent = QueryNormalizer.understandQuery('hukum');
+      const affinity = UserAffinityContext(
+        favoriteIds: {},
+        favoriteArtists: {},
+        favoriteAlbums: {},
+        historyArtistPlayCounts: {},
+        historyAlbumPlayCounts: {},
+        historySongIds: {},
+      );
+
+      final hitScoreBefore = SearchResultRanker.calculateCompositeRelevance(
+        hitSong,
+        intent,
+        affinityContext: affinity,
+      );
+      final obscureScoreBefore = SearchResultRanker.calculateCompositeRelevance(
+        obscureCover,
+        intent,
+        affinityContext: affinity,
+      );
+      expect(hitScoreBefore, greaterThan(obscureScoreBefore));
+
+      await SearchClickFeedbackService.recordSelection('hukum', obscureCover);
+      await SearchClickFeedbackService.recordSelection('hukum', obscureCover);
+      await SearchClickFeedbackService.recordSelection('hukum', obscureCover);
+
+      final obscureBoosted = SearchResultRanker.calculateCompositeRelevance(
+        obscureCover,
+        intent,
+        affinityContext: affinity,
+      );
+      expect(obscureBoosted, greaterThan(obscureScoreBefore));
+    });
+
+    test('CatalogVocabularyService and RemoteProviderSearch emit typed offline entities', () async {
+      CatalogVocabularyService.seedForTest(const [
+        TypeaheadSuggestion(
+          id: 'art_1',
+          title: 'Anirudh Ravichander',
+          subtitle: 'Composer',
+          type: TypeaheadEntityType.artist,
+        ),
+        TypeaheadSuggestion(
+          id: 'alb_1',
+          title: 'Leo',
+          subtitle: 'Anirudh Ravichander',
+          type: TypeaheadEntityType.movie,
+        ),
+        TypeaheadSuggestion(
+          id: 's_1',
+          title: 'Leo Ordinary Person',
+          subtitle: 'Anirudh Ravichander',
+          type: TypeaheadEntityType.song,
+        ),
+      ]);
+
+      final direct = CatalogVocabularyService.queryEntities('leo');
+      expect(direct.length, 2);
+      expect(direct.any((e) => e.type == TypeaheadEntityType.movie && e.title == 'Leo'), isTrue);
+
+      final merged = await RemoteProviderSearch.getEntityTypeaheadSuggestions('anirudh', skipRemote: true);
+      expect(merged, isNotEmpty);
+      expect(merged.first.type, TypeaheadEntityType.artist);
+      expect(merged.first.title, 'Anirudh Ravichander');
+    });
+
+    test('SearchResults carries autoCorrectedFrom and autoCorrectedTo metadata', () {
+      final results = SearchResults(
+        autoCorrectedFrom: 'anirudh hukm',
+        autoCorrectedTo: 'anirudh hukum',
+      );
+      expect(results.autoCorrectedFrom, 'anirudh hukm');
+      expect(results.autoCorrectedTo, 'anirudh hukum');
+    });
+
+    testWidgets('SearchCorrectionBanner renders Showing results for X and invokes exact override on tap',
+        (tester) async {
+      String? tappedExact;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SearchCorrectionBanner(
+              autoCorrectedTo: 'anirudh hukum',
+              autoCorrectedFrom: 'anirudh hukm',
+              onDidYouMeanTap: (_) {},
+              onSearchExactTap: (q) => tappedExact = q,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.textContaining('Showing results for anirudh hukum'), findsOneWidget);
+      expect(find.textContaining('Search instead for anirudh hukm'), findsOneWidget);
+
+      await tester.tap(find.byType(InkWell));
+      await tester.pumpAndSettle();
+      expect(tappedExact, 'anirudh hukm');
+    });
+
+    testWidgets('SearchActiveTypingSuggestions renders offline artist & movie entity rows', (tester) async {
+      String? selectedQuery;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SearchActiveTypingSuggestions(
+              query: 'anirudh',
+              localSongMatches: const [],
+              entitySuggestions: const [
+                TypeaheadSuggestion(
+                  id: 'art_anirudh',
+                  title: 'Anirudh Ravichander',
+                  subtitle: 'Music Director',
+                  type: TypeaheadEntityType.artist,
+                ),
+                TypeaheadSuggestion(
+                  id: 'mov_leo',
+                  title: 'Leo',
+                  subtitle: '2023 Soundtrack',
+                  type: TypeaheadEntityType.movie,
+                ),
+              ],
+              queryCompletions: const ['anirudh hits'],
+              onPlaySong: (_) {},
+              onSelectQuery: (q) => selectedQuery = q,
+              onAppendQuery: (_) {},
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('ARTISTS, ALBUMS & SONGS'), findsOneWidget);
+      expect(find.text('Anirudh Ravichander'), findsOneWidget);
+      expect(find.text('Artist • Music Director'), findsOneWidget);
+      expect(find.text('Leo'), findsOneWidget);
+      expect(find.text('Movie • 2023 Soundtrack'), findsOneWidget);
+      expect(selectedQuery, isNull);
+    });
+  });
+}

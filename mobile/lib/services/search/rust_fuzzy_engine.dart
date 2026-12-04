@@ -59,4 +59,14 @@ class RustFuzzyEngine implements FuzzyEngine {
         .map((h) => FuzzyEngineHit(id: h.id, score: h.score))
         .toList(growable: false);
   }
+
+  Future<List<FuzzyEngineHit>> searchAsync(String query, {int limit = 10}) async {
+    if (!_available) {
+      throw StateError('RustFuzzyEngine is not available.');
+    }
+    final hits = await fuzzySearchAsync(query: query, limit: limit);
+    return hits
+        .map((h) => FuzzyEngineHit(id: h.id, score: h.score))
+        .toList(growable: false);
+  }
 }

@@ -9,6 +9,7 @@ import 'saavn_client.dart';
 import 'fuzzy_dictionary.dart';
 import '../logic/lyrics/indic_romanizer.dart';
 import 'app_logger.dart';
+import 'search/catalog_vocabulary_service.dart';
 import 'search/fuzzy_engine_router.dart';
 
 class FuzzyCorrectionResult {
@@ -44,6 +45,9 @@ class FuzzySearchService {
 
   static BkTree<String> _bkTree = BkTree<String>();
   static SymSpell _symSpell = SymSpell(maxEditDistance: 2);
+  static SymSpell _localWordSymSpell = SymSpell(maxEditDistance: 2);
+  static final Set<String> _localKnownWords = <String>{};
+  static final Map<String, String> _localWordCasing = <String, String>{};
   static TrigramIndex<String> _trigramIndex = TrigramIndex<String>();
   static final Map<String, String> _normalizedToOriginal = {};
   static final Set<String> _lowercaseCandidateSet = <String>{};
@@ -64,6 +68,9 @@ class FuzzySearchService {
     final nextNormMap = <String, String>{};
     final nextBkTree = BkTree<String>();
     final nextSymSpell = SymSpell(maxEditDistance: 2);
+    final nextWordSymSpell = SymSpell(maxEditDistance: 2);
+    final nextKnownWords = <String>{};
+    final nextWordCasing = <String, String>{};
     final nextTrigram = TrigramIndex<String>();
 
     nextBkTree.insertAll(nextDict);
@@ -72,6 +79,15 @@ class FuzzySearchService {
       nextNormMap[_normKey(term)] = term;
       nextSymSpell.insert(term);
       nextTrigram.insert(term, payload: term);
+      for (final tok in term.split(_wordSplitRegex)) {
+        final cleanTok = tok.trim();
+        if (cleanTok.length < 3) continue;
+        final lowerTok = cleanTok.toLowerCase();
+        if (nextKnownWords.add(lowerTok)) {
+          nextWordCasing[lowerTok] = cleanTok;
+          nextWordSymSpell.insert(lowerTok);
+        }
+      }
     }
 
     _candidateDictionary..clear()..addAll(nextDict);
@@ -79,9 +95,14 @@ class FuzzySearchService {
     _normalizedToOriginal..clear()..addAll(nextNormMap);
     _bkTree = nextBkTree;
     _symSpell = nextSymSpell;
+    _localWordSymSpell = nextWordSymSpell;
+    _localKnownWords..clear()..addAll(nextKnownWords);
+    _localWordCasing..clear()..addAll(nextWordCasing);
     _trigramIndex = nextTrigram;
     _correctionCache.clear();
-    FuzzyEngineRouter.rebuildIndex(nextDict);
+    if (CatalogVocabularyService.entities.length <= nextDict.length) {
+      FuzzyEngineRouter.rebuildIndex(nextDict);
+    }
   }
 
   static void _ensureInitialized() {
@@ -252,25 +273,29 @@ class FuzzySearchService {
   }
 
   /// Evaluate if query contains a typo and locate the best match using O(log N) BK-Tree metric space search
-  static FuzzyCorrectionResult? findCorrection(String query) {
+  static FuzzyCorrectionResult? findCorrection(
+    String query, {
+    bool allowWordByWord = true,
+  }) {
     final cleanQuery = Song.sanitize(query).trim();
     if (cleanQuery.length <= 3) return null;
 
     final lowerQuery = cleanQuery.toLowerCase();
+    final cacheKey = '$lowerQuery|w=$allowWordByWord';
 
     // Check O(1) LRU correction cache
-    if (_correctionCache.containsKey(lowerQuery)) return _correctionCache.get(lowerQuery);
+    if (_correctionCache.containsKey(cacheKey)) return _correctionCache.get(cacheKey);
 
     // Avoid correcting category queries or generic discovery terms (e.g. "Top Tamil Hits")
     if (_genericDiscoveryRegex.hasMatch(cleanQuery)) {
-      _correctionCache.put(lowerQuery, null);
+      _correctionCache.put(cacheKey, null);
       return null;
     }
     _ensureInitialized();
 
     // If exact case-insensitive match already exists, no typo correction is needed
     if (_lowercaseCandidateSet.contains(lowerQuery)) {
-      _correctionCache.put(lowerQuery, null);
+      _correctionCache.put(cacheKey, null);
       return null;
     }
 
@@ -307,6 +332,12 @@ class FuzzySearchService {
             }
           }
         }
+      }
+
+      // 0a-bis. Word-by-word & artist+song correction before whole-phrase trigram/token-set fallbacks
+      // (prevents "anirudh hukm" from losing the song token and collapsing to "Anirudh Ravichander")
+      if (result == null && allowWordByWord && cleanQuery.contains(' ')) {
+        result = _correctWordByWord(cleanQuery);
       }
 
       // 0b. Tri-Gram Tanglish phonetic transliteration lookup (< 1.5ms)
@@ -370,8 +401,65 @@ class FuzzySearchService {
       AppLogger.log('FuzzySearchService', 'Fuzzy correction notice: $e');
     }
 
-    _correctionCache.put(lowerQuery, result);
+    _correctionCache.put(cacheKey, result);
     return result;
+  }
+
+  static FuzzyCorrectionResult? _correctWordByWord(String cleanQuery) {
+    final tokens = cleanQuery.split(_whitespaceSplitRegex).where((t) => t.isNotEmpty).toList();
+    if (tokens.length < 2 || tokens.length > 6) return null;
+
+    final correctedTokens = <String>[];
+    int changedCount = 0;
+    int knownOrMatchedCount = 0;
+
+    for (final rawTok in tokens) {
+      final lowerTok = rawTok.toLowerCase();
+      if (_lowercaseCandidateSet.contains(lowerTok) ||
+          _localKnownWords.contains(lowerTok) ||
+          CatalogVocabularyService.isKnownWord(lowerTok)) {
+        correctedTokens.add(rawTok);
+        knownOrMatchedCount++;
+        continue;
+      }
+
+      if (lowerTok.length < 4) {
+        correctedTokens.add(rawTok);
+        continue;
+      }
+
+      String? replacement = CatalogVocabularyService.bestWordCorrection(lowerTok);
+      if (replacement == null) {
+        final maxDist = lowerTok.length >= 6 ? 2 : 1;
+        final hits = _localWordSymSpell.lookup(lowerTok, maxDistance: maxDist, limit: 3);
+        if (hits.isNotEmpty && hits.first.distance > 0 && hits.first.term != lowerTok) {
+          replacement = _localWordCasing[hits.first.term] ?? hits.first.term;
+        }
+      }
+
+      if (replacement != null &&
+          replacement.toLowerCase() != lowerTok &&
+          weightedRatio(lowerTok, replacement.toLowerCase()) >= 75) {
+        final formatted = rawTok == lowerTok ? replacement.toLowerCase() : replacement;
+        correctedTokens.add(formatted);
+        changedCount++;
+        knownOrMatchedCount++;
+      } else {
+        correctedTokens.add(rawTok);
+      }
+    }
+
+    if (changedCount == 0 || knownOrMatchedCount == 0) return null;
+    final corrected = correctedTokens.join(' ');
+    if (corrected.toLowerCase() == cleanQuery.toLowerCase()) return null;
+
+    final score = weightedRatio(cleanQuery, corrected);
+    if (score < 70) return null;
+    return FuzzyCorrectionResult(
+      original: cleanQuery,
+      corrected: Song.sanitize(corrected),
+      score: score,
+    );
   }
 
   /// Asynchronous, non-blocking typo correction evaluated off the UI thread
@@ -388,6 +476,24 @@ class FuzzySearchService {
     if (_genericDiscoveryRegex.hasMatch(clean)) {
       _correctionCache.put(lower, null);
       return null;
+    }
+
+    // 0. Non-blocking Rust async fast-path when catalog exceeds 5,000 entries
+    if (FuzzyEngineRouter.isRustSearchReady && FuzzyEngineRouter.indexedCount > 5000) {
+      final hits = await FuzzyEngineRouter.searchAsync(clean, limit: 3);
+      if (hits.isNotEmpty) {
+        final best = hits.first;
+        final scorePct = (best.score * 100).round();
+        if (scorePct >= 65 && best.id.toLowerCase() != lower) {
+          final res = FuzzyCorrectionResult(
+            original: clean,
+            corrected: best.id,
+            score: scorePct,
+          );
+          _correctionCache.put(lower, res);
+          return res;
+        }
+      }
     }
 
     // 1. Fast O(1) SymSpell & O(log N) BK-Tree check (< 1ms)

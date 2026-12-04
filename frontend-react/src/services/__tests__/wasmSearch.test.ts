@@ -62,6 +62,29 @@ describe('wasmSearch service (WASM + JS fallback)', () => {
     expect(r3[0].id).toBe('1');
   });
 
+  it('preserves Tamil pulli marks so கல் and கல do not collide in JS fallback', () => {
+    const tamilTracks: TestTrack[] = [
+      { id: 't1', title: 'கல்', artist: 'Artist A' },
+      { id: 't2', title: 'கல', artist: 'Artist B' },
+      { id: 't3', title: 'பொன்னியின் செல்வன்', artist: 'A.R. Rahman' },
+    ];
+    const kalHits = searchLocalTracks(
+      tamilTracks,
+      'கல்',
+      (t) => t.id,
+      (t) => t.title,
+    );
+    expect(kalHits.map((t) => t.id)).toEqual(['t1']);
+
+    const ponniyinHits = searchLocalTracks(
+      tamilTracks,
+      'செல்வன்',
+      (t) => t.id,
+      (t) => t.title,
+    );
+    expect(ponniyinHits.map((t) => t.id)).toEqual(['t3']);
+  });
+
   it('returns all items when query is blank', () => {
     const hits = searchLocalTracks(
       SAMPLE_TRACKS,

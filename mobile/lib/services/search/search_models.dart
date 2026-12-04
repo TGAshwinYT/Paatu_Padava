@@ -82,6 +82,24 @@ class QueryIntent {
   }
 }
 
+enum TypeaheadEntityType { song, artist, album, movie, query }
+
+class TypeaheadSuggestion {
+  final String id;
+  final String title;
+  final String? subtitle;
+  final TypeaheadEntityType type;
+  final String? coverUrl;
+
+  const TypeaheadSuggestion({
+    required this.id,
+    required this.title,
+    this.subtitle,
+    required this.type,
+    this.coverUrl,
+  });
+}
+
 class SearchResults {
   final List<Song> songs;
   final List<Song> ytSongs;
@@ -92,6 +110,8 @@ class SearchResults {
   final List<Map<String, dynamic>> playlists;
   final Map<String, dynamic>? topResult;
   final String? didYouMean;
+  final String? autoCorrectedFrom;
+  final String? autoCorrectedTo;
   final AppError? error;
   final bool isFinal;
   final bool isCached;
@@ -107,6 +127,8 @@ class SearchResults {
     this.playlists = const [],
     this.topResult,
     this.didYouMean,
+    this.autoCorrectedFrom,
+    this.autoCorrectedTo,
     this.error,
     this.isFinal = false,
     this.isCached = false,
@@ -129,15 +151,17 @@ class SearchTypeaheadBundle {
   final List<String> completions;
   final List<Song> songs;
   final List<Map<String, dynamic>> albums;
+  final List<TypeaheadSuggestion> entities;
 
   const SearchTypeaheadBundle({
     this.completions = const [],
     this.songs = const [],
     this.albums = const [],
+    this.entities = const [],
   });
 
   List<String> get suggestions => completions;
-  bool get isEmpty => completions.isEmpty && songs.isEmpty && albums.isEmpty;
+  bool get isEmpty => completions.isEmpty && songs.isEmpty && albums.isEmpty && entities.isEmpty;
   bool get isNotEmpty => !isEmpty;
 }
 

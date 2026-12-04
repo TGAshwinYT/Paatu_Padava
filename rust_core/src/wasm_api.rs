@@ -5,6 +5,7 @@ use std::sync::{OnceLock, RwLock};
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
+#[cfg(feature = "wasm-dsp")]
 use crate::dsp::pipeline::DspPipeline;
 use crate::trigram::SearchIndex;
 
@@ -59,12 +60,14 @@ pub fn fuzzy_search_wasm(query: String, limit: u32) -> Result<JsValue, JsValue> 
 
 /// WASM-ready wrapper around [DspPipeline] for Web Audio `AudioWorklet`
 /// / `Float32Array` in-place processing.
+#[cfg(feature = "wasm-dsp")]
 #[wasm_bindgen]
 pub struct WasmDspProcessor {
     pipeline: DspPipeline,
     sample_rate: u32,
 }
 
+#[cfg(feature = "wasm-dsp")]
 #[wasm_bindgen]
 impl WasmDspProcessor {
     #[wasm_bindgen(constructor)]

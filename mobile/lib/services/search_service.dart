@@ -11,6 +11,7 @@ import 'search/search_result_ranker.dart';
 import 'search/remote_provider_search.dart';
 import 'search/search_collection_helper.dart';
 import 'search/search_progressive_orchestrator.dart';
+import 'search/search_click_feedback_service.dart';
 
 export 'search/search_models.dart';
 export 'search/search_cache.dart';
@@ -21,6 +22,8 @@ export 'search/search_result_ranker.dart';
 export 'search/remote_provider_search.dart';
 export 'search/search_collection_helper.dart';
 export 'search/search_progressive_orchestrator.dart';
+export 'search/catalog_vocabulary_service.dart';
+export 'search/search_click_feedback_service.dart';
 
 /// Facade for the Paatu Padava Search Engine.
 /// Coordinates multi-phase progressive search, query normalization,
@@ -132,6 +135,12 @@ class SearchService {
     int limit = 6,
     void Function(SearchTypeaheadBundle partial)? onPartial,
   }) => RemoteProviderSearch.getTypeaheadBundle(query, localTrie: localTrie, limit: limit, onPartial: onPartial);
+  static Future<List<TypeaheadSuggestion>> getEntityTypeaheadSuggestions(
+    String query, {
+    PrefixTrie<String>? localTrie,
+    int limit = 10,
+    bool skipRemote = false,
+  }) => RemoteProviderSearch.getEntityTypeaheadSuggestions(query, localTrie: localTrie, limit: limit, skipRemote: skipRemote);
   static void prewarmQuery(
     String query, {
     String? language,
@@ -162,7 +171,13 @@ class SearchService {
   static Future<List<Song>> searchYtMusicTab(String query, {String? language, int limit = 25}) =>
       RemoteProviderSearch.searchYtMusicTab(query, language: language, limit: limit);
   static Future<List<Song>> searchAudiusTab(String query, {int limit = 25}) => RemoteProviderSearch.searchAudiusTab(query, limit: limit);
-  static Future<void> recordSearchClick(Song song) => RemoteProviderSearch.recordSearchClick(song);
+  static Future<void> recordSearchClick(Song song, {String? query}) async {
+    if (query != null && query.trim().isNotEmpty) {
+      await SearchClickFeedbackService.recordSelection(query, song);
+    } else {
+      await RemoteProviderSearch.recordSearchClick(song);
+    }
+  }
   static List<CollectionSummary> parseAlbumSummaries(List<Map<String, dynamic>> rawAlbums) => SearchCollectionHelper.parseAlbumSummaries(rawAlbums);
   static List<CollectionSummary> parsePlaylistSummaries(List<Map<String, dynamic>> rawPlaylists) => SearchCollectionHelper.parsePlaylistSummaries(rawPlaylists);
   static Future<List<Song>> hydrateCollectionTracks(CollectionSummary summary) => SearchCollectionHelper.hydrateCollectionTracks(summary);
@@ -196,11 +211,13 @@ class SearchService {
     String? language,
     QueryIntent? precomputedIntent,
     int limit = 25,
+    bool forceExactQuery = false,
   }) => SearchProgressiveOrchestrator.searchProgressive(
     rawQuery,
     language: language,
     precomputedIntent: precomputedIntent,
     limit: limit,
+    forceExactQuery: forceExactQuery,
   );
 
   /// High-precision unified search across JioSaavn & YouTube Music
@@ -208,9 +225,11 @@ class SearchService {
     String rawQuery, {
     String? language,
     int limit = 25,
+    bool forceExactQuery = false,
   }) => SearchProgressiveOrchestrator.searchUnified(
     rawQuery,
     language: language,
     limit: limit,
+    forceExactQuery: forceExactQuery,
   );
 }

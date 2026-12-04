@@ -17,6 +17,7 @@ import '../lyrics_search_service.dart';
 import '../semantic_search_service.dart';
 import 'search_models.dart';
 import 'search_cache.dart';
+import 'catalog_vocabulary_service.dart';
 import 'query_normalizer.dart';
 import 'local_catalog_search.dart';
 import 'search_result_ranker.dart';
@@ -156,6 +157,54 @@ class RemoteProviderSearch {
     return result;
   }
 
+  /// Merges instant offline typed catalog entities (songs, artists, albums, movies)
+  /// with online query completions as structured [TypeaheadSuggestion] entries.
+  static Future<List<TypeaheadSuggestion>> getEntityTypeaheadSuggestions(
+    String query, {
+    PrefixTrie<String>? localTrie,
+    int limit = 10,
+    bool skipRemote = false,
+  }) async {
+    final clean = query.trim();
+    if (clean.isEmpty) return const [];
+
+    final results = <TypeaheadSuggestion>[];
+    final seenTitles = <String>{};
+
+    for (final entity in CatalogVocabularyService.queryEntities(clean, limit: limit)) {
+      final key = '${entity.type.name}:${entity.title.toLowerCase().trim()}';
+      if (entity.title.trim().isNotEmpty && seenTitles.add(key)) {
+        results.add(entity);
+      }
+      if (results.length >= limit) break;
+    }
+
+    if (results.length < limit) {
+      final textCompletions = await getTypeaheadSuggestions(
+        clean,
+        localTrie: localTrie,
+        limit: limit,
+        skipRemote: skipRemote,
+      );
+      for (final q in textCompletions) {
+        if (results.length >= limit) break;
+        final trimmed = q.trim();
+        if (trimmed.isEmpty) continue;
+        final lower = trimmed.toLowerCase();
+        final alreadyHasEntityWithTitle = results.any((e) => e.title.toLowerCase().trim() == lower);
+        if (!alreadyHasEntityWithTitle && seenTitles.add('query:$lower')) {
+          results.add(TypeaheadSuggestion(
+            id: trimmed,
+            title: trimmed,
+            type: TypeaheadEntityType.query,
+          ));
+        }
+      }
+    }
+
+    return results.take(limit).toList(growable: false);
+  }
+
   /// Fetches rich autocomplete bundle: text completions, top songs, and top albums
   static Future<SearchTypeaheadBundle> getTypeaheadBundle(
     String query, {
@@ -223,10 +272,12 @@ class RemoteProviderSearch {
             partialDeduped.add(s);
           }
         }
+        final offlineEntities = CatalogVocabularyService.queryEntities(clean, limit: 6);
         onPartial(SearchTypeaheadBundle(
           completions: partialComps,
           songs: partialDeduped,
           albums: sAlbums.take(2).toList(),
+          entities: offlineEntities,
         ));
       }).catchError((_) {});
     }
@@ -296,10 +347,12 @@ class RemoteProviderSearch {
       }
     }
 
+    final offlineEntities = CatalogVocabularyService.queryEntities(clean, limit: 6);
     final bundle = SearchTypeaheadBundle(
       completions: completions,
       songs: dedupedSongs,
       albums: albums.take(2).toList(),
+      entities: offlineEntities,
     );
 
     typeaheadBundleCache.put(cacheKey, bundle);

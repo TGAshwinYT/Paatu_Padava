@@ -36,6 +36,7 @@ class SearchProgressiveOrchestrator {
     String? language,
     QueryIntent? precomputedIntent,
     int limit = 25,
+    bool forceExactQuery = false,
   }) async* {
     final normalizedRaw = rawQuery.trim().toLowerCase();
     final intent = precomputedIntent ?? QueryNormalizer.understandQuery(normalizedRaw);
@@ -48,8 +49,26 @@ class SearchProgressiveOrchestrator {
     final effectiveLang = intent.explicitLanguage ??
         (language != null && language.isNotEmpty && language.toLowerCase() != 'all' && language.toLowerCase() != 'any' ? language : null);
 
-    // SWR: Yield fast LRU cache immediately
-    final cached = SearchCache.get(rawQuery, language: effectiveLang) ?? SearchCache.get(rawQuery);
+    FuzzyCorrectionResult? autoCorrection;
+    if (!forceExactQuery && intent.cleanQuery.length > 3) {
+      final candidate = FuzzySearchService.findCorrection(
+        intent.cleanQuery,
+        allowWordByWord: true,
+      );
+      if (candidate != null &&
+          candidate.score >= 78 &&
+          candidate.corrected.toLowerCase() != intent.cleanQuery.toLowerCase()) {
+        autoCorrection = candidate;
+      }
+    }
+    final String? autoCorrectedFrom = autoCorrection != null ? intent.cleanQuery : null;
+    final String? autoCorrectedTo = autoCorrection?.corrected;
+    final QueryIntent rankIntent = autoCorrection != null
+        ? QueryNormalizer.understandQuery(autoCorrection.corrected.toLowerCase())
+        : intent;
+
+    // SWR: Yield fast LRU cache immediately (skipped when user explicitly requested exact query)
+    final cached = forceExactQuery ? null : (SearchCache.get(rawQuery, language: effectiveLang) ?? SearchCache.get(rawQuery));
     if (cached != null) {
       yield SearchResults(
         songs: cached.songs,
@@ -61,6 +80,8 @@ class SearchProgressiveOrchestrator {
         playlists: cached.playlists,
         topResult: cached.topResult,
         didYouMean: cached.didYouMean,
+        autoCorrectedFrom: cached.autoCorrectedFrom,
+        autoCorrectedTo: cached.autoCorrectedTo,
         error: cached.error,
         isFinal: false,
         isCached: true,
@@ -80,6 +101,27 @@ class SearchProgressiveOrchestrator {
     try {
       final Future<List<Song>> saavnFuture = () async {
         try {
+          if (autoCorrection != null) {
+            final corrSaavnQuery = SearchQueryPlanner.formatProviderQuery(
+              autoCorrection.corrected,
+              explicitLanguage: effectiveLang,
+            );
+            final parallelResults = await Future.wait([
+              SaavnClient.search(
+                corrSaavnQuery,
+                limit: limit,
+                language: effectiveLang,
+              ).timeout(const Duration(seconds: 4), onTimeout: () => <Song>[]),
+              SaavnClient.search(
+                saavnSearchQuery,
+                limit: limit,
+                language: effectiveLang,
+              ).timeout(const Duration(seconds: 4), onTimeout: () => <Song>[]),
+            ]);
+            final merged = [...parallelResults[0], ...parallelResults[1]];
+            if (merged.isNotEmpty) saavnFailed = false;
+            return merged;
+          }
           final results = await SaavnClient.search(
             saavnSearchQuery,
             limit: limit,
@@ -121,16 +163,16 @@ class SearchProgressiveOrchestrator {
 
       final Future<List<Map<String, dynamic>>> albumsFuture = () async {
         try {
-          final cachedBundle = RemoteProviderSearch.typeaheadBundleCache.get(intent.cleanQuery.toLowerCase()) ??
-              RemoteProviderSearch.typeaheadBundleCache.get(intent.effectiveCoreQuery.toLowerCase());
+          final cachedBundle = RemoteProviderSearch.typeaheadBundleCache.get(rankIntent.cleanQuery.toLowerCase()) ??
+              RemoteProviderSearch.typeaheadBundleCache.get(rankIntent.effectiveCoreQuery.toLowerCase());
           final cachedAlbums = cachedBundle?.albums ?? const <Map<String, dynamic>>[];
-          var alb = await SaavnClient.searchAlbums(intent.cleanQuery, limit: 16)
+          var alb = await SaavnClient.searchAlbums(rankIntent.cleanQuery, limit: 16)
               .timeout(const Duration(milliseconds: 2000), onTimeout: () => <Map<String, dynamic>>[]);
-          if (alb.isEmpty && intent.effectiveCoreQuery != intent.cleanQuery && intent.effectiveCoreQuery != saavnSearchQuery) {
-            alb = await SaavnClient.searchAlbums(intent.effectiveCoreQuery, limit: 16)
+          if (alb.isEmpty && rankIntent.effectiveCoreQuery != rankIntent.cleanQuery && rankIntent.effectiveCoreQuery != saavnSearchQuery) {
+            alb = await SaavnClient.searchAlbums(rankIntent.effectiveCoreQuery, limit: 16)
                 .timeout(const Duration(milliseconds: 2000), onTimeout: () => <Map<String, dynamic>>[]);
           }
-          if (alb.isEmpty && saavnSearchQuery.toLowerCase() != intent.cleanQuery.toLowerCase()) {
+          if (alb.isEmpty && saavnSearchQuery.toLowerCase() != rankIntent.cleanQuery.toLowerCase()) {
             final cleanAlbs = await SaavnClient.searchAlbums(saavnSearchQuery, limit: 16)
                 .timeout(const Duration(milliseconds: 2000), onTimeout: () => <Map<String, dynamic>>[]);
             alb.addAll(cleanAlbs);
@@ -144,14 +186,14 @@ class SearchProgressiveOrchestrator {
 
       final Future<List<Map<String, dynamic>>> artistsFuture = () async {
         try {
-          final isGeneric = intent.cleanQuery.toLowerCase() == 'top hits' ||
-              intent.cleanQuery.toLowerCase() == 'hits' ||
-              intent.cleanQuery.toLowerCase() == 'top songs' ||
-              intent.cleanQuery.toLowerCase() == 'songs';
-          final artistSearchQuery = SearchQueryPlanner.formatArtistQuery(intent.effectiveCoreQuery, explicitLanguage: effectiveLang, isGeneric: isGeneric);
+          final isGeneric = rankIntent.cleanQuery.toLowerCase() == 'top hits' ||
+              rankIntent.cleanQuery.toLowerCase() == 'hits' ||
+              rankIntent.cleanQuery.toLowerCase() == 'top songs' ||
+              rankIntent.cleanQuery.toLowerCase() == 'songs';
+          final artistSearchQuery = SearchQueryPlanner.formatArtistQuery(rankIntent.effectiveCoreQuery, explicitLanguage: effectiveLang, isGeneric: isGeneric);
           final rawArtists = await SaavnClient.searchArtists(artistSearchQuery, limit: 12, language: effectiveLang)
               .timeout(const Duration(seconds: 2), onTimeout: () => <Map<String, dynamic>>[]);
-          return SearchFilterEngine.filterArtistsByLanguage(rawArtists, language: effectiveLang, query: intent.effectiveCoreQuery);
+          return SearchFilterEngine.filterArtistsByLanguage(rawArtists, language: effectiveLang, query: rankIntent.effectiveCoreQuery);
         } catch (e) {
           debugPrint('[SearchProgressiveOrchestrator] Upstream Saavn artists search fault isolated: $e');
           return <Map<String, dynamic>>[];
@@ -174,6 +216,21 @@ class SearchProgressiveOrchestrator {
 
       final Future<List<Song>> ytFuture = () async {
         try {
+          if (autoCorrection != null) {
+            final corrYtQuery = SearchQueryPlanner.formatProviderQuery(
+              autoCorrection.corrected,
+              explicitLanguage: effectiveLang,
+            );
+            final parallelYt = await Future.wait([
+              YouTubeClient.search(corrYtQuery, limit: limit)
+                  .timeout(const Duration(milliseconds: 3500), onTimeout: () => <Song>[]),
+              YouTubeClient.search(ytSearchQuery, limit: limit)
+                  .timeout(const Duration(milliseconds: 3500), onTimeout: () => <Song>[]),
+            ]);
+            final mergedYt = [...parallelYt[0], ...parallelYt[1]];
+            if (mergedYt.isNotEmpty) ytFailed = false;
+            return mergedYt;
+          }
           final res = await YouTubeClient.search(ytSearchQuery, limit: limit)
               .timeout(const Duration(milliseconds: 3500), onTimeout: () {
             ytFailed = true;
@@ -228,6 +285,8 @@ class SearchProgressiveOrchestrator {
           albums: phase0Albums,
           artists: catArtists,
           playlists: phase0Playlists,
+          autoCorrectedFrom: autoCorrectedFrom,
+          autoCorrectedTo: autoCorrectedTo,
           isFinal: false,
         );
         lastEmittedBundle = phase0Bundle;
@@ -267,15 +326,15 @@ class SearchProgressiveOrchestrator {
       final scoredSaavn = candidateSaavn.map((s) {
         final score = SearchResultRanker.calculateCompositeRelevance(
           s,
-          bypassedExplicitLang ? intent.copyWith(explicitLanguage: null) : intent,
+          bypassedExplicitLang ? rankIntent.copyWith(explicitLanguage: null) : rankIntent,
           preferredLanguages: prefLangs,
           affinityContext: queryAffinityCtx,
         );
         return MapEntry(score, s);
       }).where((e) => e.key > 0.0).toList();
 
-      final qClean = intent.cleanQuery.toLowerCase();
-      final qCore = intent.effectiveCoreQuery.toLowerCase();
+      final qClean = rankIntent.cleanQuery.toLowerCase();
+      final qCore = rankIntent.effectiveCoreQuery.toLowerCase();
       final Map<String, int> saavnArrival = {
         for (int i = 0; i < candidateSaavn.length; i++) candidateSaavn[i].id: i
       };
@@ -473,12 +532,12 @@ class SearchProgressiveOrchestrator {
           exactMovieMatch != null ||
           initialAlbums.any((a) => QueryNormalizer.isAlbumOrMovieEntityMatch((a['title'] ?? '').toString(), intent.cleanQuery));
 
-      if (hasStrongMatch) {
+      if (autoCorrection != null || hasStrongMatch) {
         didYouMean = null;
       } else if (intent.transliteratedQuery.toLowerCase() != intent.cleanQuery.toLowerCase() &&
           !IndicRomanizer.hasIndicScript(intent.cleanQuery)) {
         didYouMean = intent.transliteratedQuery;
-      } else {
+      } else if (!forceExactQuery) {
         final correction = FuzzySearchService.findCorrection(intent.cleanQuery);
         if (correction != null && correction.corrected.toLowerCase() != intent.cleanQuery.toLowerCase()) {
           didYouMean = correction.corrected;
@@ -499,7 +558,7 @@ class SearchProgressiveOrchestrator {
 
       final List<Song> initialPhaseSongs = [];
       for (final s in rankedSaavn) {
-        final sim = SearchResultRanker.calculateStringSimilarity(s, intent);
+        final sim = SearchResultRanker.calculateStringSimilarity(s, rankIntent);
         if (sim >= 0.95 && !initialPhaseSongs.any((x) => x.id == s.id)) {
           initialPhaseSongs.add(s);
         }
@@ -523,6 +582,8 @@ class SearchProgressiveOrchestrator {
         playlists: initialPlaylists,
         topResult: initialTopResult,
         didYouMean: didYouMean,
+        autoCorrectedFrom: autoCorrectedFrom,
+        autoCorrectedTo: autoCorrectedTo,
         isFinal: false,
       );
       lastEmittedBundle = phase1Bundle;
@@ -570,7 +631,7 @@ class SearchProgressiveOrchestrator {
       final scoredYt = candidateYt.map((s) {
         final score = SearchResultRanker.calculateCompositeRelevance(
           s,
-          bypassedExplicitLangYt ? intent.copyWith(explicitLanguage: null) : intent,
+          bypassedExplicitLangYt ? rankIntent.copyWith(explicitLanguage: null) : rankIntent,
           preferredLanguages: prefLangs,
           affinityContext: queryAffinityCtx,
         );
@@ -584,7 +645,7 @@ class SearchProgressiveOrchestrator {
 
       final List<Song> enrichedSaavn = [];
       for (final s in rankedSaavn) {
-        final sim = SearchResultRanker.calculateStringSimilarity(s, intent);
+        final sim = SearchResultRanker.calculateStringSimilarity(s, rankIntent);
         if (sim >= 0.95 && !enrichedSaavn.any((x) => x.id == s.id)) {
           enrichedSaavn.add(s);
         }
@@ -604,7 +665,7 @@ class SearchProgressiveOrchestrator {
         saavnSongs: enrichedSaavn,
         ytSongs: candidateYt,
         audiusSongs: const [],
-        intent: intent,
+        intent: rankIntent,
         preferredLanguages: prefLangs,
         affinityContext: queryAffinityCtx,
       );
@@ -615,8 +676,8 @@ class SearchProgressiveOrchestrator {
 
       final userRankedSongs = UserPreferenceMatrix.reRankWithPreferences(
         mergedSongs,
-        intent.cleanQuery,
-        intent: intent,
+        rankIntent.cleanQuery,
+        intent: rankIntent,
         preferredLanguages: prefLangs,
       );
 
@@ -625,7 +686,7 @@ class SearchProgressiveOrchestrator {
         finalTopResult = initialTopResult;
       } else if (userRankedSongs.isNotEmpty) {
         final top = userRankedSongs.first;
-        final topScore = SearchResultRanker.calculateCompositeRelevance(top, intent, preferredLanguages: prefLangs);
+        final topScore = SearchResultRanker.calculateCompositeRelevance(top, rankIntent, preferredLanguages: prefLangs);
         if (topScore >= 0.70) {
           finalTopResult = {
             'type': 'song',
@@ -716,11 +777,15 @@ class SearchProgressiveOrchestrator {
         playlists: populatedFinalPlaylists,
         topResult: finalTopResult,
         didYouMean: didYouMean,
+        autoCorrectedFrom: autoCorrectedFrom,
+        autoCorrectedTo: autoCorrectedTo,
         error: searchError,
         isFinal: true,
       );
 
-      SearchCache.put(rawQuery, finalBundle, language: effectiveLang);
+      if (!forceExactQuery) {
+        SearchCache.put(rawQuery, finalBundle, language: effectiveLang);
+      }
       yield finalBundle;
     } catch (e, stack) {
       debugPrint('[SearchProgressiveOrchestrator] Search error: $e');
@@ -736,6 +801,8 @@ class SearchProgressiveOrchestrator {
           playlists: cached.playlists,
           topResult: cached.topResult,
           didYouMean: cached.didYouMean,
+          autoCorrectedFrom: cached.autoCorrectedFrom,
+          autoCorrectedTo: cached.autoCorrectedTo,
           error: appErr,
           isFinal: true,
         );
@@ -750,6 +817,8 @@ class SearchProgressiveOrchestrator {
           playlists: lastEmittedBundle.playlists,
           topResult: lastEmittedBundle.topResult,
           didYouMean: lastEmittedBundle.didYouMean,
+          autoCorrectedFrom: lastEmittedBundle.autoCorrectedFrom,
+          autoCorrectedTo: lastEmittedBundle.autoCorrectedTo,
           error: lastEmittedBundle.error ?? appErr,
           isFinal: true,
         );
@@ -783,9 +852,15 @@ class SearchProgressiveOrchestrator {
     String rawQuery, {
     String? language,
     int limit = 25,
+    bool forceExactQuery = false,
   }) async {
     SearchResults lastResult = SearchResults();
-    await for (final res in searchProgressive(rawQuery, language: language, limit: limit)) {
+    await for (final res in searchProgressive(
+      rawQuery,
+      language: language,
+      limit: limit,
+      forceExactQuery: forceExactQuery,
+    )) {
       lastResult = res;
     }
     return lastResult;

@@ -53,6 +53,7 @@ class TrackEntity {
   String? lyrics;
   final String? language;
   final String? matchedLyricSnippet;
+  final int? playCount;
   final bool isSmartRecommended;
   final bool isUserEnqueued;
   final String? addedBy;
@@ -76,6 +77,7 @@ class TrackEntity {
     this.lyrics,
     this.language,
     this.matchedLyricSnippet,
+    this.playCount,
     this.isSmartRecommended = false,
     this.isUserEnqueued = false,
     this.addedBy,
@@ -428,6 +430,7 @@ class TrackEntity {
       'lyrics': lyrics,
       'language': language,
       'matchedLyricSnippet': matchedLyricSnippet,
+      'playCount': playCount,
       'isSmartRecommended': isSmartRecommended,
       'isUserEnqueued': isUserEnqueued,
       'addedBy': addedBy,
@@ -455,6 +458,7 @@ class TrackEntity {
       lyrics: map['lyrics'] != null ? sanitize(map['lyrics']) : null,
       language: map['language']?.toString(),
       matchedLyricSnippet: map['matchedLyricSnippet']?.toString(),
+      playCount: int.tryParse(map['playCount']?.toString() ?? map['play_count']?.toString() ?? ''),
       isSmartRecommended: map['isSmartRecommended'] == true || map['is_smart_recommended'] == true,
       isUserEnqueued: map['isUserEnqueued'] == true || map['is_user_enqueued'] == true,
       addedBy: map['addedBy']?.toString() ?? map['added_by']?.toString(),
@@ -504,6 +508,7 @@ class TrackEntity {
     String? lyrics,
     String? language,
     String? matchedLyricSnippet,
+    int? playCount,
     bool? isSmartRecommended,
     bool? isUserEnqueued,
     String? addedBy,
@@ -528,6 +533,7 @@ class TrackEntity {
       lyrics: lyrics ?? this.lyrics,
       language: language ?? this.language,
       matchedLyricSnippet: matchedLyricSnippet ?? this.matchedLyricSnippet,
+      playCount: playCount ?? this.playCount,
       isSmartRecommended: isSmartRecommended ?? this.isSmartRecommended,
       isUserEnqueued: isUserEnqueued ?? this.isUserEnqueued,
       addedBy: addedBy ?? this.addedBy,

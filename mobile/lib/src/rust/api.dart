@@ -32,3 +32,9 @@ List<FuzzySearchHit> fuzzySearch({
   required int limit,
 }) =>
     RustLib.instance.api.crateApiFuzzySearch(query: query, limit: limit);
+
+Future<List<FuzzySearchHit>> fuzzySearchAsync({
+  required String query,
+  required int limit,
+}) =>
+    RustLib.instance.api.crateApiFuzzySearchAsync(query: query, limit: limit);

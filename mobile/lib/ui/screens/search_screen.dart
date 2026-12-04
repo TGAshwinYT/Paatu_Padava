@@ -37,6 +37,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final ValueNotifier<bool> _hasSearchedNotifier = ValueNotifier<bool>(false), _canPopNotifier = ValueNotifier<bool>(true);
   final ValueNotifier<List<Song>> _localMatchesNotifier = ValueNotifier<List<Song>>([]);
   final ValueNotifier<List<Map<String, dynamic>>> _matchingAlbumsNotifier = ValueNotifier<List<Map<String, dynamic>>>([]);
+  final ValueNotifier<List<TypeaheadSuggestion>> _entitySuggestionsNotifier = ValueNotifier<List<TypeaheadSuggestion>>([]);
   final ValueNotifier<List<String>> _suggestionsNotifier = ValueNotifier<List<String>>([]);
   final ValueNotifier<SearchResultsState> _resultsNotifier = ValueNotifier<SearchResultsState>(const SearchResultsState());
   final PrefixTrie<String> _localSearchTrie = PrefixTrie<String>();
@@ -127,7 +128,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchController.dispose();
     _typeaheadDebounceTimer?.cancel();
     _libraryDebounceTimer?.cancel();
-    for (final n in [_isSearchingNotifier, _isInitialLoadingNotifier, _hasSearchedNotifier, _localMatchesNotifier, _matchingAlbumsNotifier, _suggestionsNotifier, _resultsNotifier]) { n.dispose(); }
+    for (final n in [_isSearchingNotifier, _isInitialLoadingNotifier, _hasSearchedNotifier, _localMatchesNotifier, _matchingAlbumsNotifier, _entitySuggestionsNotifier, _suggestionsNotifier, _resultsNotifier]) { n.dispose(); }
     super.dispose();
   }
 
@@ -136,6 +137,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _hasSearchedNotifier.value = _isSearchingNotifier.value = _isInitialLoadingNotifier.value = false;
     _localMatchesNotifier.value = [];
     _matchingAlbumsNotifier.value = [];
+    _entitySuggestionsNotifier.value = [];
     _suggestionsNotifier.value = [];
     _resultsNotifier.value = const SearchResultsState();
     _updateCanPop();
@@ -164,6 +166,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _hasSearchedNotifier.value = false;
     _localMatchesNotifier.value = [];
     _matchingAlbumsNotifier.value = [];
+    _entitySuggestionsNotifier.value = CatalogVocabularyService.queryEntities(clean, limit: 6);
 
     final lower = clean.toLowerCase();
     final instant = _localSearchTrie.findByPrefix(clean, limit: 5).map((m) => m.term).toList();
@@ -179,6 +182,7 @@ class _SearchScreenState extends State<SearchScreen> {
           if (b.completions.isNotEmpty) _suggestionsNotifier.value = b.completions;
           if (b.songs.isNotEmpty) _localMatchesNotifier.value = b.songs;
           if (b.albums.isNotEmpty) _matchingAlbumsNotifier.value = b.albums;
+          if (b.entities.isNotEmpty) _entitySuggestionsNotifier.value = b.entities;
         }
       }
       SearchService.getTypeaheadBundle(clean, localTrie: _localSearchTrie, limit: 5, onPartial: applyBundle)
@@ -196,7 +200,7 @@ class _SearchScreenState extends State<SearchScreen> {
     return true;
   }
 
-  Future<void> _executeSearch(String query, {bool saveHistory = true}) async {
+  Future<void> _executeSearch(String query, {bool saveHistory = true, bool forceExactQuery = false}) async {
     _typeaheadDebounceTimer?.cancel();
     final clean = query.trim();
     if (clean.isEmpty) return;
@@ -210,13 +214,14 @@ class _SearchScreenState extends State<SearchScreen> {
     // SWR Instant Cache Check: Symmetric lookup with explicit language
     final intent = SearchService.understandQuery(clean.toLowerCase());
     final effectiveLang = intent.explicitLanguage;
-    final cached = SearchCache.get(clean, language: effectiveLang) ?? SearchCache.get(clean);
+    final cached = forceExactQuery ? null : (SearchCache.get(clean, language: effectiveLang) ?? SearchCache.get(clean));
     bool hasCachedResults = false;
     if (cached != null && cached.songs.isNotEmpty) {
       hasCachedResults = true;
       _resultsNotifier.value = SearchResultsState(
         topResult: cached.topResult, songs: cached.songs, ytSongs: cached.ytSongs, saavnSongs: cached.saavnSongs,
-        audiusSongs: cached.audiusSongs, albums: cached.albums, artists: cached.artists, playlists: cached.playlists, didYouMean: cached.didYouMean,
+        audiusSongs: cached.audiusSongs, albums: cached.albums, artists: cached.artists, playlists: cached.playlists,
+        didYouMean: cached.didYouMean, autoCorrectedFrom: cached.autoCorrectedFrom, autoCorrectedTo: cached.autoCorrectedTo,
       );
       _isInitialLoadingNotifier.value = false;
     } else {
@@ -245,13 +250,14 @@ class _SearchScreenState extends State<SearchScreen> {
         }
       }
 
-      await for (final unified in SearchService.searchProgressive(clean, language: effectiveLang, precomputedIntent: intent, limit: 25)) {
+      await for (final unified in SearchService.searchProgressive(clean, language: effectiveLang, precomputedIntent: intent, limit: 25, forceExactQuery: forceExactQuery)) {
         if (!mounted || currentRequestId != _searchRequestId) return;
         if (unified.isCached && unified.songs.isNotEmpty) {
           hasCachedResults = true;
           _resultsNotifier.value = SearchResultsState(
             topResult: unified.topResult, songs: unified.songs, ytSongs: unified.ytSongs, saavnSongs: unified.saavnSongs,
-            audiusSongs: unified.audiusSongs, albums: unified.albums, artists: unified.artists, playlists: unified.playlists, didYouMean: unified.didYouMean,
+            audiusSongs: unified.audiusSongs, albums: unified.albums, artists: unified.artists, playlists: unified.playlists,
+            didYouMean: unified.didYouMean, autoCorrectedFrom: unified.autoCorrectedFrom, autoCorrectedTo: unified.autoCorrectedTo,
           );
           _isInitialLoadingNotifier.value = false;
           continue;
@@ -277,6 +283,7 @@ class _SearchScreenState extends State<SearchScreen> {
             (current.error?.errorCode == unified.error?.errorCode && current.error?.userMessage == unified.error?.userMessage);
         final isFullyIdentical = isSameSongs && sameTop && sameErr &&
             current.didYouMean == unified.didYouMean &&
+            current.autoCorrectedTo == unified.autoCorrectedTo &&
             _sameEntities(current.albums, unified.albums) &&
             _sameEntities(current.artists, unified.artists) &&
             _sameEntities(current.playlists, unified.playlists);
@@ -285,7 +292,8 @@ class _SearchScreenState extends State<SearchScreen> {
           _resultsNotifier.value = SearchResultsState(
             topResult: unified.topResult, songs: isSameSongs ? current.songs : unified.songs, ytSongs: unified.ytSongs,
             saavnSongs: unified.saavnSongs, audiusSongs: unified.audiusSongs, albums: unified.albums, artists: unified.artists,
-            playlists: unified.playlists, didYouMean: unified.didYouMean, error: unified.error, isOfflineResult: unified.isOfflineResult,
+            playlists: unified.playlists, didYouMean: unified.didYouMean, autoCorrectedFrom: unified.autoCorrectedFrom,
+            autoCorrectedTo: unified.autoCorrectedTo, error: unified.error, isOfflineResult: unified.isOfflineResult,
           );
         }
         if (unified.songs.isNotEmpty || unified.albums.isNotEmpty || unified.artists.isNotEmpty) { _isInitialLoadingNotifier.value = false; if (unified.songs.isNotEmpty) DefaultStreamResolver.prewarmSongs(unified.songs, limit: 3); }
@@ -320,7 +328,7 @@ class _SearchScreenState extends State<SearchScreen> {
   void _recordSearchResultClick([Song? song]) {
     final clean = _searchController.text.trim();
     if (clean.isNotEmpty) SearchHistoryManager.addQuery(clean);
-    if (song != null) { SearchHistoryManager.addSong(song); SearchService.recordSearchClick(song); }
+    if (song != null) { SearchHistoryManager.addSong(song); SearchService.recordSearchClick(song, query: clean); }
   }
 
   @override
@@ -366,10 +374,12 @@ class _SearchScreenState extends State<SearchScreen> {
                       isInitialLoadingNotifier: _isInitialLoadingNotifier,
                       localMatchesNotifier: _localMatchesNotifier,
                       matchingAlbumsNotifier: _matchingAlbumsNotifier,
+                      entitySuggestionsNotifier: _entitySuggestionsNotifier,
                       suggestionsNotifier: _suggestionsNotifier,
                       resultsNotifier: _resultsNotifier,
                       onTriggerCategorySearch: _triggerCategorySearch,
                       onSearchExactQuery: _searchExactQuery,
+                      onForceExactSearch: (q) => _executeSearch(q, saveHistory: true, forceExactQuery: true),
                       onQueryChanged: _onQueryChanged,
                       onExecuteSearch: _executeSearch,
                       onRecordSearchResultClick: _recordSearchResultClick,

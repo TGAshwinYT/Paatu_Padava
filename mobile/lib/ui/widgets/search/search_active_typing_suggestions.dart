@@ -3,8 +3,10 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../models/song.dart';
 import '../../../services/favorites_manager.dart';
 import '../../../services/search_history_manager.dart';
+import '../../../services/search/search_models.dart';
 import '../../theme/app_theme.dart';
 import '../../screens/album_screen.dart';
+import '../../screens/artist_screen.dart';
 
 class SearchActiveTypingSuggestions extends StatelessWidget {
   static final RegExp _mixOrBgmRegex = RegExp(
@@ -21,6 +23,7 @@ class SearchActiveTypingSuggestions extends StatelessWidget {
 
   final List<Song> localSongMatches;
   final List<Map<String, dynamic>> matchingAlbums;
+  final List<TypeaheadSuggestion> entitySuggestions;
   final List<String> queryCompletions;
   final void Function(Song song) onPlaySong;
   final void Function(String query) onSelectQuery;
@@ -33,6 +36,7 @@ class SearchActiveTypingSuggestions extends StatelessWidget {
     super.key,
     required this.localSongMatches,
     this.matchingAlbums = const [],
+    this.entitySuggestions = const [],
     required this.queryCompletions,
     required this.onPlaySong,
     required this.onSelectQuery,
@@ -51,7 +55,12 @@ class SearchActiveTypingSuggestions extends StatelessWidget {
             ? [cleanQ, if (!cleanQ.toLowerCase().contains(' song')) '$cleanQ songs', if (!cleanQ.toLowerCase().contains(' hit')) '$cleanQ hits']
             : const <String>[]);
 
-    if (localSongMatches.isEmpty && matchingAlbums.isEmpty && effectiveCompletions.isEmpty) {
+    final namedEntities = entitySuggestions
+        .where((e) => e.type != TypeaheadEntityType.query)
+        .take(4)
+        .toList(growable: false);
+
+    if (localSongMatches.isEmpty && matchingAlbums.isEmpty && namedEntities.isEmpty && effectiveCompletions.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -62,12 +71,29 @@ class SearchActiveTypingSuggestions extends StatelessWidget {
       ...localSongMatches.where((s) => _isMixOrBgmOrOst(s)),
     ];
 
-    final hasEntities = orderedSongMatches.isNotEmpty || matchingAlbums.isNotEmpty;
+    final hasEntities = orderedSongMatches.isNotEmpty || matchingAlbums.isNotEmpty || namedEntities.isNotEmpty;
     final maxCompletions = hasEntities ? 3 : 5;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(0, 4, 0, 120),
       children: [
+        // 0. Instant Offline Catalog Entities (Artists, Albums, Movies, Songs)
+        if (namedEntities.isNotEmpty) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 4),
+            child: Text(
+              'ARTISTS, ALBUMS & SONGS',
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppColors.electricCyan,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 0.8,
+                  ),
+            ),
+          ),
+          ...namedEntities.map((entity) => _buildEntitySuggestionTile(context, entity)),
+          const SizedBox(height: 6),
+        ],
+
         // 1. Direct Matching Entities (Songs) - Rendered at top above keyboard fold
         if (orderedSongMatches.isNotEmpty) ...[
           const Padding(
@@ -266,6 +292,89 @@ class SearchActiveTypingSuggestions extends StatelessWidget {
           }),
         ],
       ],
+    );
+  }
+
+  Widget _buildEntitySuggestionTile(BuildContext context, TypeaheadSuggestion entity) {
+    final textTheme = Theme.of(context).textTheme;
+    final cleanTitle = Song.sanitize(entity.title);
+    final label = switch (entity.type) {
+      TypeaheadEntityType.artist => 'Artist',
+      TypeaheadEntityType.album => 'Album',
+      TypeaheadEntityType.movie => 'Movie',
+      TypeaheadEntityType.song => 'Song',
+      TypeaheadEntityType.query => 'Search',
+    };
+    final icon = switch (entity.type) {
+      TypeaheadEntityType.artist => Icons.person_rounded,
+      TypeaheadEntityType.album => Icons.album_rounded,
+      TypeaheadEntityType.movie => Icons.movie_rounded,
+      TypeaheadEntityType.song => Icons.music_note_rounded,
+      TypeaheadEntityType.query => Icons.search_rounded,
+    };
+    final sub = entity.subtitle != null && entity.subtitle!.trim().isNotEmpty
+        ? '$label • ${Song.sanitize(entity.subtitle!)}'
+        : label;
+
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(entity.type == TypeaheadEntityType.artist ? 23 : 6),
+        child: Container(
+          width: 46,
+          height: 46,
+          color: AppColors.surfaceDark,
+          child: (entity.coverUrl != null && entity.coverUrl!.isNotEmpty)
+              ? CachedNetworkImage(
+                  imageUrl: entity.coverUrl!,
+                  fit: BoxFit.cover,
+                  memCacheWidth: 96,
+                  memCacheHeight: 96,
+                  errorWidget: (_, __, ___) => Icon(icon, color: AppColors.textSecondary, size: 22),
+                )
+              : Icon(icon, color: AppColors.textSecondary, size: 22),
+        ),
+      ),
+      title: Text(
+        cleanTitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textTheme.bodyMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w500),
+      ),
+      subtitle: Text(
+        sub,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
+      ),
+      trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.textSecondary, size: 20),
+      onTap: () {
+        if (entity.type == TypeaheadEntityType.artist) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ArtistScreen(
+                artistId: entity.id,
+                artistName: cleanTitle,
+                imageUrl: entity.coverUrl ?? '',
+              ),
+            ),
+          );
+        } else if (entity.type == TypeaheadEntityType.album || entity.type == TypeaheadEntityType.movie) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => AlbumScreen(
+                albumId: entity.id,
+                albumTitle: cleanTitle,
+                imageUrl: entity.coverUrl ?? '',
+              ),
+            ),
+          );
+        } else {
+          onSelectQuery(cleanTitle);
+        }
+      },
     );
   }
 }

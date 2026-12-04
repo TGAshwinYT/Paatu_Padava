@@ -56,5 +56,15 @@ void main() {
       expect(hits, isNotEmpty);
       expect(hits.first.id, equals('1'));
     });
+
+    test('overlapping rebuildIndex calls serialize cleanly and fall back when Rust index not ready', () async {
+      FuzzyEngineRouter.rebuildIndex(['First Term']);
+      FuzzyEngineRouter.rebuildIndex(['Second Term', 'Anirudh Ravichander']);
+      await FuzzyEngineRouter.flushPendingSyncForTest();
+
+      final hits = FuzzyEngineRouter.search('anirud', limit: 3);
+      expect(hits, isNotEmpty);
+      expect(hits.first.id.toLowerCase(), contains('anirudh'));
+    });
   });
 }

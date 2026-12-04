@@ -123,7 +123,8 @@ export function ensureItemsIndexed<T>(
 function normalizeForJs(input: string): string {
   return input
     .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u200c\u200d]/g, '')
     .normalize('NFC')
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}\s]+/gu, ' ')

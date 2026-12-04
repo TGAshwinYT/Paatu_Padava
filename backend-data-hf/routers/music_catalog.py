@@ -188,3 +188,39 @@ async def get_album_details(album_id: str):
             status_code=500,
             detail={"code": "ALBUM_FETCH_FAILED", "message": "Error fetching album details", "retry_after": None},
         )
+
+
+@router.get("/api/search/vocabulary")
+async def get_search_vocabulary(limit: int = 50000):
+    """
+    Return a compact, weight-sorted vocabulary of song titles, artist names,
+    and album/movie names for offline typo correction and instant entity typeahead.
+    """
+    from routers.music_catalog import sqlite_db_service
+
+    entries = []
+    seen = set()
+    cap = max(100, min(limit, 100000))
+
+    try:
+        catalog_songs = getattr(sqlite_db_service, "get_all_songs_summary", lambda _l: [])(cap)
+        for s in catalog_songs:
+            sid = str(s.get("id", ""))
+            title = str(s.get("title", "")).strip()
+            artist = str(s.get("artist", "")).strip()
+            movie = str(s.get("movie_title") or s.get("album") or "").strip()
+            if title and ("song", title.lower()) not in seen:
+                seen.add(("song", title.lower()))
+                entries.append({"id": sid or f"song:{title}", "text": title, "type": "song", "weight": 1.2})
+            if artist and ("artist", artist.lower()) not in seen:
+                seen.add(("artist", artist.lower()))
+                entries.append({"id": f"artist:{artist}", "text": artist, "type": "artist", "weight": 1.3})
+            if movie and ("movie", movie.lower()) not in seen:
+                seen.add(("movie", movie.lower()))
+                entries.append({"id": f"movie:{movie}", "text": movie, "type": "movie", "weight": 1.1})
+            if len(entries) >= cap:
+                break
+    except Exception as e:
+        logger.warning("Vocabulary export notice: %s", e)
+
+    return {"version": len(entries), "entries": entries[:cap]}

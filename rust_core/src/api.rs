@@ -28,7 +28,7 @@ pub fn build_catalog_index(entries: Vec<CatalogEntryInput>) -> u32 {
     guard.len() as u32
 }
 
-/// Query the in-memory Rust trigram + fuzzy index synchronously (`1-5 ms`),
+/// Query the in-memory Rust trigram + fuzzy index synchronously (`1-5 ms` on small catalogs),
 /// returning top `limit` ranked hits.
 #[flutter_rust_bridge::frb(sync)]
 pub fn fuzzy_search(query: String, limit: u32) -> Vec<FuzzySearchHit> {
@@ -41,6 +41,12 @@ pub fn fuzzy_search(query: String, limit: u32) -> Vec<FuzzySearchHit> {
             score: h.score,
         })
         .collect()
+}
+
+/// Asynchronous variant of [fuzzy_search] for large catalogs (30k+ tracks) so
+/// searches run off the Dart UI thread.
+pub fn fuzzy_search_async(query: String, limit: u32) -> Vec<FuzzySearchHit> {
+    fuzzy_search(query, limit)
 }
 
 #[cfg(test)]

@@ -9,6 +9,7 @@ import 'services/auth_manager.dart';
 import 'services/download_manager.dart';
 import 'services/favorites_manager.dart';
 import 'services/search_history_manager.dart';
+import 'services/search_service.dart';
 import 'services/settings_manager.dart';
 import 'services/playlist_manager.dart';
 import 'services/player_handler.dart';
@@ -136,7 +137,9 @@ Future<void> _initDeferredServices() async {
       RecentContainersManager.init(),
       DynamicScraperConfigService.initLocal(),
       DefaultStreamResolver.init(),
+      SearchClickFeedbackService.init(),
     ]);
+    unawaited(CatalogVocabularyService.init());
   } catch (e, stack) {
     AppLogger.recordError(e, stack, context: 'Deferred Hive boxes init');
   }

@@ -129,6 +129,7 @@ class SaavnClient {
       duration: int.tryParse((more['duration'] ?? item['duration'])?.toString() ?? '0') ?? 0,
       source: 'saavn',
       language: rawLang?.toLowerCase().trim(),
+      playCount: int.tryParse((more['play_count'] ?? item['play_count'])?.toString() ?? ''),
     );
   }
 

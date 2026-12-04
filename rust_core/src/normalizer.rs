@@ -33,6 +33,9 @@ pub fn normalize_text(input: &str) -> String {
     let mut last_was_space = true;
 
     for raw_ch in input.chars() {
+        if raw_ch == '\u{200C}' || raw_ch == '\u{200D}' {
+            continue;
+        }
         for lower_ch in raw_ch.to_lowercase() {
             let folded = fold_diacritic(lower_ch);
             if folded.is_alphanumeric() || is_indic_mark(folded) {
@@ -72,6 +75,8 @@ mod tests {
     #[test]
     fn preserves_unicode_indic_characters() {
         assert_eq!(normalize_text("பொன்னியின் செல்வன்!"), "பொன்னியின் செல்வன்");
+        assert_eq!(normalize_text("க்\u{200D}ஷ"), "க்ஷ");
+        assert_eq!(normalize_text("க்\u{200C}ஷ"), "க்ஷ");
     }
 
     #[test]

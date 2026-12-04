@@ -276,6 +276,7 @@ impl SearchIndex {
                             .partial_cmp(&self.entries[a.0].weight)
                             .unwrap_or(std::cmp::Ordering::Equal)
                     })
+                    .then_with(|| a.0.cmp(&b.0))
             });
             ranked.into_iter().take(250).map(|(idx, _)| idx).collect()
         };
@@ -301,6 +302,11 @@ impl SearchIndex {
                 .unwrap_or(std::cmp::Ordering::Equal)
                 .then_with(|| a.id.cmp(&b.id))
         });
+        if let Some(top) = hits.first() {
+            let cutoff = (top.score * 0.65).max(0.45);
+            let top_id = top.id.clone();
+            hits.retain(|h| h.id == top_id || h.score >= cutoff);
+        }
         hits.truncate(limit);
         hits
     }
@@ -406,5 +412,33 @@ mod tests {
     fn packed_trigram_keys_distinguish_distinct_trigrams() {
         assert_ne!(pack_trigram('a', 'b', 'c'), pack_trigram('c', 'b', 'a'));
         assert_ne!(pack_trigram('க', 'ா', 'த'), pack_trigram('க', 'த', 'ா'));
+    }
+
+    #[test]
+    fn tied_candidates_exceeding_250_cutoff_remain_deterministic() {
+        let mut idx = SearchIndex::new();
+        let items = (0..300)
+            .map(|i| (format!("id_{i:03}"), format!("alpha beta {i:03}"), 1.0))
+            .collect::<Vec<_>>();
+        idx.rebuild(items);
+
+        let first = idx.search("alpha", 10);
+        for _ in 0..5 {
+            assert_eq!(idx.search("alpha", 10), first);
+        }
+    }
+
+    #[test]
+    fn relative_cutoff_prunes_weak_trailing_results() {
+        let mut idx = SearchIndex::new();
+        idx.rebuild(vec![
+            ("good".into(), "Kolaveri Di".into(), 1.0),
+            ("weak".into(), "Kala Chashma".into(), 1.0),
+        ]);
+        let hits = idx.search("kolavari", 5);
+        assert!(!hits.is_empty());
+        assert_eq!(hits[0].id, "good");
+        let min_allowed = (hits[0].score * 0.65).max(0.45);
+        assert!(hits.iter().skip(1).all(|h| h.score >= min_allowed));
     }
 }

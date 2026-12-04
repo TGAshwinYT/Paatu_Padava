@@ -11,6 +11,8 @@ class SearchResultsState {
   final List<Song> saavnSongs;
   final List<Song> audiusSongs;
   final String? didYouMean;
+  final String? autoCorrectedFrom;
+  final String? autoCorrectedTo;
   final AppError? error;
   final bool isOfflineResult;
 
@@ -24,6 +26,8 @@ class SearchResultsState {
     this.saavnSongs = const [],
     this.audiusSongs = const [],
     this.didYouMean,
+    this.autoCorrectedFrom,
+    this.autoCorrectedTo,
     this.error,
     this.isOfflineResult = false,
   });

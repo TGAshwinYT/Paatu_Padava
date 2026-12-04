@@ -46,4 +46,8 @@ abstract class RustLibApi {
     required String query,
     required int limit,
   });
+  Future<List<FuzzySearchHit>> crateApiFuzzySearchAsync({
+    required String query,
+    required int limit,
+  });
 }

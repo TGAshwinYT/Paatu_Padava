@@ -448,6 +448,26 @@ class YouTubeClient {
     return playlists;
   }
 
+  static int? parseCompactViewCount(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final cleaned = raw.toUpperCase().replaceAll(RegExp(r'[^0-9.KMB]'), '');
+    if (cleaned.isEmpty) return null;
+    double mult = 1.0;
+    String numPart = cleaned;
+    if (cleaned.endsWith('B')) {
+      mult = 1e9;
+      numPart = cleaned.substring(0, cleaned.length - 1);
+    } else if (cleaned.endsWith('M')) {
+      mult = 1e6;
+      numPart = cleaned.substring(0, cleaned.length - 1);
+    } else if (cleaned.endsWith('K')) {
+      mult = 1e3;
+      numPart = cleaned.substring(0, cleaned.length - 1);
+    }
+    final val = double.tryParse(numPart);
+    return val == null ? null : (val * mult).round();
+  }
+
   static int _parseDurationMs(String? text) {
     if (text == null || text.trim().isEmpty) return 0;
     final parts = text.trim().split(':');
@@ -491,6 +511,9 @@ class YouTubeClient {
               final durSimple = vr['lengthText']?['simpleText']?.toString();
               final durationMs = _parseDurationMs(durSimple);
               final durationSec = durationMs ~/ 1000;
+              final viewsText = vr['viewCountText']?['simpleText']?.toString() ??
+                  vr['shortViewCountText']?['simpleText']?.toString();
+              final viewCount = parseCompactViewCount(viewsText);
               final imageUrl = 'https://i.ytimg.com/vi/$videoId/hqdefault.jpg';
 
               final cleanAuthor = ArtistSanitizer.extractArtistFromVideo(rawTitle, rawArtist);
@@ -506,6 +529,7 @@ class YouTubeClient {
                   duration: durationSec,
                   streamUrl: '',
                   source: 'youtube',
+                  playCount: viewCount,
                 ));
               }
             }
@@ -766,6 +790,7 @@ class YouTubeClient {
           duration: video.duration?.inSeconds ?? 0,
           streamUrl: '',
           source: 'youtube',
+          playCount: video.engagement.viewCount > 0 ? video.engagement.viewCount : null,
         ));
       }
       if (ytExplodeTracks.isNotEmpty) {

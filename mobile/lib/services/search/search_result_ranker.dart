@@ -12,6 +12,7 @@ import '../settings_manager.dart';
 import '../../data/repositories/song_repository.dart';
 import 'search_models.dart';
 import 'query_normalizer.dart';
+import 'search_click_feedback_service.dart';
 
 /// Stage 3 & 4: Multi-factor relevance scoring, deduplication, and deterministic ranking.
 class SearchResultRanker {
@@ -163,6 +164,12 @@ class SearchResultRanker {
       score += 0.20;
     } else {
       score += 0.10;
+    }
+
+    if (song.playCount != null && song.playCount! > 0) {
+      // Log10 scaling maps 1k views -> ~0.33, 1M -> ~0.67, 1B -> 1.0.
+      final logPop = (math.log(song.playCount!) / math.ln10 / 9.0).clamp(0.0, 1.0);
+      score = (score * 0.55) + (logPop * 0.45);
     }
 
     return score.clamp(0.0, 1.0);
@@ -352,7 +359,8 @@ class SearchResultRanker {
       }
     }
 
-    return score.clamp(0.0, 1.0);
+    final clickBoost = SearchClickFeedbackService.getClickBoost(intent.cleanQuery, song.id);
+    return (score + clickBoost).clamp(0.0, 1.0);
   }
 
   /// Backward-compatible adapter for scoreSong.

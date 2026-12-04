@@ -8,12 +8,14 @@ import 'search_song_tile.dart';
 import 'search_entity_tiles.dart';
 import 'search_filter_bar.dart';
 import 'search_paginated_songs_view.dart';
+import 'search_correction_banner.dart';
 
 /// Clean Spotify-style unified vertical list search results view
 class SearchAllResultsView extends StatefulWidget {
   final dynamic state; // SearchResultsState
   final String query;
   final void Function(String) onDidYouMeanTap;
+  final void Function(String)? onSearchExactTap;
   final VoidCallback onArtistRecordClick;
   final void Function([Song?]) onRecordClick;
   final void Function(Song) onSongTap;
@@ -25,6 +27,7 @@ class SearchAllResultsView extends StatefulWidget {
     required this.state,
     required this.query,
     required this.onDidYouMeanTap,
+    this.onSearchExactTap,
     required this.onArtistRecordClick,
     required this.onRecordClick,
     required this.onSongTap,
@@ -156,9 +159,15 @@ class _SearchAllResultsViewState extends State<SearchAllResultsView> {
               if (state.isOfflineResult == true)
                 _buildOfflineBanner(),
 
-              // Typo / Did You Mean Banner
-              if (state.didYouMean != null && _selectedFilter == 'All')
-                _buildDidYouMeanBanner(state.didYouMean!),
+              // Typo / Auto-correction Banner
+              if ((state.autoCorrectedTo != null || state.didYouMean != null) && _selectedFilter == 'All')
+                SearchCorrectionBanner(
+                  autoCorrectedTo: state.autoCorrectedTo as String?,
+                  autoCorrectedFrom: state.autoCorrectedFrom as String?,
+                  didYouMean: state.didYouMean as String?,
+                  onSearchExactTap: widget.onSearchExactTap,
+                  onDidYouMeanTap: widget.onDidYouMeanTap,
+                ),
 
               // Tab: All
               if (_selectedFilter == 'All') ...[
@@ -337,49 +346,6 @@ class _SearchAllResultsViewState extends State<SearchAllResultsView> {
             child: Text(
               'Showing matching offline downloads',
               style: TextStyle(color: AppColors.textWhite, fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDidYouMeanBanner(String suggestion) {
-    final cleanSuggestion = Song.sanitize(suggestion);
-
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.surfaceBorder),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.search_rounded, color: AppColors.neonViolet, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => widget.onDidYouMeanTap(cleanSuggestion),
-              child: Text.rich(
-                TextSpan(
-                  text: 'Did you mean: ',
-                  style: const TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                  children: [
-                    TextSpan(
-                      text: cleanSuggestion,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        decoration: TextDecoration.underline,
-                      ),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
             ),
           ),
         ],

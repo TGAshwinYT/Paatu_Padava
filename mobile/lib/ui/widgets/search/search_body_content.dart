@@ -22,10 +22,12 @@ class SearchBodyContent extends StatelessWidget {
   final ValueNotifier<bool> isInitialLoadingNotifier;
   final ValueNotifier<List<Song>> localMatchesNotifier;
   final ValueNotifier<List<Map<String, dynamic>>>? matchingAlbumsNotifier;
+  final ValueNotifier<List<TypeaheadSuggestion>>? entitySuggestionsNotifier;
   final ValueNotifier<List<String>> suggestionsNotifier;
   final ValueNotifier<SearchResultsState> resultsNotifier;
   final void Function(String) onTriggerCategorySearch;
   final void Function(String) onSearchExactQuery;
+  final void Function(String)? onForceExactSearch;
   final void Function(String) onQueryChanged;
   final void Function(String, {bool saveHistory}) onExecuteSearch;
   final void Function([Song?]) onRecordSearchResultClick;
@@ -37,10 +39,12 @@ class SearchBodyContent extends StatelessWidget {
     required this.isInitialLoadingNotifier,
     required this.localMatchesNotifier,
     this.matchingAlbumsNotifier,
+    this.entitySuggestionsNotifier,
     required this.suggestionsNotifier,
     required this.resultsNotifier,
     required this.onTriggerCategorySearch,
     required this.onSearchExactQuery,
+    this.onForceExactSearch,
     required this.onQueryChanged,
     required this.onExecuteSearch,
     required this.onRecordSearchResultClick,
@@ -77,15 +81,19 @@ class SearchBodyContent extends StatelessWidget {
                   return ValueListenableBuilder<List<String>>(
                     valueListenable: suggestionsNotifier,
                     builder: (context, completions, _) {
-                      Widget buildSuggestions(List<Map<String, dynamic>> matchingAlbums) {
+                      Widget buildSuggestions(
+                        List<Map<String, dynamic>> matchingAlbums,
+                        List<TypeaheadSuggestion> entities,
+                      ) {
                         return SearchActiveTypingSuggestions(
                           query: query,
                           localSongMatches: localMatches,
                           matchingAlbums: matchingAlbums,
+                          entitySuggestions: entities,
                           queryCompletions: completions,
                           onPlaySong: (song) {
                             SearchHistoryManager.addSong(song);
-                            SearchService.recordSearchClick(song);
+                            SearchService.recordSearchClick(song, query: query);
                             audioHandler.playSong(song, preserveUserQueue: true);
                           },
                           onSelectQuery: onTriggerCategorySearch,
@@ -98,13 +106,23 @@ class SearchBodyContent extends StatelessWidget {
                         );
                       }
 
+                      Widget wrapEntities(List<Map<String, dynamic>> albums) {
+                        if (entitySuggestionsNotifier != null) {
+                          return ValueListenableBuilder<List<TypeaheadSuggestion>>(
+                            valueListenable: entitySuggestionsNotifier!,
+                            builder: (context, entities, _) => buildSuggestions(albums, entities),
+                          );
+                        }
+                        return buildSuggestions(albums, const []);
+                      }
+
                       if (matchingAlbumsNotifier != null) {
                         return ValueListenableBuilder<List<Map<String, dynamic>>>(
                           valueListenable: matchingAlbumsNotifier!,
-                          builder: (context, albums, _) => buildSuggestions(albums),
+                          builder: (context, albums, _) => wrapEntities(albums),
                         );
                       }
-                      return buildSuggestions(const []);
+                      return wrapEntities(const []);
                     },
                   );
                 },
@@ -142,6 +160,15 @@ class SearchBodyContent extends StatelessWidget {
                       onDidYouMeanTap: (sug) {
                         searchController.text = sug;
                         onExecuteSearch(sug, saveHistory: true);
+                      },
+                      onSearchExactTap: (exactQuery) {
+                        searchController.text = exactQuery;
+                        searchController.selection = TextSelection.collapsed(offset: exactQuery.length);
+                        if (onForceExactSearch != null) {
+                          onForceExactSearch!(exactQuery);
+                        } else {
+                          onSearchExactQuery(exactQuery);
+                        }
                       },
                       onArtistRecordClick: () => onRecordSearchResultClick(),
                       onRecordClick: ([song]) => onRecordSearchResultClick(song),

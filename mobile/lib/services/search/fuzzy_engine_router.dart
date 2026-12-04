@@ -16,12 +16,18 @@ class FuzzyEngineRouter {
   static final DartFuzzyEngine _dartEngine = DartFuzzyEngine();
   static bool _initialized = false;
   static bool _rustDisabledByError = false;
+  static bool _rustIndexReady = false;
   static bool _warningLogged = false;
   static List<FuzzyCatalogEntry> _lastEntries = const [];
   static Future<void>? _pendingRustSync;
+  static int _rebuildEpoch = 0;
 
   static bool get _canUseRust =>
       useRustEngine && !_rustDisabledByError && _rustEngine.isAvailable;
+
+  static bool get isRustSearchReady => _canUseRust && _rustIndexReady;
+
+  static int get indexedCount => _lastEntries.length;
 
   static FuzzyEngine get activeEngine => _canUseRust ? _rustEngine : _dartEngine;
 
@@ -44,9 +50,13 @@ class FuzzyEngineRouter {
     _initialized = true;
     if (!ok) {
       _rustDisabledByError = true;
+      _rustIndexReady = false;
       _logOnce('Native rust_core unavailable; using DartFuzzyEngine fallback.');
     } else if (_lastEntries.isNotEmpty) {
-      await _syncRustIndex(_lastEntries);
+      final epoch = ++_rebuildEpoch;
+      final syncFuture = _syncRustIndex(_lastEntries, epoch, previous: _pendingRustSync);
+      _pendingRustSync = syncFuture;
+      await syncFuture;
     }
     return activeEngine;
   }
@@ -59,32 +69,51 @@ class FuzzyEngineRouter {
 
   static void _disableRust(String context, Object error) {
     _rustDisabledByError = true;
+    _rustIndexReady = false;
     _logOnce('Rust $context failed ($error); disabled Rust for session.');
   }
 
-  static Future<void> _syncRustIndex(List<FuzzyCatalogEntry> entries) async {
-    if (!_canUseRust) return;
+  static Future<void> _syncRustIndex(
+    List<FuzzyCatalogEntry> entries,
+    int epoch, {
+    Future<void>? previous,
+  }) async {
+    if (previous != null) {
+      try {
+        await previous;
+      } catch (_) {}
+    }
+    if (!_canUseRust || epoch != _rebuildEpoch) return;
     try {
       await _rustEngine.buildIndex(entries);
+      if (epoch == _rebuildEpoch) {
+        _rustIndexReady = true;
+      }
     } catch (e) {
       _disableRust('buildIndex', e);
     }
   }
 
-  static void rebuildIndex(Iterable<String> terms) {
+  static void rebuildEntries(Iterable<FuzzyCatalogEntry> entries) {
     ensureInitializedSync();
+    final list = entries.where((e) => e.text.trim().isNotEmpty).toList();
+    _lastEntries = list;
+    final epoch = ++_rebuildEpoch;
+
+    unawaited(_dartEngine.buildIndex(list));
+    if (_canUseRust) {
+      _pendingRustSync = _syncRustIndex(list, epoch, previous: _pendingRustSync);
+    }
+  }
+
+  static void rebuildIndex(Iterable<String> terms) {
     final entries = <FuzzyCatalogEntry>[];
     for (final term in terms) {
       final t = term.trim();
       if (t.isEmpty) continue;
       entries.add(FuzzyCatalogEntry(id: t, text: t, weight: 1.0));
     }
-    _lastEntries = entries;
-
-    unawaited(_dartEngine.buildIndex(entries));
-    if (_canUseRust) {
-      _pendingRustSync = _syncRustIndex(entries);
-    }
+    rebuildEntries(entries);
   }
 
   @visibleForTesting
@@ -97,7 +126,7 @@ class FuzzyEngineRouter {
 
   static List<FuzzyEngineHit> search(String query, {int limit = 5}) {
     ensureInitializedSync();
-    if (_canUseRust) {
+    if (isRustSearchReady) {
       try {
         return _rustEngine.search(query, limit: limit);
       } catch (e) {
@@ -105,5 +134,20 @@ class FuzzyEngineRouter {
       }
     }
     return _dartEngine.search(query, limit: limit);
+  }
+
+  static Future<List<FuzzyEngineHit>> searchAsync(String query, {int limit = 5}) async {
+    ensureInitializedSync();
+    if (isRustSearchReady) {
+      try {
+        if (_lastEntries.length > 5000) {
+          return await _rustEngine.searchAsync(query, limit: limit);
+        }
+        return _rustEngine.search(query, limit: limit);
+      } catch (e) {
+        _disableRust('searchAsync', e);
+      }
+    }
+    return Future<List<FuzzyEngineHit>>(() => _dartEngine.search(query, limit: limit));
   }
 }

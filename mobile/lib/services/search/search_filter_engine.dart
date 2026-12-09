@@ -33,18 +33,25 @@ class SearchFilterEngine {
         }
       }
 
-      final img = item['image']?.toString();
+      final img = item['image']?.toString().trim() ?? '';
       final isVerified = SongRepository.isArtistVerified(name) ||
           item['isVerified'] == true ||
           item['is_verified'] == true;
-      final hasRealImage = ArtistSanitizer.isRealArtistPortrait(img);
+      final hasExplicitPlaceholderUrl =
+          img.isNotEmpty && !ArtistSanitizer.isRealArtistPortrait(img);
+      final isLanguagePrefixSpam = img.isEmpty &&
+          RegExp(r'^(tamil|hindi|telugu|malayalam|kannada)[a-z0-9_.-]{2,}$', caseSensitive: false)
+              .hasMatch(name);
 
-      // Purge unverified profiles/channels with generic mic/camera placeholders from Search
-      if (!isVerified && !hasRealImage) continue;
+      // Purge unverified profiles with explicit mic/camera placeholder URLs or language-prefix spam usernames,
+      // while preserving legitimate indie artists that simply have no avatar yet.
+      if (!isVerified && (hasExplicitPlaceholderUrl || isLanguagePrefixSpam)) {
+        continue;
+      }
 
       filtered.add({
         ...item,
-        'image': hasRealImage ? (img ?? '') : '',
+        'image': ArtistSanitizer.isRealArtistPortrait(img) ? img : '',
       });
     }
     return filtered;

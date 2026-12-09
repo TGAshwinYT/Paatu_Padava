@@ -33,6 +33,7 @@ from connection import get_db, get_redis
 from auth_utils import (
     verify_password,
     get_password_hash,
+    create_refresh_token,
     create_access_token,
     SECRET_KEY,
     ALGORITHM,
@@ -168,8 +169,9 @@ class TestAuthEndpointsIntegration(unittest.TestCase):
         self.assertEqual(response.json().get("detail"), "Incorrect email or password")
 
     def test_refresh_token_valid(self):
-        """Active or recently expired token (<48h) can be refreshed into a new JWT."""
+        """A valid rotating refresh token can be exchanged for a new access + refresh pair."""
         mock_user = User(
+            id=1,
             email="refresh_user@example.com",
             username="refresh_user",
             hashed_password="hashed_placeholder",
@@ -184,35 +186,53 @@ class TestAuthEndpointsIntegration(unittest.TestCase):
         mock_result.scalars.return_value = mock_scalars
         mock_session.execute.return_value = mock_result
 
+        store = {}
+
+        class _FakeRedis:
+            async def setex(self, key, _ttl, val):
+                store[key] = val
+
+            async def getdel(self, key):
+                return store.pop(key, None)
+
         async def override_get_db():
             yield mock_session
 
-        app.dependency_overrides[get_db] = override_get_db
+        async def override_get_redis():
+            return _FakeRedis()
 
-        valid_token = create_access_token(data={"sub": "refresh_user@example.com"})
+        app.dependency_overrides[get_db] = override_get_db
+        app.dependency_overrides[get_redis] = override_get_redis
+
+        from routers.auth import _store_refresh_jti
+        import asyncio
+        jti = "test-jti-valid-1"
+        asyncio.run(_store_refresh_jti(mock_user.id, jti, _FakeRedis()))
+        valid_refresh = create_refresh_token("refresh_user@example.com", 1, jti)
 
         response = self.client.post(
             "/api/auth/refresh",
-            headers={"Authorization": f"Bearer {valid_token}"},
+            json={"refresh_token": valid_refresh},
         )
         self.assertEqual(response.status_code, 200)
         self.assertIn("access_token", response.json())
+        self.assertIn("refresh_token", response.json())
 
     def test_refresh_token_expired_beyond_48h_grace_period_rejected(self):
-        """A token expired for more than 48 hours is strictly rejected with 401."""
-        expired_ts = (datetime.now(timezone.utc) - timedelta(hours=49)).timestamp()
-        expired_payload = {
-            "sub": "old_user@example.com",
-            "exp": expired_ts,
-        }
-        expired_token = jwt.encode(expired_payload, SECRET_KEY, algorithm=ALGORITHM)
+        """An expired refresh token (or non-refresh token) is strictly rejected with 401."""
+        expired_refresh = create_refresh_token(
+            "old_user@example.com",
+            1,
+            "expired-jti",
+            expires_delta=timedelta(hours=-49),
+        )
 
         response = self.client.post(
             "/api/auth/refresh",
-            headers={"Authorization": f"Bearer {expired_token}"},
+            json={"refresh_token": expired_refresh},
         )
         self.assertEqual(response.status_code, 401)
-        self.assertIn("renewal grace period", response.json().get("detail", ""))
+        self.assertIn("Invalid or expired refresh token", response.json().get("detail", ""))
 
     def test_register_masks_raw_internal_exception(self):
         """Database or unexpected exceptions during registration must never leak raw traceback text."""

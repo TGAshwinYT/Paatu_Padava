@@ -1,35 +1,20 @@
 import '../services/smart_gapless_precacher.dart';
 import 'dart:async';
-import 'package:hive/hive.dart';
-import 'dart:convert';
 import 'dart:io';
-import 'package:http/http.dart' as http;
-import 'package:uuid/uuid.dart';
 import '../models/song.dart';
 import '../domain/models/track_entity.dart';
 import '../domain/models/app_error.dart';
-import '../services/auth_manager.dart';
 import '../services/error_handler.dart';
 import '../services/app_logger.dart';
-import '../services/settings_manager.dart';
 import '../services/youtube_client.dart';
 import '../services/saavn_client.dart';
-import '../services/artist_sanitizer.dart';
 import '../services/download_manager.dart';
 import '../services/dynamic_scraper_config_service.dart';
-import '../core/app_config.dart';
-import '../core/dsa/lru_cache.dart';
+import 'stream/stream_cache_store.dart';
+import 'stream/stream_match_utils.dart';
+import 'stream/stream_proxy_client.dart';
 
-/// Representation of an in-memory cached stream URL with a strict Time-To-Live (TTL).
-class StreamCacheEntry {
-  final String url;
-  final DateTime expiresAt;
-  final String source;
-
-  StreamCacheEntry(this.url, this.expiresAt, {this.source = 'unknown'});
-
-  bool get isExpired => DateTime.now().isAfter(expiresAt);
-}
+export 'stream/stream_cache_store.dart' show StreamCacheEntry;
 
 /// Abstract contract for audio stream URL resolution.
 /// Decouples queue management from provider-specific extraction, timeouts, and fallbacks.
@@ -73,123 +58,53 @@ class DefaultStreamResolver implements StreamResolver {
 
   static const Duration _overallTimeout = Duration(seconds: 12);
   static const Duration _stageTimeout = Duration(seconds: 3);
-  static const Duration cacheTtl = Duration(hours: 3);
+  static const Duration cacheTtl = StreamCacheStore.cacheTtl;
 
-  static const String _mappingBoxName = 'resolved_stream_mappings';
-  static Box? _mappingBox;
-
-  static Box? get _syncMappingBox {
-    try {
-      if (_mappingBox != null && _mappingBox!.isOpen) return _mappingBox;
-      if (Hive.isBoxOpen(_mappingBoxName)) {
-        _mappingBox = Hive.box(_mappingBoxName);
-        return _mappingBox;
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
-    return null;
-  }
-
-  static Future<void> init() async {
-    try {
-      if (!Hive.isBoxOpen(_mappingBoxName)) {
-        _mappingBox = await Hive.openBox(_mappingBoxName);
-      } else {
-        _mappingBox = Hive.box(_mappingBoxName);
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
-  }
+  static Future<bool> init() => StreamCacheStore.init();
 
   /// Retrieves persistent stream mapping (e.g. 'saavn:pid' or 'youtube:ytId') for instant repeat play
-  static String? getResolvedMapping(String songId) {
-    try {
-      final box = _syncMappingBox;
-      if (box != null && box.isOpen) {
-        final val = box.get(songId);
-        if (val is String && val.isNotEmpty) return val;
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
-    return null;
-  }
+  static String? getResolvedMapping(String songId) =>
+      StreamCacheStore.getResolvedMapping(songId);
 
   /// Persists stream mapping to avoid repeating fuzzy searches on subsequent plays
-  static void saveResolvedMapping(String songId, String mapping) {
-    try {
-      final box = _syncMappingBox;
-      if (box != null && box.isOpen) {
-        box.put(songId, mapping);
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
-  }
+  static void saveResolvedMapping(String songId, String mapping) =>
+      StreamCacheStore.saveResolvedMapping(songId, mapping);
 
   /// High-integrity HTTP headers for Googlevideo CDN streams (Range + modern User-Agent)
   static Map<String, String> get streamingHeaders => YouTubeClient.streamingHeaders;
 
-  // O(1) In-memory LRU stream cache enforcing 3-hour TTL & 250 capacity to eliminate memory bloat
-  static final LruCache<String, StreamCacheEntry> _streamCache =
-      LruCache<String, StreamCacheEntry>(capacity: 250, defaultTtl: cacheTtl);
-  static final Set<String> _invalidatedSongIds = {};
-  static final Map<String, Future<String?>> _inFlightResolutions = {};
-
   /// Caches a resolved stream URL with O(1) LRU insertion and a 3-hour TTL
-  static void cacheStream(String songId, String url, {Duration ttl = cacheTtl, String source = 'unknown'}) {
-    _streamTraces[songId] = 'cached:$source';
-    _invalidatedSongIds.remove(songId);
-    _streamCache.put(
-      songId,
-      StreamCacheEntry(url, DateTime.now().add(ttl), source: source),
-      ttl: ttl,
-    );
-  }
+  static void cacheStream(
+    String songId,
+    String url, {
+    Duration ttl = cacheTtl,
+    String source = 'unknown',
+    int? expectedGlobalGen,
+    int? expectedSongGen,
+  }) =>
+      StreamCacheStore.cacheStream(
+        songId,
+        url,
+        ttl: ttl,
+        source: source,
+        expectedGlobalGen: expectedGlobalGen,
+        expectedSongGen: expectedSongGen,
+      );
 
-  /// Retrieves an unexpired cached stream URL in O(1) time, or null if expired/absent
-  static final Map<String, String> _streamTraces = <String, String>{};
-  static String? getLastTrace(String songId) => _streamTraces[songId];
-  static void recordTrace(String songId, String trace) {
-    _streamTraces[songId] = trace;
-    AppLogger.log('StreamTrace', '[$songId] $trace');
-  }
+  static String? getLastTrace(String songId) => StreamCacheStore.getLastTrace(songId);
+  static void recordTrace(String songId, String trace) =>
+      StreamCacheStore.recordTrace(songId, trace);
 
-  static String? getCachedStream(String songId) {
-    if (_invalidatedSongIds.contains(songId)) return null;
-    final entry = _streamCache.get(songId);
-    if (entry != null) {
-      if (YouTubeClient.isLinkExpired(entry.url)) {
-        _streamCache.remove(songId);
-        return null;
-      }
-      return entry.url;
-    }
-    return null;
-  }
+  static String? getCachedStream(String songId) => StreamCacheStore.getCachedStream(songId);
 
   /// Invalidates cached stream URL for a given song in O(1) time (e.g. on playback error / HTTP 403)
-  static void invalidateStream(String songId) {
-    _streamCache.remove(songId);
-    _inFlightResolutions.remove(songId);
-    _invalidatedSongIds.add(songId);
-    YouTubeClient.invalidateStream(songId);
-  }
+  static void invalidateStream(String songId) => StreamCacheStore.invalidateStream(songId);
 
   /// Clears entire stream cache in O(1) time
-  static void clearCache() {
-    _streamCache.clear();
-    _inFlightResolutions.clear();
-    _invalidatedSongIds.clear();
-  }
+  static void clearCache() => StreamCacheStore.clearCache();
 
   /// Checks if a song's cached stream has expired
-  static bool isStreamExpired(String songId) {
-    if (_invalidatedSongIds.contains(songId)) return true;
-    return _streamCache.isExpired(songId);
-  }
+  static bool isStreamExpired(String songId) => StreamCacheStore.isStreamExpired(songId);
 
   @override
   void invalidate(String songId) => invalidateStream(songId);
@@ -197,27 +112,11 @@ class DefaultStreamResolver implements StreamResolver {
   @override
   bool isExpired(String songId) => isStreamExpired(songId);
 
-  /// Silently resolves and caches stream URLs for the top tracks in the background
-  static Future<void> prewarm(List<TrackEntity> tracks, {int limit = 3}) async {
-    final toPrewarm = tracks.take(limit).toList();
-    final resolver = DefaultStreamResolver.instance;
-    await Future.wait(
-      toPrewarm.map((t) async {
-        try {
-          final s = t.toSong();
-          if (getCachedStream(s.id) == null) {
-            await resolver.resolveStreamUrl(s).timeout(const Duration(seconds: 4), onTimeout: () => null);
-          }
-        } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
-      }),
-    );
-  }
+  static Future<void> prewarm(List<TrackEntity> tracks, {int limit = 3}) =>
+      prewarmSongs(tracks.map((t) => t.toSong()).toList(), limit: limit, precacheFirst: false);
 
-  /// Silently resolves and caches stream URLs for the top songs in the background,
-  /// and speculatively pre-caches the first audio chunk for the #1 top result for < 50ms instant playback.
-  static Future<void> prewarmSongs(List<Song> songs, {int limit = 3}) async {
+  /// Silently resolves stream URLs for top songs and speculatively precaches #1 track header.
+  static Future<void> prewarmSongs(List<Song> songs, {int limit = 3, bool precacheFirst = true}) async {
     final toPrewarm = songs.take(limit).toList();
     final resolver = DefaultStreamResolver.instance;
     await Future.wait(
@@ -225,13 +124,13 @@ class DefaultStreamResolver implements StreamResolver {
         try {
           if (getCachedStream(s.id) == null) {
             final url = await resolver.resolveStreamUrl(s).timeout(const Duration(seconds: 4), onTimeout: () => null);
-            if (url != null && url.isNotEmpty && songs.isNotEmpty && s.id == songs.first.id) {
+            if (precacheFirst && url != null && url.isNotEmpty && songs.isNotEmpty && s.id == songs.first.id) {
               SmartGaplessPrecacher.instance.precacheTrackHeader(s, resolver: resolver);
             }
           }
         } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
+          AppLogger.debug('StreamResolver', 'Handled exception: $e');
+        }
       }),
     );
   }
@@ -321,7 +220,7 @@ class DefaultStreamResolver implements StreamResolver {
       }
 
       // If an identical request is already in-flight, share it instead of firing duplicate network requests
-      final inFlight = _inFlightResolutions[song.id];
+      final inFlight = StreamCacheStore.inFlightResolutions[song.id];
       if (inFlight != null) {
         AppLogger.log(
           'StreamResolver',
@@ -334,6 +233,8 @@ class DefaultStreamResolver implements StreamResolver {
         return sharedUrl;
       }
     }
+
+    final capturedGen = StreamCacheStore.captureGeneration(song.id);
 
     final future = () async {
       final sw = Stopwatch()..start();
@@ -354,7 +255,13 @@ class DefaultStreamResolver implements StreamResolver {
           if (url.contains('saavncdn.com')) {
             song.source = 'saavn';
           }
-          cacheStream(song.id, url, source: song.source);
+          cacheStream(
+            song.id,
+            url,
+            source: song.source,
+            expectedGlobalGen: capturedGen.$1,
+            expectedSongGen: capturedGen.$2,
+          );
           song.streamUrl = url;
           AppLogger.log('StreamResolver', 'Resolved and cached stream for "${song.title}" in ${sw.elapsedMilliseconds}ms');
         } else {
@@ -376,312 +283,42 @@ class DefaultStreamResolver implements StreamResolver {
     }();
 
     if (!forceSaavnFallback && !forceYouTubeFallback) {
-      _inFlightResolutions[song.id] = future;
+      StreamCacheStore.inFlightResolutions[song.id] = future;
     }
 
     try {
       return await future;
     } finally {
-      if (!forceSaavnFallback && !forceYouTubeFallback) {
-        _inFlightResolutions.remove(song.id);
+      if (!forceSaavnFallback &&
+          !forceYouTubeFallback &&
+          identical(StreamCacheStore.inFlightResolutions[song.id], future)) {
+        StreamCacheStore.inFlightResolutions.remove(song.id);
       }
     }
   }
 
   /// Extracts the base title before delimiters (-, |, /, (, [) and strips parentheticals/noise.
   /// If the title starts with the artist name (e.g. "Bleachers - Merry Christmas..."), the song title after '-' is extracted.
-  static String extractCleanBaseTitle(String title, [String? artist]) {
-    var cleaned = Song.sanitize(title);
-    cleaned = cleaned.replaceAll(RegExp(r'["'']'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'[\(\[\{].*?[\)\]\}]'), ' ');
-    final splitParts = cleaned.split(RegExp(r'[-–—|/]|(?:\b(feat|ft)\b)', caseSensitive: false));
-    if (splitParts.length > 1) {
-      final part0 = splitParts[0].trim();
-      final part1 = splitParts[1].trim();
-      // If part0 matches the artist (e.g. "Bleachers - Merry Christmas..."), the actual song title is part1
-      if (artist != null && artist.isNotEmpty) {
-        final normArtist = artist.toLowerCase().trim();
-        final normPart0 = part0.toLowerCase();
-        if (normPart0 == normArtist || normArtist.contains(normPart0) || normPart0.contains(normArtist)) {
-          cleaned = part1;
-        } else {
-          cleaned = part0;
-        }
-      } else {
-        cleaned = part0;
-      }
-    } else if (splitParts.isNotEmpty && splitParts.first.trim().isNotEmpty) {
-      cleaned = splitParts.first.trim();
-    }
-    cleaned = cleaned.replaceAll(
-      RegExp(r'\b(official|video|audio|lyric|lyrical|hd|4k|full video|song|teaser|trailer|remix|lofi)\b', caseSensitive: false),
-      ' ',
-    );
-    cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return cleaned.isNotEmpty ? cleaned : Song.sanitize(title);
-  }
+  static String extractCleanBaseTitle(String title, [String? artist]) =>
+      StreamMatchUtils.extractCleanBaseTitle(title, artist);
 
   /// Extracts the primary artist name/word (e.g. "Anirudh")
-  static String extractFirstArtist(String artist) {
-    var cleaned = Song.sanitize(artist);
-    cleaned = cleaned.replaceAll(RegExp(r'["'']'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'[\(\[\{].*?[\)\]\}]'), ' ');
-    // Strip views, labels, channels like "Sony Music", "T-Series", etc.
-    cleaned = cleaned.replaceAll(RegExp(r'\b\d+(\.\d+)?[kmb]?\s*views\b', caseSensitive: false), ' ');
-    cleaned = cleaned.replaceAll(RegExp(r'\b(sony\s*music|t-series|zeemusic|saregama|aditya\s*music|think\s*music|speed\s*records|yrf|tips\s*official)\b', caseSensitive: false), ' ');
-    final parts = cleaned.split(RegExp(r'[,&|/]|(?:\b(feat|ft|and)\b)', caseSensitive: false));
-    if (parts.isNotEmpty && parts.first.trim().isNotEmpty) {
-      cleaned = parts.first.trim();
-    }
-    final words = cleaned.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
-    if (words.isNotEmpty) {
-      if (words[0].length <= 3 && words.length > 1) {
-        return '${words[0]} ${words[1]}'.trim();
-      }
-      return words[0].trim();
-    }
-    return cleaned.trim();
-  }
+  static String extractFirstArtist(String artist) =>
+      StreamMatchUtils.extractFirstArtist(artist);
 
   /// Extracts title only (retaining subtitle after '-' if present, but stripping parentheticals and noise)
-  static String extractCleanTitleOnly(String title) {
-    var cleaned = Song.sanitize(title);
-    cleaned = cleaned.replaceAll(RegExp(r'["'']'), '');
-    cleaned = cleaned.replaceAll(RegExp(r'[\(\[\{].*?[\)\]\}]'), ' ');
-    cleaned = cleaned.replaceAll(
-      RegExp(r'\b(official|video|audio|lyric|lyrical|hd|4k|full video|song|teaser|trailer|remix|lofi|music video|visualizer)\b', caseSensitive: false),
-      ' ',
-    );
-    cleaned = cleaned.replaceAll(RegExp(r'[-–—|/_]'), ' ');
-    cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return cleaned.isNotEmpty ? cleaned : Song.sanitize(title);
-  }
-
-  static String? _ephemeralGuestSessionId;
-
-  static Future<String> _getOrCreateGuestSessionId() async {
-    try {
-      if (Hive.isBoxOpen(SettingsManager.boxName)) {
-        final box = Hive.box(SettingsManager.boxName);
-        final existing = box.get('guest_session_id')?.toString();
-        if (existing != null && existing.length >= 8) {
-          return existing;
-        }
-        final generated = const Uuid().v4();
-        await box.put('guest_session_id', generated);
-        return generated;
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Guest SID box fallback: $e');
-    }
-    return _ephemeralGuestSessionId ??= const Uuid().v4();
-  }
-
-  static Future<String?> _mintGuestStreamToken(String base, String trackId, String sid) async {
-    try {
-      final tokenUri = Uri.parse('$base/api/music/stream-token');
-      final res = await http
-          .post(
-            tokenUri,
-            headers: {
-              'Content-Type': 'application/json',
-              'Accept': 'application/json',
-              'X-Session-ID': sid,
-            },
-            body: jsonEncode({'song_id': trackId, 'purpose': 'stream'}),
-          )
-          .timeout(const Duration(seconds: 4));
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        if (data is Map && data['token'] != null) {
-          return data['token'].toString();
-        }
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Guest stream-token notice: $e');
-    }
-    return null;
-  }
-
-  static String? _extractStreamUrlFromResponse(http.Response res) {
-    if (res.statusCode != 200) return null;
-    final data = jsonDecode(res.body);
-    if (data is Map) {
-      final u = data['url'] ?? data['audio_url'] ?? data['stream_url'];
-      if (u != null && u.toString().isNotEmpty) {
-        return u.toString();
-      }
-    }
-    return null;
-  }
-
-  /// Queries backend stream proxy endpoints if direct extraction fails
-  static Future<String?> _queryBackendStreamProxy(String trackId, String cleanTitle, [String? artist]) async {
-    try {
-      final base = AppConfig.backendUrl.replaceAll(RegExp(r'/+$'), '');
-      if (base.isEmpty) return null;
-
-      final baseQueryParams = <String, String>{
-        if (cleanTitle.isNotEmpty) 'title': cleanTitle,
-        if (artist != null && artist.isNotEmpty) 'artist': artist,
-      };
-
-      List<Uri> buildStreamUris({String? st, String? sid}) {
-        final qp = {
-          ...baseQueryParams,
-          if (st != null && st.isNotEmpty) 'st': st,
-          if (sid != null && sid.isNotEmpty) 'sid': sid,
-        };
-        return [
-          Uri.parse('$base/api/music/stream/$trackId').replace(queryParameters: qp.isEmpty ? null : qp),
-          Uri.parse('$base/music/stream/$trackId').replace(queryParameters: qp.isEmpty ? null : qp),
-        ];
-      }
-
-      // 1. Authenticated Bearer attempt (with single silentRefresh retry on 401)
-      String? bearer = AuthManager.token;
-      bool shouldTryGuestFallback = bearer == null || bearer.isEmpty;
-
-      if (!shouldTryGuestFallback) {
-        bool hit401 = false;
-        for (final streamUri in buildStreamUris()) {
-          try {
-            final res = await http
-                .get(streamUri, headers: {'Accept': 'application/json', 'Authorization': 'Bearer $bearer'})
-                .timeout(const Duration(seconds: 4));
-            final extracted = _extractStreamUrlFromResponse(res);
-            if (extracted != null) return extracted;
-            if (res.statusCode == 401) {
-              hit401 = true;
-              break;
-            }
-          } catch (e) {
-            AppLogger.debug('StreamResolver', 'Handled exception: $e');
-          }
-        }
-
-        if (hit401) {
-          final refreshed = await AuthManager.silentRefresh();
-          if (refreshed != null && refreshed.isNotEmpty) {
-            for (final streamUri in buildStreamUris()) {
-              try {
-                final res = await http
-                    .get(streamUri, headers: {'Accept': 'application/json', 'Authorization': 'Bearer $refreshed'})
-                    .timeout(const Duration(seconds: 4));
-                final extracted = _extractStreamUrlFromResponse(res);
-                if (extracted != null) return extracted;
-              } catch (e) {
-                AppLogger.debug('StreamResolver', 'Handled exception: $e');
-              }
-            }
-          }
-          shouldTryGuestFallback = true;
-        }
-      }
-
-      // 2. Guest short-lived signed stream token fallback
-      if (shouldTryGuestFallback) {
-        final sid = await _getOrCreateGuestSessionId();
-        final st = await _mintGuestStreamToken(base, trackId, sid);
-        if (st != null && st.isNotEmpty) {
-          for (final streamUri in buildStreamUris(st: st, sid: sid)) {
-            try {
-              final res = await http
-                  .get(streamUri, headers: {'Accept': 'application/json', 'X-Session-ID': sid})
-                  .timeout(const Duration(seconds: 4));
-              final extracted = _extractStreamUrlFromResponse(res);
-              if (extracted != null) return extracted;
-            } catch (e) {
-              AppLogger.debug('StreamResolver', 'Handled exception: $e');
-            }
-          }
-        }
-      }
-
-      final searchUris = [
-        Uri.parse('$base/api/music/search?query=${Uri.encodeComponent(cleanTitle)}'),
-        Uri.parse('$base/api/music/search?q=${Uri.encodeComponent(cleanTitle)}'),
-        Uri.parse('$base/music/search?query=${Uri.encodeComponent(cleanTitle)}'),
-      ];
-
-      for (final searchUri in searchUris) {
-        try {
-          final sRes = await http.get(searchUri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 4));
-          if (sRes.statusCode == 200) {
-            final data = jsonDecode(sRes.body);
-            final List items = (data is Map && data['results'] is List)
-                ? (data['results'] as List)
-                : (data is List ? data : []);
-            if (items.isNotEmpty) {
-              final first = items.first;
-              if (first is Map) {
-                final u = first['stream_url'] ?? first['audio_url'] ?? first['url'];
-                if (u != null && u.toString().isNotEmpty) {
-                  return u.toString();
-                }
-              }
-            }
-          }
-        } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Handled exception: $e');
-    }
-    return null;
-  }
+  static String extractCleanTitleOnly(String title) =>
+      StreamMatchUtils.extractCleanTitleOnly(title);
 
   /// Strips noise keywords, bracketed video tags, and delimiters from YouTube titles
   /// to form an optimal query for JioSaavn Smart Replace.
-  static String cleanYouTubeTitle(String title, String artist) {
-    var cleaned = YouTubeClient.cleanTitle(title);
-    cleaned = cleaned.replaceAll(RegExp(r'[\(\[\{].*?[\)\]\}]'), ' ');
-    cleaned = cleaned.replaceAll(
-      RegExp(r'\b(official|video|audio|lyric|lyrical|hd|4k|full video|video song|song|teaser|trailer|remix|lofi|music video|visualizer)\b', caseSensitive: false),
-      ' ',
-    );
-    cleaned = cleaned.replaceAll(RegExp(r'[\|\-–—:_]'), ' ');
-    cleaned = cleaned.replaceAll(RegExp(r'\s+'), ' ').trim();
-    if (cleaned.isEmpty) cleaned = title.trim();
-
-    final cleanArtist = (artist.isNotEmpty && !ArtistSanitizer.isRecordLabelOrChannel(artist))
-        ? artist.trim()
-        : '';
-    if (cleanArtist.isNotEmpty && !cleaned.toLowerCase().contains(cleanArtist.toLowerCase())) {
-      return '$cleaned $cleanArtist'.trim();
-    }
-    return cleaned;
-  }
+  static String cleanYouTubeTitle(String title, String artist) =>
+      StreamMatchUtils.cleanYouTubeTitle(title, artist);
 
   /// Checks if track is a long-form jukebox, compilation, or full album mix (> 10 minutes or keyword match).
   /// These must bypass Saavn single-track fuzzy matching and stream directly from YouTube InnerTube.
-  static bool isLongFormOrCompilation(Song song) {
-    if (song.duration > 600) return true; // > 10 minutes
-    final titleLower = song.title.toLowerCase();
-    const compilationKeywords = [
-      'jukebox',
-      'playlist',
-      'all songs',
-      'hit songs',
-      'hits songs',
-      'non stop',
-      'non-stop',
-      'full album',
-      'audio songs',
-      'top trending',
-      'songs tamil',
-      'best of',
-      'mashup',
-      'mega hit',
-      'audio jukebox',
-      'jukebox songs',
-    ];
-    for (final kw in compilationKeywords) {
-      if (titleLower.contains(kw)) return true;
-    }
-    return false;
-  }
+  static bool isLongFormOrCompilation(Song song) =>
+      StreamMatchUtils.isLongFormOrCompilation(song);
 
   Future<String?> _resolveViaSaavn(Song song, {required String cleanTitleOnly}) async {
     // ── STAGE 0 (Direct JioSaavn PID Details Lookup <150ms) ──
@@ -805,7 +442,6 @@ class DefaultStreamResolver implements StreamResolver {
         !forceYouTubeFallback &&
         song.streamUrl != null &&
         song.streamUrl!.contains('saavncdn.com') &&
-        !_invalidatedSongIds.contains(song.id) &&
         !isStreamExpired(song.id)) {
       song.source = 'saavn';
       return song.streamUrl;
@@ -926,8 +562,12 @@ class DefaultStreamResolver implements StreamResolver {
     if (DynamicScraperConfigService.isBackendResolverEnabled) {
       try {
         AppLogger.log('StreamResolver', 'Stage D backend stream proxy for: ${song.id}');
-        final proxyUrl = await _queryBackendStreamProxy(song.id, cleanTitleOnly, song.artist)
-            .timeout(_stageTimeout, onTimeout: () => null);
+        final proxyUrl = await StreamProxyClient.queryBackendStreamProxy(
+          song.id,
+          cleanTitleOnly,
+          song.artist,
+          _stageTimeout,
+        ).timeout(_stageTimeout, onTimeout: () => null);
         if (proxyUrl != null && proxyUrl.isNotEmpty) {
           song.streamUrl = proxyUrl;
           cacheStream(song.id, proxyUrl, source: 'backend');
@@ -947,108 +587,9 @@ class DefaultStreamResolver implements StreamResolver {
   }
 
   /// Static helper for audio match verification (can be used directly across the app)
-  static bool verifyMatch(Song candidate, Song target) {
-    final normTargetTitle = normalizeForComparison(target.title);
-    final normCandTitle = normalizeForComparison(candidate.title);
-    if (normTargetTitle.isEmpty || normCandTitle.isEmpty) return false;
+  static bool verifyMatch(Song candidate, Song target) =>
+      StreamMatchUtils.verifyMatch(candidate, target);
 
-    // Cross-script protection: If target has Tamil characters, candidate must not be Hindi script (Devanagari)
-    if (RegExp(r'[\u0B80-\u0BFF]').hasMatch(target.title) &&
-        RegExp(r'[\u0900-\u097F]').hasMatch(candidate.title) &&
-        !RegExp(r'[\u0B80-\u0BFF]').hasMatch(candidate.title)) {
-      return false;
-    }
-
-    final bool isExactTitleMatch = (normTargetTitle == normCandTitle);
-    final bool isDirectTitleMatch = isExactTitleMatch ||
-        normTargetTitle.contains(normCandTitle) ||
-        normCandTitle.contains(normTargetTitle);
-
-    // 1. Duration check:
-    // If titles match directly or tracks are from YouTube, allow up to 60 seconds tolerance
-    // (YouTube music videos frequently include intros, outros, skits, and dialogue;
-    // Saavn tracks can have silence or album/single duration variance up to 30s)
-    if (target.duration > 0 && candidate.duration > 0) {
-      final diff = (candidate.duration - target.duration).abs();
-      final allowedTolerance = (isDirectTitleMatch || target.source == 'youtube' || candidate.source == 'youtube') ? 60 : 30;
-      if (diff > allowedTolerance) {
-        return false;
-      }
-    }
-
-    // 2. Artist verification:
-    final normTargetArtist = normalizeForComparison(target.artist);
-    final normCandArtist = normalizeForComparison(candidate.artist);
-    const genericArtists = {'various artists', 'various', 'unknown', 'unknown artist', 'topic', 'vevo', 'official', 'channel'};
-
-    final bool hasTargetArtist = normTargetArtist.isNotEmpty && !genericArtists.contains(normTargetArtist);
-    final bool hasCandArtist = normCandArtist.isNotEmpty && !genericArtists.contains(normCandArtist);
-
-    if (hasTargetArtist && hasCandArtist) {
-      final targetArtistWords = normTargetArtist.split(' ').where((w) => w.length > 2).toSet();
-      final candArtistWords = normCandArtist.split(' ').where((w) => w.length > 2).toSet();
-
-      final bool artistsDirectlyMatch = normTargetArtist == normCandArtist ||
-          normTargetArtist.contains(normCandArtist) ||
-          normCandArtist.contains(normTargetArtist);
-
-      final bool artistTokenOverlap = targetArtistWords.isNotEmpty &&
-          candArtistWords.isNotEmpty &&
-          targetArtistWords.intersection(candArtistWords).isNotEmpty;
-
-      // Also check if candidate artist is in target title or target artist in candidate title
-      final bool artistInCrossTitle = normTargetTitle.contains(normCandArtist) || normCandTitle.contains(normTargetArtist);
-
-      // Check if candidate artist appears anywhere in raw target title or vice-versa
-      final rawTargetLower = target.title.toLowerCase();
-      final rawCandLower = candidate.title.toLowerCase();
-      final bool artistInRawTarget = rawTargetLower.contains(normCandArtist) || rawCandLower.contains(normTargetArtist);
-
-      final bool isArtistMatch = artistsDirectlyMatch || artistTokenOverlap || artistInCrossTitle || artistInRawTarget;
-
-      // If artists are explicitly different and completely non-overlapping, reject candidate UNLESS:
-      // 1. Titles match exactly (e.g. "Kannumuzhi" == "Kannumuzhi", "Ooroda Oththa Don" == "Ooroda Oththa Don")
-      // 2. AND duration delta is within tight tolerance (<= 45s) or target is from YouTube (where uploader is director/label)
-      if (!isArtistMatch) {
-        final int durDiff = (target.duration > 0 && candidate.duration > 0)
-            ? (target.duration - candidate.duration).abs()
-            : 0;
-        final bool isTargetFromYouTube = target.source == 'youtube' || ArtistSanitizer.isRecordLabelOrChannel(target.artist);
-        final bool canBypassArtist = isExactTitleMatch && (durDiff <= 45 || (isTargetFromYouTube && durDiff <= 60));
-        if (!canBypassArtist) {
-          return false;
-        }
-      }
-    }
-
-    // 3. Title similarity check
-    if (isDirectTitleMatch) {
-      return true;
-    }
-
-    // Token overlap: Check if at least 50% of target words exist in candidate or vice-versa
-    final candWords = normCandTitle.split(' ').where((w) => w.length > 2).toSet();
-    final targetWords = normTargetTitle.split(' ').where((w) => w.length > 2).toSet();
-    if (candWords.isNotEmpty && targetWords.isNotEmpty) {
-      final intersection = candWords.intersection(targetWords);
-      final overlapCand = intersection.length / candWords.length;
-      final overlapTarget = intersection.length / targetWords.length;
-      if (overlapCand >= 0.50 || overlapTarget >= 0.50) {
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  static String normalizeForComparison(String text) {
-    return text
-        .toLowerCase()
-        .replaceAll(RegExp(r'^@[a-z0-9_.]+\s*[-:|~–—]?\s*'), ' ')
-        .replaceAll(RegExp(r'\([^)]*\)'), ' ')
-        .replaceAll(RegExp(r'\[[^\]]*\]'), ' ')
-        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-  }
+  static String normalizeForComparison(String text) =>
+      StreamMatchUtils.normalizeForComparison(text);
 }

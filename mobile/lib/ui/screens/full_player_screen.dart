@@ -4,17 +4,15 @@ import 'package:flutter/services.dart';
 import '../../models/song.dart';
 import '../../services/player_handler.dart';
 import '../../services/favorites_manager.dart';
-import '../widgets/queue_sheet.dart';
-import '../widgets/fluid_mesh_gradient.dart';
 import '../widgets/player/player_controls.dart';
 import '../widgets/player/player_scrubber.dart';
 import '../widgets/player/player_gesture_detector.dart';
+import '../widgets/player/full_player_header.dart';
+import '../widgets/player/full_player_track_meta.dart';
+import '../widgets/player/full_player_queue_pill.dart';
 import 'lyrics_screen.dart';
 import '../widgets/cover_art_image.dart';
-import '../../services/artist_sanitizer.dart';
-import '../../data/repositories/song_repository.dart';
-import '../widgets/artist_picker_sheet.dart';
-import '../../services/sleep_timer_service.dart';
+import '../widgets/fluid_mesh_gradient.dart';
 import '../widgets/player/sleep_timer_sheet.dart';
 import '../../services/device_connect_coordinator.dart';
 import '../widgets/player/device_connect_sheet.dart';
@@ -23,8 +21,6 @@ import 'playlist_screen.dart';
 import 'album_screen.dart';
 import 'remote_playlist_screen.dart';
 import 'liked_songs_screen.dart';
-import '../widgets/player/player_utilities_sheet.dart';
-import '../../services/download_manager.dart';
 import '../theme/app_theme.dart';
 
 class FullPlayerScreen extends StatefulWidget {
@@ -214,137 +210,11 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
                 SafeArea(
                   child: Column(
                     children: [
-                      // Top App Bar
-                    Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: AppDimensions.screenPadding(context),
-                        vertical: AppDimensions.isShortScreen(context) ? 4.0 : 8.0,
+                      FullPlayerHeader(
+                        song: song,
+                        onSleepTimerTap: _showSleepTimerSheet,
+                        onContextTap: (ctx) => _navigateToCurrentContext(context, ctx, song),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          IconButton(
-                            visualDensity: AppDimensions.isCompact(context) ? VisualDensity.compact : VisualDensity.standard,
-                            icon: Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              size: AppDimensions.isCompact(context) ? 28 : 34,
-                              color: Colors.white,
-                            ),
-                            onPressed: () => Navigator.of(context).pop(),
-                          ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                              child: ValueListenableBuilder<PlaybackContext?>(
-                                valueListenable: audioHandler.currentContextNotifier,
-                                builder: (context, playbackContext, _) {
-                                  final typeName = playbackContext?.type.toUpperCase() ??
-                                      (song.album.isNotEmpty && !song.album.toLowerCase().contains('unknown')
-                                          ? 'ALBUM'
-                                          : 'NOW PLAYING');
-                                  final title = playbackContext?.title ??
-                                      (song.album.isNotEmpty && !song.album.toLowerCase().contains('unknown')
-                                          ? song.album
-                                          : 'Paatu Padava');
-
-                                  return GestureDetector(
-                                    behavior: HitTestBehavior.opaque,
-                                    onTap: () => _navigateToCurrentContext(context, playbackContext, song),
-                                    child: Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Text(
-                                              'PLAYING FROM $typeName',
-                                              style: TextStyle(
-                                                color: Colors.white.withValues(alpha: 0.45),
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w600,
-                                                letterSpacing: 1.2,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 3),
-                                            Icon(
-                                              Icons.chevron_right_rounded,
-                                              size: 13,
-                                              color: Colors.white.withValues(alpha: 0.45),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              ListenableBuilder(
-                                listenable: SleepTimerService.instance,
-                                builder: (context, _) {
-                                  final timer = SleepTimerService.instance;
-                                  if (!timer.isActive) return const SizedBox.shrink();
-                                  return GestureDetector(
-                                    onTap: _showSleepTimerSheet,
-                                    child: Container(
-                                      margin: const EdgeInsets.only(right: 6),
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF6366F1).withValues(alpha: 0.25),
-                                        borderRadius: BorderRadius.circular(8),
-                                        border: Border.all(
-                                          color: const Color(0xFF6366F1).withValues(alpha: 0.5),
-                                          width: 1,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          const Icon(Icons.bedtime_rounded, size: 11, color: Color(0xFF818CF8)),
-                                          const SizedBox(width: 3),
-                                          Text(
-                                            timer.formattedRemainingShort,
-                                            style: const TextStyle(
-                                              color: Color(0xFF818CF8),
-                                              fontSize: 10,
-                                              fontWeight: FontWeight.bold,
-                                              fontFeatures: [FontFeature.tabularFigures()],
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                              IconButton(
-                                visualDensity: AppDimensions.isCompact(context) ? VisualDensity.compact : VisualDensity.standard,
-                                padding: AppDimensions.isCompact(context) ? const EdgeInsets.all(4.0) : const EdgeInsets.all(8.0),
-                                icon: const Icon(Icons.more_vert_rounded, color: Colors.white, size: 24),
-                                tooltip: 'Player Options',
-                                onPressed: () => PlayerUtilitiesSheet.show(context, song: song),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
 
                     // Body
                     Expanded(
@@ -449,186 +319,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
                                   ),
                                 ),
 
-                            // Song Title, Artist, and Favorite Row
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        song.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 22,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Builder(
-                                        builder: (context) {
-                                          final artists = ArtistSanitizer.extractAllGenuineArtists(song.artist);
-                                          if (artists.isEmpty) {
-                                            return const Text(
-                                              'Unknown Artist',
-                                              style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15),
-                                            );
-                                          }
-                                          return ShaderMask(
-                                            shaderCallback: (Rect bounds) {
-                                              return const LinearGradient(
-                                                begin: Alignment.centerLeft,
-                                                end: Alignment.centerRight,
-                                                colors: [Colors.white, Colors.white, Colors.transparent],
-                                                stops: [0.0, 0.90, 1.0],
-                                              ).createShader(bounds);
-                                            },
-                                            blendMode: BlendMode.dstIn,
-                                            child: SingleChildScrollView(
-                                              scrollDirection: Axis.horizontal,
-                                              physics: const BouncingScrollPhysics(),
-                                              child: Row(
-                                                children: [
-                                                  for (int i = 0; i < artists.length; i++) ...[
-                                                  GestureDetector(
-                                                    behavior: HitTestBehavior.opaque,
-                                                    onTap: () {
-                                                      final artist = artists[i];
-                                                      final isPrimary = artist.toLowerCase() == song.primaryArtist.toLowerCase();
-                                                      final norm = SongRepository.normalizeArtist(artist);
-                                                      ArtistPickerSheet.navigateToArtist(
-                                                        context,
-                                                        artistName: artist,
-                                                        artistId: isPrimary ? (song.artistId ?? '') : '',
-                                                        imageUrl: SongRepository.verifiedArtistAvatars[norm] ?? '',
-                                                      );
-                                                    },
-                                                    child: Text(
-                                                      artists[i],
-                                                      style: const TextStyle(
-                                                        color: Color(0xFF94A3B8),
-                                                        fontSize: 15,
-                                                        decoration: TextDecoration.underline,
-                                                        decorationColor: Color(0x3394A3B8),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                  if (i < artists.length - 1)
-                                                    const Text(
-                                                      ', ',
-                                                      style: TextStyle(
-                                                        color: Color(0xFF64748B),
-                                                        fontSize: 15,
-                                                      ),
-                                                    ),
-                                                ],
-                                                if (artists.length > 1) ...[
-                                                  const SizedBox(width: 6),
-                                                  GestureDetector(
-                                                    behavior: HitTestBehavior.opaque,
-                                                    onTap: () => ArtistPickerSheet.show(context, song: song),
-                                                    child: Container(
-                                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white.withValues(alpha: 0.08),
-                                                        borderRadius: BorderRadius.circular(10),
-                                                      ),
-                                                      child: const Icon(
-                                                        Icons.more_horiz_rounded,
-                                                        color: Color(0xFF94A3B8),
-                                                        size: 14,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
-                                            ),
-                                          ),
-                                        );
-                                      },
-                                      ),
-                                      const SizedBox(height: 6),
-                                      // Discreet Audio Quality Micro-Pill below artist
-                                      Builder(
-                                        builder: (context) {
-                                          final isDownloaded = song.isDownloaded ||
-                                              song.source == 'offline' ||
-                                              song.localFilePath != null ||
-                                              DownloadManager.isDownloaded(song.id);
-
-                                          return Container(
-                                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                                            decoration: BoxDecoration(
-                                              color: isDownloaded
-                                                  ? const Color(0xFF10B981).withValues(alpha: 0.12)
-                                                  : Colors.white.withValues(alpha: 0.06),
-                                              borderRadius: BorderRadius.circular(6),
-                                              border: Border.all(
-                                                color: isDownloaded
-                                                    ? const Color(0xFF10B981).withValues(alpha: 0.45)
-                                                    : const Color(0xFF818CF8).withValues(alpha: 0.25),
-                                              ),
-                                            ),
-                                            child: isDownloaded
-                                                ? const Row(
-                                                    mainAxisSize: MainAxisSize.min,
-                                                    children: [
-                                                      Icon(Icons.download_done_rounded, size: 10, color: Color(0xFF34D399)),
-                                                      SizedBox(width: 3.5),
-                                                      Text(
-                                                        'LOSSLESS',
-                                                        style: TextStyle(
-                                                          color: Color(0xFF34D399),
-                                                          fontSize: 9.5,
-                                                          fontWeight: FontWeight.w700,
-                                                          letterSpacing: 0.8,
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  )
-                                                : Text(
-                                                    song.source == 'youtube'
-                                                        ? 'YOUTUBE'
-                                                        : (song.streamUrl?.contains('_160.') == true
-                                                            ? '160 KBPS • AAC'
-                                                            : (song.streamUrl?.contains('_96.') == true
-                                                                ? '96 KBPS'
-                                                                : '320 KBPS • HQ')),
-                                                    style: const TextStyle(
-                                                      color: Color(0xFF818CF8),
-                                                      fontSize: 9.5,
-                                                      fontWeight: FontWeight.w700,
-                                                      letterSpacing: 0.8,
-                                                    ),
-                                                  ),
-                                          );
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                ValueListenableBuilder<List<Song>>(
-                                  valueListenable: FavoritesManager.favoritesNotifier,
-                                  builder: (context, _, __) {
-                                    final isFav = FavoritesManager.isFavorite(song.id);
-                                    return IconButton(
-                                      icon: Icon(
-                                        isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                        color: isFav ? const Color(0xFFEC4899) : Colors.white70,
-                                        size: 28,
-                                      ),
-                                      onPressed: () {
-                                        FavoritesManager.toggleFavorite(song);
-                                      },
-                                    );
-                                  },
-                                ),
-                              ],
-                            ),
+                            FullPlayerTrackMeta(song: song),
 
                             // Seek Bar & Timers (isolated scrubber with internal isDragging gate)
                             PlayerScrubber(song: song),
@@ -677,120 +368,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
                               child: PlayerControls(),
                             ),
 
-                            // Bottom Queue & Up Next Bar
-                            ValueListenableBuilder<List<Song>>(
-                              valueListenable: audioHandler.playlistNotifier,
-                              builder: (context, playlist, _) {
-                                return ValueListenableBuilder<int>(
-                                  valueListenable: audioHandler.currentIndexNotifier,
-                                  builder: (context, currentIndex, _) {
-                                    final upcomingTracks = (currentIndex >= 0 && currentIndex + 1 < playlist.length)
-                                        ? playlist.sublist(currentIndex + 1)
-                                        : <Song>[];
-                                    final nextSong = upcomingTracks.isNotEmpty ? upcomingTracks.first : null;
-                                    final upcomingCount = upcomingTracks.length;
-
-                                    return InkWell(
-                                      onTap: () => QueueSheet.show(context),
-                                      borderRadius: BorderRadius.circular(20),
-                                      child: Container(
-                                        constraints: BoxConstraints(
-                                          maxWidth: bodyConstraints.maxWidth > 0
-                                              ? bodyConstraints.maxWidth
-                                              : (MediaQuery.sizeOf(context).width - (AppDimensions.isCompact(context) ? 28 : 48)),
-                                        ),
-                                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF131B2E),
-                                          borderRadius: BorderRadius.circular(20),
-                                          border: Border.all(
-                                            color: const Color(0xFF6366F1).withValues(alpha: 0.18),
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: Colors.black.withValues(alpha: 0.25),
-                                              blurRadius: 10,
-                                              offset: const Offset(0, 3),
-                                            ),
-                                          ],
-                                        ),
-                                        child: MediaQuery(
-                                          data: MediaQuery.of(context).copyWith(
-                                            textScaler: AppDimensions.clampedTextScaler(context, min: 0.85, max: 1.15),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              const Icon(
-                                                Icons.queue_music_rounded,
-                                                size: 18,
-                                                color: Color(0xFF818CF8),
-                                              ),
-                                              const SizedBox(width: 6),
-                                              if (nextSong != null) ...[
-                                                Text(
-                                                  AppDimensions.isCompact(context) ? 'Next: ' : 'Up Next: ',
-                                                  style: const TextStyle(
-                                                    color: Color(0xFF818CF8),
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                                Flexible(
-                                                  child: Text(
-                                                    '${nextSong.title} • ${nextSong.artist}',
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: const TextStyle(
-                                                      color: Colors.white,
-                                                      fontSize: 12,
-                                                      fontWeight: FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                ),
-                                                if (upcomingCount > 1) ...[
-                                                  const SizedBox(width: 4),
-                                                  Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                                                    decoration: BoxDecoration(
-                                                      color: const Color(0xFF6366F1).withValues(alpha: 0.25),
-                                                      borderRadius: BorderRadius.circular(8),
-                                                    ),
-                                                    child: Text(
-                                                      '+${upcomingCount - 1}',
-                                                      style: const TextStyle(
-                                                        color: Color(0xFFA5B4FC),
-                                                        fontSize: 10,
-                                                        fontWeight: FontWeight.bold,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ] else ...[
-                                                const Text(
-                                                  'Queue (Empty)',
-                                                  style: TextStyle(
-                                                    color: Colors.white70,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.bold,
-                                                  ),
-                                                ),
-                                              ],
-                                              const SizedBox(width: 6),
-                                              const Icon(
-                                                Icons.keyboard_arrow_up_rounded,
-                                                size: 16,
-                                                color: Color(0xFF94A3B8),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                );
-                              },
-                            ),
+                            FullPlayerQueuePill(maxWidth: bodyConstraints.maxWidth),
                           ],
                         );
                       },

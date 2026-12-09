@@ -42,3 +42,5 @@ dist/
 mobile/android/app/src/main/jniLibs/**/*.so
 mobile/ios/rust_core/rust_core.xcframework/
 frontend-react/src/wasm-pkg/
+
+rust_core/target/

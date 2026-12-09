@@ -112,6 +112,11 @@ class SupabaseService {
     String? username,
   }) async {
     ensureReady();
+    if (password.length < 8 ||
+        !RegExp(r'[A-Za-z]').hasMatch(password) ||
+        !RegExp(r'\d').hasMatch(password)) {
+      throw 'Password must be at least 8 characters and include a letter and a number.';
+    }
     final c = client!;
 
     try {
@@ -230,11 +235,13 @@ class SupabaseService {
   }
 
   /// Sign Out
-  static Future<void> signOut() async {
+  static Future<void> signOut({bool global = false}) async {
     try {
       final c = client;
       if (c != null) {
-        await c.auth.signOut();
+        await c.auth.signOut(
+          scope: global ? SignOutScope.global : SignOutScope.local,
+        );
       }
       final googleSignIn = GoogleSignIn();
       if (await googleSignIn.isSignedIn()) {

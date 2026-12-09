@@ -9,6 +9,7 @@ import 'supabase_service.dart';
 import 'sync_manager.dart';
 import 'settings_manager.dart';
 import 'playlist_manager.dart';
+import 'encrypted_hive_helper.dart';
 import 'secure_storage_service.dart';
 import 'app_logger.dart';
 
@@ -100,6 +101,7 @@ class AuthUser {
 class AuthManager {
   static const String boxName = 'auth_box';
   static const String _secureTokenKey = 'auth_access_token';
+  static const String _secureRefreshKey = 'auth_refresh_token';
 
   static final ValueNotifier<String?> tokenNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<AuthUser?> authNotifier = ValueNotifier<AuthUser?>(null);
@@ -112,12 +114,13 @@ class AuthManager {
 
   static Box get _box => Hive.box(boxName);
   static StreamSubscription? _authSub;
+  static Future<String?>? _inFlightRefresh;
 
   /// Fast offline local user profile deserialization (< 2ms, zero network)
   static Future<void> initLocalCache() async {
     try {
       if (!Hive.isBoxOpen(boxName)) {
-        await Hive.openBox(boxName);
+        await EncryptedHiveHelper.openEncryptedBox(boxName);
       }
       final savedUser = _box.get('user_profile');
       if (savedUser is Map) {
@@ -130,7 +133,7 @@ class AuthManager {
 
   static Future<void> init() async {
     if (!Hive.isBoxOpen(boxName)) {
-      await Hive.openBox(boxName);
+      await EncryptedHiveHelper.openEncryptedBox(boxName);
     }
 
     // 1. Initial State from Supabase Client & SecureStorage
@@ -275,6 +278,7 @@ class AuthManager {
     tokenNotifier.value = null;
     pendingGuestImportCountNotifier.value = 0;
     await SecureStorageService.delete(_secureTokenKey);
+    await SecureStorageService.delete(_secureRefreshKey);
     if (_box.isOpen) {
       await _box.delete('access_token');
       await _box.put('user_profile', guest.toJson());
@@ -287,9 +291,48 @@ class AuthManager {
     await SupabaseService.signOut();
   }
 
+  /// Revokes all active sessions across devices on both FastAPI backend and Supabase.
+  static Future<bool> logoutEverywhere() async {
+    bool allRevoked = true;
+    final currentToken = token;
+    if (currentToken != null && currentToken.isNotEmpty) {
+      try {
+        final res = await http.post(
+          Uri.parse('${AppConfig.backendUrl}/api/auth/logout-all'),
+          headers: {'Authorization': 'Bearer $currentToken'},
+        ).timeout(const Duration(seconds: 5));
+        if (res.statusCode < 200 || res.statusCode >= 300) {
+          allRevoked = false;
+          AppLogger.warn('AuthManager', 'Backend logout-all returned HTTP ${res.statusCode}');
+        }
+      } catch (e, st) {
+        allRevoked = false;
+        AppLogger.recordError(e, st, context: 'AuthManager.logoutEverywhere');
+      }
+    }
+    await loginAsGuest();
+    try {
+      await SupabaseService.signOut(global: true);
+    } catch (e, st) {
+      allRevoked = false;
+      AppLogger.recordError(e, st, context: 'AuthManager.logoutEverywhere (Supabase)');
+    }
+    return allRevoked;
+  }
+
   /// Silently refreshes authentication token via Supabase or backend /api/auth/refresh,
-  /// updates SecureStorageService and tokenNotifier, and returns the fresh token.
-  static Future<String?> silentRefresh() async {
+  /// deduplicating concurrent callers so rotating refresh tokens are never replayed.
+  static Future<String?> silentRefresh() {
+    final existing = _inFlightRefresh;
+    if (existing != null) return existing;
+    final future = _silentRefreshImpl().whenComplete(() {
+      _inFlightRefresh = null;
+    });
+    _inFlightRefresh = future;
+    return future;
+  }
+
+  static Future<String?> _silentRefreshImpl() async {
     // 1. Try Supabase session refresh if configured and active
     try {
       if (SupabaseService.client != null) {
@@ -306,29 +349,32 @@ class AuthManager {
       debugPrint('[AuthManager] Supabase silentRefresh notice: $e');
     }
 
-    // 2. Fallback: Call backend /api/auth/refresh
-    final oldToken = tokenNotifier.value;
-    if (oldToken != null && oldToken.isNotEmpty) {
+    // 2. Fallback: Call backend /api/auth/refresh with dedicated rotating refresh token
+    final refreshToken = await SecureStorageService.read(_secureRefreshKey);
+    if (refreshToken != null && refreshToken.isNotEmpty) {
       try {
         final uri = Uri.parse('${AppConfig.backendUrl}/api/auth/refresh');
         final response = await http.post(
           uri,
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer $oldToken',
-          },
-          body: jsonEncode({'refresh_token': oldToken}),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'refresh_token': refreshToken}),
         ).timeout(const Duration(seconds: 6));
 
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body);
           final newToken = data['access_token']?.toString();
+          final newRefresh = data['refresh_token']?.toString();
           if (newToken != null && newToken.isNotEmpty) {
             tokenNotifier.value = newToken;
             await SecureStorageService.write(_secureTokenKey, newToken);
+            if (newRefresh != null && newRefresh.isNotEmpty) {
+              await SecureStorageService.write(_secureRefreshKey, newRefresh);
+            }
             debugPrint('[AuthManager] Silent token refresh succeeded via backend /auth/refresh');
             return newToken;
           }
+        } else if (response.statusCode == 401) {
+          await SecureStorageService.delete(_secureRefreshKey);
         }
       } catch (e) {
         debugPrint('[AuthManager] Backend silentRefresh notice: $e');

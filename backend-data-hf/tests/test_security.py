@@ -258,12 +258,23 @@ class TestStreamAndDownloadSecurity(_SecurityTestBase):
         from services.stream_security import create_signed_media_token
 
         app.dependency_overrides[get_redis] = lambda: AsyncMock()
-        sid = "guest_session_123456"
+        gs_resp = self.client.post("/api/auth/guest-session")
+        self.assertEqual(gs_resp.status_code, 200)
+        sid = gs_resp.json()["session_id"]
+        gt = gs_resp.json()["guest_token"]
+
+        # Unauthenticated spoofed X-Session-ID without X-Guest-Token is rejected
+        spoofed_tok = self.client.post(
+            "/api/music/stream-token",
+            json={"song_id": "track123", "purpose": "stream"},
+            headers={"X-Session-ID": "spoofed_sid_12345"},
+        )
+        self.assertEqual(spoofed_tok.status_code, 401)
 
         tok_resp = self.client.post(
             "/api/music/stream-token",
             json={"song_id": "track123", "purpose": "stream"},
-            headers={"X-Session-ID": sid},
+            headers={"X-Session-ID": sid, "X-Guest-Token": gt},
         )
         self.assertEqual(tok_resp.status_code, 200)
         st = tok_resp.json()["token"]
@@ -399,6 +410,7 @@ class TestAuthAndRateLimitHardening(_SecurityTestBase):
             {
                 "sub": "supa-new-uid",
                 "email": "newmobile@example.com",
+                "aud": "authenticated",
                 "user_metadata": {"email_verified": True},
             },
             secret,

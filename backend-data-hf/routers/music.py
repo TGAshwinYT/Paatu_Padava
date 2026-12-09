@@ -170,14 +170,25 @@ async def mint_stream_token(
     """
     raw_sid = (request.headers.get("x-session-id") or "").strip()
     clean_sid = raw_sid if _SESSION_ID_RE.match(raw_sid) else None
+    guest_token = (request.headers.get("x-guest-token") or "").strip()
+    guest_verified = bool(
+        clean_sid
+        and guest_token
+        and verify_signed_media_token(
+            guest_token,
+            subject=clean_sid,
+            purpose="guest_session",
+            session_id=clean_sid,
+        )
+    )
 
     req_origin = _extract_request_origin(request)
     origin_allowed = bool(req_origin and req_origin in get_allowed_origins())
 
-    if user is None and clean_sid is None and not origin_allowed:
+    if user is None and not guest_verified and not origin_allowed:
         raise HTTPException(
             status_code=401,
-            detail="Authentication, valid X-Session-ID, or allowed Origin required",
+            detail="Authentication, valid guest session token, or allowed Origin required",
         )
 
     if body.purpose == "prefetch":
@@ -335,12 +346,19 @@ async def save_player_state(
         key = f"player_state:user:{user.id}"
         ttl = 86400 * 7
     else:
-        session_id = request.headers.get("x-session-id")
-        if not session_id:
-            return {"saved": False, "detail": "X-Session-ID header required for guest sessions"}
+        session_id = (request.headers.get("x-session-id") or "").strip()
+        guest_token = (request.headers.get("x-guest-token") or "").strip()
         clean_session = re.sub(r'[^a-zA-Z0-9_-]', '', session_id)[:64]
-        if not clean_session:
-            return {"saved": False}
+        if not clean_session or not verify_signed_media_token(
+            guest_token,
+            subject=clean_session,
+            purpose="guest_session",
+            session_id=clean_session,
+        ):
+            raise HTTPException(
+                status_code=401,
+                detail="Valid X-Session-ID and X-Guest-Token required for guest sessions",
+            )
         key = f"player_state:guest:{clean_session}"
         ttl = 7200  # 2 hours
 
@@ -366,11 +384,15 @@ async def get_player_state(
     if user:
         key = f"player_state:user:{user.id}"
     else:
-        session_id = request.headers.get("x-session-id")
-        if not session_id:
-            return {"current_track": None, "queue": []}
+        session_id = (request.headers.get("x-session-id") or "").strip()
+        guest_token = (request.headers.get("x-guest-token") or "").strip()
         clean_session = re.sub(r'[^a-zA-Z0-9_-]', '', session_id)[:64]
-        if not clean_session:
+        if not clean_session or not verify_signed_media_token(
+            guest_token,
+            subject=clean_session,
+            purpose="guest_session",
+            session_id=clean_session,
+        ):
             return {"current_track": None, "queue": []}
         key = f"player_state:guest:{clean_session}"
 

@@ -3,7 +3,17 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from connection import get_db, get_redis
 from models import User
-from auth_utils import get_password_hash, verify_password, create_access_token, get_current_user, get_current_user_optional
+from auth_utils import (
+    get_password_hash,
+    verify_password,
+    create_access_token,
+    create_refresh_token,
+    decode_refresh_token,
+    get_current_user,
+    get_current_user_optional,
+    REFRESH_TOKEN_EXPIRE_DAYS,
+)
+from services.stream_security import create_signed_media_token
 from email_utils import send_verification_email
 from utils.email import send_password_reset_email
 from limiter_config import limiter
@@ -15,7 +25,8 @@ import json
 import secrets
 import logging
 from typing import Annotated, Dict, Any, List, Optional
-from pydantic import BaseModel, EmailStr, StringConstraints
+from pydantic import BaseModel, EmailStr, StringConstraints, field_validator
+import re
 
 logger = logging.getLogger(__name__)
 
@@ -90,10 +101,64 @@ async def clear_email_otp_state(clean_email: str, redis_client):
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
+# Bounded fallback store for active refresh token JTIs if Redis is unavailable
+_REFRESH_JTI_STORE: Dict[str, float] = {}
+_REFRESH_TTL_SECONDS = REFRESH_TOKEN_EXPIRE_DAYS * 86400
+
+def _validate_strong_password(password: str) -> str:
+    if len(password) < 8:
+        raise ValueError("Password must be at least 8 characters long")
+    if not re.search(r"[A-Za-z]", password) or not re.search(r"\d", password):
+        raise ValueError("Password must contain at least one letter and one number")
+    return password
+
+async def _store_refresh_jti(user_id: Any, jti: str, redis_client) -> None:
+    key = f"refresh_jti:{user_id}:{jti}"
+    if redis_client is not None:
+        try:
+            await redis_client.setex(key, _REFRESH_TTL_SECONDS, "1")
+            return
+        except Exception:
+            pass
+    now = time.time()
+    expired = [k for k, exp in _REFRESH_JTI_STORE.items() if exp <= now]
+    for k in expired:
+        _REFRESH_JTI_STORE.pop(k, None)
+    if len(_REFRESH_JTI_STORE) >= 5000:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication service temporarily at capacity",
+        )
+    _REFRESH_JTI_STORE[key] = now + _REFRESH_TTL_SECONDS
+
+async def _consume_refresh_jti(user_id: Any, jti: str, redis_client) -> bool:
+    key = f"refresh_jti:{user_id}:{jti}"
+    if redis_client is not None:
+        try:
+            if hasattr(redis_client, "getdel"):
+                val = await redis_client.getdel(key)
+            else:
+                # Atomic Lua GET+DEL fallback if client lacks getdel
+                val = await redis_client.eval(
+                    "local v = redis.call('GET', KEYS[1]); if v then redis.call('DEL', KEYS[1]); end; return v",
+                    1,
+                    key,
+                )
+            return val in ("1", b"1", 1)
+        except Exception:
+            pass
+    exp = _REFRESH_JTI_STORE.pop(key, None)
+    return exp is not None and exp > time.time()
+
 class UserCreate(BaseModel):
     email: EmailStr
     username: str
     password: str
+
+    @field_validator("password")
+    @classmethod
+    def check_password_strength(cls, v: str) -> str:
+        return _validate_strong_password(v)
 
 class UserLogin(BaseModel):
     email: EmailStr
@@ -107,12 +172,22 @@ class ResetPasswordRequest(BaseModel):
     otp: str
     new_password: str
 
+    @field_validator("new_password")
+    @classmethod
+    def check_new_password_strength(cls, v: str) -> str:
+        return _validate_strong_password(v)
+
 class GoogleLoginRequest(BaseModel):
     credential: str
 
 @router.post("/google")
 @limiter.limit("10/minute")
-async def google_login(request: Request, body: GoogleLoginRequest, db: AsyncSession = Depends(get_db)):
+async def google_login(
+    request: Request,
+    body: GoogleLoginRequest,
+    db: AsyncSession = Depends(get_db),
+    redis_client = Depends(get_redis),
+):
     """
     Verifies a Google ID token or OAuth token with Google's tokeninfo API.
     Validates audience (aud) and email verification before authenticating user.
@@ -223,8 +298,12 @@ async def google_login(request: Request, body: GoogleLoginRequest, db: AsyncSess
         # Create token with token_version
         user_tv = getattr(user, "token_version", 1) or 1
         access_token = create_access_token(data={"sub": user.email, "tv": user_tv})
+        jti = secrets.token_urlsafe(18)
+        await _store_refresh_jti(user.id, jti, redis_client)
+        refresh_token = create_refresh_token(user.email, user_tv, jti)
         return {
-            "access_token": access_token, 
+            "access_token": access_token,
+            "refresh_token": refresh_token,
             "token_type": "bearer",
             "user": {
                 "id": str(user.id),
@@ -441,7 +520,8 @@ async def register(
 async def login(
     request: Request,
     user_data: UserLogin,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    redis_client = Depends(get_redis),
 ):
     # Sanitize and check password length
     if len(user_data.password) < 8 or len(user_data.password) > 128:
@@ -472,8 +552,12 @@ async def login(
     # 4. Create token with token_version for session tracking
     user_tv = getattr(user, "token_version", 1) or 1
     access_token = create_access_token(data={"sub": user.email, "tv": user_tv})
+    jti = secrets.token_urlsafe(18)
+    await _store_refresh_jti(user.id, jti, redis_client)
+    refresh_token = create_refresh_token(user.email, user_tv, jti)
     return {
         "access_token": access_token,
+        "refresh_token": refresh_token,
         "token_type": "bearer",
         "user": {
             "id": str(user.id),
@@ -573,6 +657,7 @@ async def verify_email(request: Request, token: str, db: AsyncSession = Depends(
     return {"message": "Email verified successfully! You can now log in."}
 
 @router.post("/logout")
+@router.post("/logout-all")
 @limiter.limit("10/minute")
 async def logout(
     request: Request,
@@ -581,16 +666,39 @@ async def logout(
 ):
     """
     Server-side session revocation: increments user.token_version so all active
-    JWTs signed with older versions are immediately invalidated.
+    JWTs and refresh tokens issued before logout are immediately invalidated.
     """
     if user:
         user.token_version = (user.token_version or 1) + 1
+        prefix = f"refresh_jti:{user.id}:"
+        for k in [k for k in _REFRESH_JTI_STORE if k.startswith(prefix)]:
+            _REFRESH_JTI_STORE.pop(k, None)
         try:
             await db.commit()
         except Exception as e:
             logger.warning("[AUTH] Error committing token_version on logout: %s", e)
             await db.rollback()
     return {"message": "Successfully logged out"}
+
+@router.post("/guest-session")
+@limiter.limit("20/minute")
+async def create_guest_session(request: Request):
+    """
+    Issues a server-generated session ID and HMAC-signed guest token so guest
+    clients cannot spoof arbitrary X-Session-ID headers.
+    """
+    sid = f"g_{secrets.token_urlsafe(24)}"
+    guest_token = create_signed_media_token(
+        subject=sid,
+        purpose="guest_session",
+        ttl_seconds=86400,
+        session_id=sid,
+    )
+    return {
+        "session_id": sid,
+        "guest_token": guest_token,
+        "expires_in": 86400,
+    }
 
 class RefreshTokenRequest(BaseModel):
     refresh_token: Optional[str] = None
@@ -600,50 +708,38 @@ class RefreshTokenRequest(BaseModel):
 async def refresh_token(
     request: Request,
     body: Optional[RefreshTokenRequest] = None,
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
+    redis_client = Depends(get_redis),
 ):
     """
-    Stateless silent token refresh:
-    Extracts expired/current JWT token from Authorization header or body,
-    verifies identity, checks token_version against revocation,
-    and issues a fresh JWT without interrupting user session.
+    Rotating refresh token endpoint:
+    Validates a dedicated, non-expired refresh token, enforces single-use JTI
+    rotation (revoking all sessions on replay), and returns a fresh access + refresh pair.
     """
-    from auth_utils import jwt, JWTError, SECRET_KEY, ALGORITHM, create_access_token
-
     raw_token = None
-    auth_header = request.headers.get("Authorization")
-    if auth_header and auth_header.startswith("Bearer "):
-        raw_token = auth_header[7:].strip()
-    elif body and body.refresh_token:
+    if body and body.refresh_token:
         raw_token = body.refresh_token.strip()
+    else:
+        auth_header = request.headers.get("Authorization")
+        if auth_header and auth_header.startswith("Bearer "):
+            raw_token = auth_header[7:].strip()
 
     if not raw_token:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Authorization token or refresh token required"
+            detail="Refresh token required"
         )
 
-    try:
-        from datetime import datetime, timezone
-        # Decode token payload without enforcing expiration check so recently expired tokens can refresh
-        payload = jwt.decode(raw_token, SECRET_KEY, algorithms=[ALGORITHM], options={"verify_exp": False})
-        email: str = payload.get("sub")
-        if not email:
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token payload")
+    payload = decode_refresh_token(raw_token)
+    if not payload:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or expired refresh token"
+        )
 
-        # Enforce max 48-hour renewal window from expiration timestamp
-        exp = payload.get("exp")
-        if exp is not None:
-            now_ts = datetime.now(timezone.utc).timestamp()
-            if now_ts - float(exp) > 172800:
-                raise HTTPException(
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail="Refresh token expired beyond renewal grace period (48h). Please log in again."
-                )
-    except JWTError:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid authorization token")
+    email: str = payload.get("sub")
+    jti: str = payload.get("jti")
 
-    # Verify user exists in database
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalars().first()
     if not user:
@@ -656,9 +752,24 @@ async def refresh_token(
     if token_tv is None and user_tv > 1:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token has been revoked. Please log in again.")
 
-    new_token = create_access_token(data={"sub": user.email, "tv": user_tv})
+    if not await _consume_refresh_jti(user.id, jti, redis_client):
+        user.token_version = user_tv + 1
+        try:
+            await db.commit()
+        except Exception:
+            await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token already used or revoked. Please log in again."
+        )
+
+    new_access = create_access_token(data={"sub": user.email, "tv": user_tv})
+    new_jti = secrets.token_urlsafe(18)
+    await _store_refresh_jti(user.id, new_jti, redis_client)
+    new_refresh = create_refresh_token(user.email, user_tv, new_jti)
     return {
-        "access_token": new_token,
+        "access_token": new_access,
+        "refresh_token": new_refresh,
         "token_type": "bearer",
         "user": {
             "id": str(user.id),

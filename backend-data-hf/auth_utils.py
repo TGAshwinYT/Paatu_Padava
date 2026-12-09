@@ -21,6 +21,7 @@ if not SECRET_KEY:
     )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_MINUTES = 30  # 30 minutes short-lived access token
+REFRESH_TOKEN_EXPIRE_DAYS = 14    # 14-day rotating refresh token window
 
 _hasher = PasswordHasher()
 
@@ -38,8 +39,28 @@ def get_password_hash(password: str) -> str:
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
     expire = datetime.now(timezone.utc) + (expires_delta or timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES))
-    to_encode.update({"exp": expire})
+    to_encode.update({"exp": expire, "type": "access"})
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+def create_refresh_token(subject: str, token_version: int, jti: str, expires_delta: Optional[timedelta] = None) -> str:
+    expire = datetime.now(timezone.utc) + (expires_delta or timedelta(days=REFRESH_TOKEN_EXPIRE_DAYS))
+    to_encode = {
+        "sub": subject,
+        "tv": token_version,
+        "jti": jti,
+        "type": "refresh",
+        "exp": expire,
+    }
+    return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
+
+def decode_refresh_token(token: str) -> Optional[dict]:
+    try:
+        payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("type") != "refresh" or not payload.get("jti") or not payload.get("sub"):
+            return None
+        return payload
+    except JWTError:
+        return None
 
 def create_reset_password_token(email: str):
     """
@@ -63,6 +84,7 @@ oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_e
 
 # Distinct Supabase JWT Secret & JWKS URL for mobile token verification
 SUPABASE_JWT_SECRET = os.getenv("SUPABASE_JWT_SECRET")
+SUPABASE_JWT_AUDIENCE = os.getenv("SUPABASE_JWT_AUDIENCE", "authenticated").strip()
 SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
 _supabase_jwk_client: Optional[PyJWKClient] = (
     PyJWKClient(f"{SUPABASE_URL}/auth/v1/.well-known/jwks.json", cache_keys=True)
@@ -78,6 +100,12 @@ async def _decode_supabase_token(token: str) -> Optional[dict]:
     except JWTError:
         alg = ""
 
+    decode_kwargs = (
+        {"audience": SUPABASE_JWT_AUDIENCE}
+        if SUPABASE_JWT_AUDIENCE
+        else {"options": {"verify_aud": False}}
+    )
+
     if alg.startswith(("RS", "ES")) and _supabase_jwk_client is not None:
         try:
             signing_key = await asyncio.to_thread(
@@ -87,7 +115,7 @@ async def _decode_supabase_token(token: str) -> Optional[dict]:
                 token,
                 signing_key.key,
                 algorithms=["RS256", "ES256"],
-                options={"verify_aud": False},
+                **decode_kwargs,
             )
         except (JWTError, PyJWKClientError, OSError, ValueError):
             return None
@@ -99,7 +127,7 @@ async def _decode_supabase_token(token: str) -> Optional[dict]:
                 token,
                 supabase_secret,
                 algorithms=["HS256"],
-                options={"verify_aud": False},
+                **decode_kwargs,
             )
         except JWTError:
             return None
@@ -147,6 +175,8 @@ async def _resolve_user_from_token(
             or payload.get("email_verified")
             or (isinstance(user_meta, dict) and user_meta.get("email_verified"))
         )
+        if not email_confirmed:
+            return None
 
     # 3. If Supabase token, check matching by supabase_uid first
     if is_supabase and sub:

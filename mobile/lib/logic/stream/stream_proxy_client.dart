@@ -1,36 +1,70 @@
 import 'dart:convert';
-import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
-import 'package:uuid/uuid.dart';
 import '../../core/app_config.dart';
 import '../../services/app_logger.dart';
 import '../../services/auth_manager.dart';
-import '../../services/settings_manager.dart';
+import '../../services/secure_storage_service.dart';
 import 'stream_match_utils.dart';
 
 /// Backend stream proxy and guest stream-token client for [DefaultStreamResolver].
 class StreamProxyClient {
-  static String? _ephemeralGuestSessionId;
+  static const String _guestSidKey = 'guest_session_id';
+  static const String _guestTokenKey = 'guest_session_token';
+  static const String _guestExpKey = 'guest_session_exp';
+  static Future<({String sid, String token})?>? _inFlightGuestSession;
 
-  static Future<String> _getOrCreateGuestSessionId() async {
-    try {
-      if (Hive.isBoxOpen(SettingsManager.boxName)) {
-        final box = Hive.box(SettingsManager.boxName);
-        final existing = box.get('guest_session_id')?.toString();
-        if (existing != null && existing.length >= 8) {
-          return existing;
-        }
-        final generated = const Uuid().v4();
-        await box.put('guest_session_id', generated);
-        return generated;
-      }
-    } catch (e) {
-      AppLogger.debug('StreamResolver', 'Guest SID box fallback: $e');
-    }
-    return _ephemeralGuestSessionId ??= const Uuid().v4();
+  static Future<({String sid, String token})?> _getOrCreateGuestSession(String base) {
+    final existing = _inFlightGuestSession;
+    if (existing != null) return existing;
+    final future = _getOrCreateGuestSessionImpl(base).whenComplete(() {
+      _inFlightGuestSession = null;
+    });
+    _inFlightGuestSession = future;
+    return future;
   }
 
-  static Future<String?> _mintGuestStreamToken(String base, String trackId, String sid) async {
+  static Future<({String sid, String token})?> _getOrCreateGuestSessionImpl(String base) async {
+    try {
+      final existingSid = await SecureStorageService.read(_guestSidKey);
+      final existingTok = await SecureStorageService.read(_guestTokenKey);
+      final expRaw = await SecureStorageService.read(_guestExpKey);
+      final expMs = int.tryParse(expRaw ?? '') ?? 0;
+      if (existingSid != null &&
+          existingSid.isNotEmpty &&
+          existingTok != null &&
+          existingTok.isNotEmpty &&
+          DateTime.now().millisecondsSinceEpoch < expMs - 60000) {
+        return (sid: existingSid, token: existingTok);
+      }
+
+      final res = await http
+          .post(Uri.parse('$base/api/auth/guest-session'), headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        if (data is Map && data['session_id'] != null && data['guest_token'] != null) {
+          final sid = data['session_id'].toString();
+          final tok = data['guest_token'].toString();
+          final expiresIn = int.tryParse(data['expires_in']?.toString() ?? '') ?? 86400;
+          final expAt = DateTime.now().millisecondsSinceEpoch + (expiresIn * 1000);
+          await SecureStorageService.write(_guestSidKey, sid);
+          await SecureStorageService.write(_guestTokenKey, tok);
+          await SecureStorageService.write(_guestExpKey, expAt.toString());
+          return (sid: sid, token: tok);
+        }
+      }
+    } catch (e) {
+      AppLogger.debug('StreamResolver', 'Guest session acquisition notice: $e');
+    }
+    return null;
+  }
+
+  static Future<String?> _mintGuestStreamToken(
+    String base,
+    String trackId,
+    String sid,
+    String guestToken,
+  ) async {
     try {
       final tokenUri = Uri.parse('$base/api/music/stream-token');
       final res = await http
@@ -40,6 +74,7 @@ class StreamProxyClient {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
               'X-Session-ID': sid,
+              'X-Guest-Token': guestToken,
             },
             body: jsonEncode({'song_id': trackId, 'purpose': 'stream'}),
           )
@@ -49,6 +84,8 @@ class StreamProxyClient {
         if (data is Map && data['token'] != null) {
           return data['token'].toString();
         }
+      } else if (res.statusCode == 401) {
+        await SecureStorageService.delete(_guestTokenKey);
       }
     } catch (e) {
       AppLogger.debug('StreamResolver', 'Guest stream-token notice: $e');
@@ -149,18 +186,20 @@ class StreamProxyClient {
       }
 
       if (shouldTryGuestFallback) {
-        final sid = await _getOrCreateGuestSessionId();
-        final st = await _mintGuestStreamToken(base, trackId, sid);
-        if (st != null && st.isNotEmpty) {
-          for (final streamUri in buildStreamUris(st: st, sid: sid)) {
-            try {
-              final res = await http
-                  .get(streamUri, headers: {'Accept': 'application/json', 'X-Session-ID': sid})
-                  .timeout(const Duration(seconds: 4));
-              final extracted = _extractStreamUrlFromResponse(res);
-              if (extracted != null) return extracted;
-            } catch (e) {
-              AppLogger.debug('StreamResolver', 'Handled exception: $e');
+        final guestSession = await _getOrCreateGuestSession(base);
+        if (guestSession != null) {
+          final st = await _mintGuestStreamToken(base, trackId, guestSession.sid, guestSession.token);
+          if (st != null && st.isNotEmpty) {
+            for (final streamUri in buildStreamUris(st: st, sid: guestSession.sid)) {
+              try {
+                final res = await http
+                    .get(streamUri, headers: {'Accept': 'application/json', 'X-Session-ID': guestSession.sid})
+                    .timeout(const Duration(seconds: 4));
+                final extracted = _extractStreamUrlFromResponse(res);
+                if (extracted != null) return extracted;
+              } catch (e) {
+                AppLogger.debug('StreamResolver', 'Handled exception: $e');
+              }
             }
           }
         }

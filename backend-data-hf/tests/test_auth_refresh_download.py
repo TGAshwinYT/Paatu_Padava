@@ -72,8 +72,26 @@ class AuthRefreshDownloadTests(unittest.IsolatedAsyncioTestCase):
         async def _override_db():
             yield self.fake_db
 
+        class _FakeRedis:
+            def __init__(self):
+                self._store = {}
+
+            async def setex(self, key, _ttl, value):
+                self._store[key] = value
+
+            async def get(self, key):
+                return self._store.get(key)
+
+            async def delete(self, key):
+                self._store.pop(key, None)
+
+            async def getdel(self, key):
+                return self._store.pop(key, None)
+
+        fake_redis = _FakeRedis()
+
         async def _override_redis():
-            return MagicMock()
+            return fake_redis
 
         app.dependency_overrides[get_db] = _override_db
         app.dependency_overrides[get_redis] = _override_redis
@@ -90,6 +108,7 @@ class AuthRefreshDownloadTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(ok_resp.status_code, 200)
         self.assertIn("access_token", ok_resp.json())
+        self.assertIn("refresh_token", ok_resp.json())
 
         bad_resp = self.client.post(
             "/api/auth/login",
@@ -108,29 +127,70 @@ class AuthRefreshDownloadTests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(resp.status_code, 400)
 
-    def test_refresh_token_requires_token_and_honors_token_version(self):
+    def test_refresh_token_requires_rotating_refresh_token_and_rejects_replay(self):
         missing = self.client.post("/api/auth/refresh")
         self.assertEqual(missing.status_code, 401)
 
-        expired_valid = auth_utils.create_access_token(
+        # Expired access token must NOT be accepted by /refresh
+        expired_access = auth_utils.create_access_token(
             {"sub": "listener@example.com", "id": 1, "tv": 2},
             expires_delta=timedelta(minutes=-5),
         )
+        rejected_access = self.client.post(
+            "/api/auth/refresh",
+            json={"refresh_token": expired_access},
+        )
+        self.assertEqual(rejected_access.status_code, 401)
+
+        # Login issues a valid rotating refresh_token
+        login_resp = self.client.post(
+            "/api/auth/login",
+            json={"email": "listener@example.com", "password": "SecretPass123!"},
+        )
+        self.assertEqual(login_resp.status_code, 200)
+        rt1 = login_resp.json()["refresh_token"]
+
         ok_refresh = self.client.post(
             "/api/auth/refresh",
-            headers={"Authorization": f"Bearer {expired_valid}"},
+            json={"refresh_token": rt1},
         )
         self.assertEqual(ok_refresh.status_code, 200)
         self.assertIn("access_token", ok_refresh.json())
+        self.assertIn("refresh_token", ok_refresh.json())
+        self.assertNotEqual(ok_refresh.json()["refresh_token"], rt1)
 
-        revoked_token = auth_utils.create_access_token(
-            {"sub": "listener@example.com", "id": 1, "tv": 1},
-        )
-        revoked_resp = self.client.post(
+        # Replaying old refresh token rt1 must fail and revoke token_version
+        replay_resp = self.client.post(
             "/api/auth/refresh",
-            headers={"Authorization": f"Bearer {revoked_token}"},
+            json={"refresh_token": rt1},
         )
-        self.assertEqual(revoked_resp.status_code, 401)
+        self.assertEqual(replay_resp.status_code, 401)
+        self.assertGreater(self.mock_user.token_version, 2)
+
+    def test_guest_session_token_prevents_spoofed_session_id(self):
+        spoofed = self.client.post(
+            "/api/music/player-state",
+            headers={"X-Session-ID": "attacker-guessed-sid"},
+            json={"is_shuffle": True},
+        )
+        self.assertEqual(spoofed.status_code, 401)
+
+        gs_resp = self.client.post("/api/auth/guest-session")
+        self.assertEqual(gs_resp.status_code, 200)
+        gs_data = gs_resp.json()
+        self.assertIn("session_id", gs_data)
+        self.assertIn("guest_token", gs_data)
+
+        ok_state = self.client.post(
+            "/api/music/player-state",
+            headers={
+                "X-Session-ID": gs_data["session_id"],
+                "X-Guest-Token": gs_data["guest_token"],
+            },
+            json={"is_shuffle": True},
+        )
+        self.assertEqual(ok_state.status_code, 200)
+        self.assertTrue(ok_state.json().get("saved"))
 
     def test_download_requires_auth_or_signed_token_and_validates_ssrf(self):
         unauth = self.client.get("/api/music/download?song_id=abc123")
@@ -153,9 +213,14 @@ class AuthRefreshDownloadTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(ok_dl.status_code, 200)
 
     async def test_supabase_asymmetric_rs256_and_hs256_verification(self):
-        # 1. Legacy HS256 Supabase token
+        # 1. Legacy HS256 Supabase token (with verified email & aud)
         hs_token = jwt.encode(
-            {"sub": "supa-uid-123", "email": "listener@example.com"},
+            {
+                "sub": "supa-uid-123",
+                "email": "listener@example.com",
+                "aud": "authenticated",
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+            },
             os.environ["SUPABASE_JWT_SECRET"],
             algorithm="HS256",
         )
@@ -163,11 +228,28 @@ class AuthRefreshDownloadTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(resolved_hs)
         self.assertEqual(resolved_hs.email, "listener@example.com")
 
+        # Unconfirmed Supabase email must be rejected even if sub matches
+        unconfirmed_token = jwt.encode(
+            {
+                "sub": "supa-uid-123",
+                "email": "listener@example.com",
+                "aud": "authenticated",
+            },
+            os.environ["SUPABASE_JWT_SECRET"],
+            algorithm="HS256",
+        )
+        self.assertIsNone(await auth_utils._resolve_user_from_token(unconfirmed_token, self.fake_db))
+
         # 2. Asymmetric RS256 Supabase token via mocked PyJWKClient
         private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         public_key = private_key.public_key()
         rs_token = jwt.encode(
-            {"sub": "supa-uid-123", "email": "listener@example.com"},
+            {
+                "sub": "supa-uid-123",
+                "email": "listener@example.com",
+                "aud": "authenticated",
+                "email_confirmed_at": "2026-01-01T00:00:00Z",
+            },
             private_key,
             algorithm="RS256",
             headers={"kid": "test-kid"},

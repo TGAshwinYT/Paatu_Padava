@@ -246,6 +246,20 @@ class ArtistSanitizer {
       return true;
     }
 
+    // Reject YouTube/uploader channel patterns (e.g. "Timmy (Tamil)", "XYZ Beats", "ABC Vlogs")
+    if (RegExp(
+      r'[\(\[]\s*(tamil|hindi|telugu|malayalam|kannada|punjabi|bengali|marathi|english|official|audio|lyrics|music|topic)\s*[\)\]]',
+      caseSensitive: false,
+    ).hasMatch(rawName)) {
+      return false;
+    }
+    if (RegExp(
+      r'\b(beats|creations|jukebox|mashups?|vlogs?|editions?|karaoke|studios?|ringtones?|lofi|lo-fi|status|bgm)\b',
+      caseSensitive: false,
+    ).hasMatch(rawName)) {
+      return false;
+    }
+
     // 1. Check Record Label match
     for (final label in _recordLabels) {
       if (rawName == label || rawName.contains(label)) return false;
@@ -296,15 +310,53 @@ class ArtistSanitizer {
   static bool isPlaceholderImage(String? url) {
     if (url == null || url.trim().isEmpty) return true;
     final lower = url.toLowerCase().trim();
+    final path = (Uri.tryParse(lower)?.path ?? lower.split('?').first.split('#').first);
     return lower.contains('default_artist') ||
+        lower.contains('default-artist') ||
+        lower.contains('artist_default') ||
+        lower.contains('artist-default') ||
         lower.contains('default_album') ||
+        lower.contains('default-album') ||
+        lower.contains('default_film') ||
+        lower.contains('default-film') ||
+        lower.contains('video_default') ||
+        lower.contains('video-default') ||
+        lower.contains('profile_default') ||
+        lower.contains('default_user') ||
         lower.contains('placeholder') ||
         lower.contains('no_image') ||
         lower.contains('camera') ||
         lower.contains('mic_placeholder') ||
         lower.contains('/_artists/') ||
-        lower.endsWith('/artist.jpg') ||
-        lower.endsWith('/artist.png');
+        path.endsWith('/artist.jpg') ||
+        path.endsWith('/artist.png') ||
+        path.endsWith('.svg');
+  }
+
+  /// Checks whether [url] is a genuine artist portrait (non-placeholder and not a song/album cover).
+  static bool isRealArtistPortrait(String? url) {
+    if (isPlaceholderImage(url)) return false;
+    final lower = url!.toLowerCase().trim();
+    if (lower.contains('/albums/') || lower.contains('/songs/')) return false;
+    return true;
+  }
+
+  /// Validates an artist entry from search/feeds: requires genuine artist name AND
+  /// either a real portrait image or explicit verification.
+  static bool isVerifiedOrGenuineArtistEntry(
+    Map<dynamic, dynamic> candidate, {
+    bool isKnownVerified = false,
+  }) {
+    final name = (candidate['name'] ?? candidate['title'] ?? '').toString().trim();
+    if (!isGenuineArtist(candidate)) return false;
+    if (isKnownVerified ||
+        candidate['isVerified'] == true ||
+        candidate['is_verified'] == true ||
+        _canonicalArtistMap.containsKey(name.toLowerCase())) {
+      return true;
+    }
+    final img = (candidate['image'] ?? candidate['cover_url'] ?? '').toString();
+    return isRealArtistPortrait(img);
   }
 
   /// Checks if a string is a known record label or channel name

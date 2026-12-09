@@ -34,7 +34,13 @@ class SearchFilterEngine {
       }
 
       final img = item['image']?.toString();
-      final hasRealImage = !ArtistSanitizer.isPlaceholderImage(img) || SongRepository.isArtistVerified(name);
+      final isVerified = SongRepository.isArtistVerified(name) ||
+          item['isVerified'] == true ||
+          item['is_verified'] == true;
+      final hasRealImage = ArtistSanitizer.isRealArtistPortrait(img);
+
+      // Purge unverified profiles/channels with generic mic/camera placeholders from Search
+      if (!isVerified && !hasRealImage) continue;
 
       filtered.add({
         ...item,

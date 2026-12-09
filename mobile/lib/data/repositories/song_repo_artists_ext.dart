@@ -4,45 +4,53 @@ Future<List<Map<String, dynamic>>> _getPopularArtistsImpl({required String langu
   final isTamil = language.toLowerCase().trim() == 'tamil';
 
   try {
-    final rawArtists = await SaavnClient.searchArtists('Top $language Artists', limit: 16, language: language);
+    // Extract genuine popular artists from live trending songs instead of keyword-searching
+    // "Top <Language> Artists" (which returns random uploaders with the language name).
+    final trendingSongs = await SaavnClient.getTrending(language: language);
+    final Map<String, String> candidateArtistIds = {};
+    final List<String> orderedCandidates = [];
+
+    for (final s in trendingSongs) {
+      for (final genuineName in ArtistSanitizer.extractAllGenuineArtists(s.artist)) {
+        final norm = SongRepository.normalizeArtist(genuineName);
+        if (norm.isEmpty || candidateArtistIds.containsKey(norm)) continue;
+        final dummySong = Song(id: '', title: genuineName, artist: genuineName, album: '', coverUrl: '');
+        if (SongRepository.isLanguageMismatch(dummySong, language)) continue;
+        candidateArtistIds[norm] = s.artistId ?? '';
+        orderedCandidates.add(genuineName);
+        if (orderedCandidates.length >= 16) break;
+      }
+      if (orderedCandidates.length >= 16) break;
+    }
+
     final List<Map<String, dynamic>> enriched = [];
+    final avatarFutures = orderedCandidates.map((rawName) async {
+      final name = Song.sanitize(rawName);
+      if (!ArtistSanitizer.isGenuineArtist(name)) return null;
 
-    for (final artist in rawArtists) {
-      if (!SaavnClient.isGenuineMusicArtist(artist)) continue;
-      final name = Song.sanitize(artist['name']?.toString() ?? 'Artist');
-
-      // Reject artists with mismatched scripts against target language
-      final dummySong = Song(id: '', title: name, artist: name, album: '', coverUrl: '');
-      if (SongRepository.isLanguageMismatch(dummySong, language)) continue;
-
-      String img = artist['image']?.toString() ?? '';
-
-      // Check verified high-res avatar map first
-      final vAvatar = SongRepository.getVerifiedAvatar(name);
-      if (vAvatar.isNotEmpty) {
-        img = vAvatar;
-      } else if (img.contains('50x50') || img.contains('150x150')) {
-        img = img.replaceAll('50x50', '500x500').replaceAll('150x150', '500x500');
+      String img = SongRepository.getVerifiedAvatar(name);
+      if (img.isEmpty) {
+        try {
+          img = (await SaavnClient.getArtistImage(name)
+                  .timeout(const Duration(seconds: 3), onTimeout: () => null)) ??
+              '';
+        } catch (e) {
+          AppLogger.debug('SongRepository', 'getArtistImage notice for "$name": $e');
+        }
       }
-
-      // Never use a song's cover image as an artist profile image
-      final isSongCover = img.contains('/albums/') ||
-          img.contains('/songs/') ||
-          (img.contains('c.saavncdn.com') && !img.contains('/artists/'));
-      if (isSongCover) {
-        img = vAvatar;
+      if (!ArtistSanitizer.isRealArtistPortrait(img) && !SongRepository.isArtistVerified(name)) {
+        return null;
       }
-
-      // Filter out generic placeholder images with camera or mic icons
-      if (ArtistSanitizer.isPlaceholderImage(img) && !SongRepository.isArtistVerified(name)) {
-        continue;
-      }
-
-      enriched.add({
-        'id': artist['id']?.toString() ?? '',
+      final norm = SongRepository.normalizeArtist(name);
+      return {
+        'id': candidateArtistIds[norm]?.isNotEmpty == true ? candidateArtistIds[norm]! : 'art_$norm',
         'name': name,
         'image': img,
-      });
+      };
+    });
+
+    for (final entry in await Future.wait(avatarFutures)) {
+      if (entry != null) enriched.add(entry);
     }
 
     // When Tamil is selected, ensure all 7 core Tamil artist seeds are present

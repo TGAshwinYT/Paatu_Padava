@@ -448,9 +448,12 @@ class HomeFeedProvider extends ChangeNotifier {
     final normLang = language.toLowerCase().trim();
     var filtered = List<Map<String, dynamic>>.from(rawList);
 
-    // Filter artists with mismatched scripts against target language
+    // Filter out non-genuine channels/labels and mismatched scripts
     filtered = filtered.where((a) {
       final name = a['name']?.toString() ?? '';
+      if (!ArtistSanitizer.isGenuineArtist(a) || !ArtistSanitizer.isGenuineArtist(name)) {
+        return false;
+      }
       final dummySong = Song(id: '', title: name, artist: name, album: '', coverUrl: '');
       return !SongRepository.isLanguageMismatch(dummySong, normLang);
     }).toList();
@@ -507,7 +510,15 @@ class HomeFeedProvider extends ChangeNotifier {
       };
     }));
 
-    return enriched;
+    // Drop any unverified artist that still lacks a real portrait (prevents mic/camera icons)
+    return enriched.where((art) {
+      final name = art['name']?.toString() ?? '';
+      final img = art['image']?.toString() ?? '';
+      return ArtistSanitizer.isVerifiedOrGenuineArtistEntry(
+        {'name': name, 'image': img, ...art},
+        isKnownVerified: SongRepository.isArtistVerified(name),
+      );
+    }).toList();
   }
 
   /// Loads feed applying Stale-While-Revalidate (SWR):

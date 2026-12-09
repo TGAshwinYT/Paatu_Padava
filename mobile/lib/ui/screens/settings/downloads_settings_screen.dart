@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
-import '../../../platform/desktop_bootstrap.dart';
 import '../../../services/storage/settings_manager.dart';
 import '../../../services/storage/download_manager.dart';
+import '../../widgets/desktop/desktop_shell_scope.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/settings/desktop_download_path_card.dart';
 
@@ -222,7 +222,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
               const SizedBox(height: 20),
               _buildSmartDownloadsSection(),
               const SizedBox(height: 20),
-              DesktopBootstrap.isDesktop
+              DesktopShellScope.maybeOf(context) != null
                   ? const DesktopDownloadPathCard()
                   : _buildStorageLocationSection(),
               const SizedBox(height: 20),

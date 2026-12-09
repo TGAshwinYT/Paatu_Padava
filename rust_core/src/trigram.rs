@@ -251,19 +251,26 @@ impl SearchIndex {
                 self.trigrams.entry(gram).or_default().push(idx);
             }
 
-            for raw_tok in text.split(|c: char| !c.is_alphanumeric()) {
-                let clean = raw_tok.trim();
-                if clean.chars().count() < 3 {
-                    continue;
-                }
-                let lower = normalize_text(clean);
-                if lower.chars().count() < 3 {
-                    continue;
-                }
-                if self.word_set.insert(lower.clone()) {
-                    self.word_casing.insert(lower.clone(), clean.to_string());
-                    for del in generate_word_deletes(&lower, 2) {
-                        self.word_deletes.entry(del).or_default().push(lower.clone());
+            for raw_tok in text.split_whitespace() {
+                let clean = raw_tok.trim_matches(|c: char| !c.is_alphanumeric() && !('\u{0900}'..='\u{0DFF}').contains(&c));
+                let norm_chunk = normalize_text(raw_tok);
+                for lower in norm_chunk.split_whitespace() {
+                    if lower.chars().count() < 3 {
+                        continue;
+                    }
+                    if self.word_set.insert(lower.to_string()) {
+                        let casing = if clean.chars().count() >= 3 && normalize_text(clean) == lower {
+                            clean.to_string()
+                        } else {
+                            lower.to_string()
+                        };
+                        self.word_casing.insert(lower.to_string(), casing);
+                        for del in generate_word_deletes(lower, 2) {
+                            self.word_deletes
+                                .entry(del)
+                                .or_default()
+                                .push(lower.to_string());
+                        }
                     }
                 }
             }
@@ -412,6 +419,7 @@ impl SearchIndex {
                 }
             }
 
+            let tok_first = norm_tok.chars().next();
             let mut best: Option<(&str, usize, f64)> = None;
             for cand in candidates {
                 let cand_len = cand.chars().count();
@@ -424,13 +432,20 @@ impl SearchIndex {
                     continue;
                 }
                 let jw = scratch.jaro_winkler(&norm_tok, cand);
-                if jw < 0.72 {
+                let min_jw = if dist >= 2 { 0.82 } else { 0.72 };
+                if jw < min_jw {
+                    continue;
+                }
+                if dist >= 2 && char_len <= 7 && cand.chars().next() != tok_first {
                     continue;
                 }
                 let replace = match best {
                     None => true,
-                    Some((_, best_dist, best_jw)) => {
-                        dist < best_dist || (dist == best_dist && jw > best_jw)
+                    Some((best_cand, best_dist, best_jw)) => {
+                        dist < best_dist
+                            || (dist == best_dist
+                                && (jw > best_jw + 1e-9
+                                    || ((jw - best_jw).abs() <= 1e-9 && cand < best_cand)))
                     }
                 };
                 if replace {
@@ -617,5 +632,47 @@ mod tests {
         let hit = idx.correct_query_words("anirudh hukm").expect("should correct");
         assert_eq!(hit.id, "anirudh hukum");
         assert!(hit.score >= 0.78);
+    }
+
+    #[test]
+    fn correct_query_words_preserves_tamil_combining_marks_and_pulli() {
+        let mut idx = SearchIndex::new();
+        idx.rebuild(vec![
+            ("t1".into(), "காதல் பாடல் தொகுப்பு".into(), 1.0),
+            ("t2".into(), "பொன்னியின் செல்வன்".into(), 1.0),
+        ]);
+        // Typo missing one pulli/char in தொகுப்பு ("தொகுபு") should correct cleanly without stripping pulli from காதல்/பாடல்
+        let hit = idx
+            .correct_query_words("காதல் பாடல் தொகுபு")
+            .expect("should correct Tamil word without shattering pulli marks");
+        assert_eq!(hit.id, "காதல் பாடல் தொகுப்பு");
+
+        // Exact valid Tamil query must not be modified
+        assert!(idx.correct_query_words("காதல் பாடல் தொகுப்பு").is_none());
+    }
+
+    #[test]
+    fn correct_query_words_does_not_rewrite_unknown_paadal_to_kaadhal() {
+        let mut idx = SearchIndex::new();
+        idx.rebuild(vec![
+            ("a1".into(), "Anirudh Ravichander".into(), 1.0),
+            ("s1".into(), "Kaadhal Enbathu".into(), 1.0),
+        ]);
+        let hit = idx.correct_query_words("anirudh paadal");
+        assert!(hit.is_none(), "valid unknown word 'paadal' must not become 'kaadhal': {hit:?}");
+    }
+
+    #[test]
+    fn correct_query_words_tie_breaking_is_deterministic() {
+        let mut idx = SearchIndex::new();
+        idx.rebuild(vec![
+            ("a1".into(), "Anirudh Ravichander".into(), 1.0),
+            ("s1".into(), "Malar".into(), 1.0),
+            ("s2".into(), "Kalar".into(), 1.0),
+        ]);
+        let first = idx.correct_query_words("anirudh palar").map(|h| h.id);
+        for _ in 0..10 {
+            assert_eq!(idx.correct_query_words("anirudh palar").map(|h| h.id), first);
+        }
     }
 }

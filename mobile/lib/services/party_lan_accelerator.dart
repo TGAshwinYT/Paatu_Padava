@@ -21,7 +21,9 @@ class LanJoinerPeer {
 /// Direct Local Wi-Fi (LAN) Socket Transport (< 2ms latency) with subnet broadcast & direct unicast.
 class PartyLanAccelerator {
   static const int defaultPort = 45454;
-  static const int maxClockSkewMs = 30000;
+  static const int maxClockSkewMs = 10000;
+  static const int _maxSeenSignatures = 512;
+  static final LinkedHashSet<String> _seenPacketSigs = LinkedHashSet<String>();
   static RawDatagramSocket? _socket;
   static Timer? _hostBeaconTimer;
   static Timer? _joinerProbeTimer;
@@ -51,6 +53,18 @@ class PartyLanAccelerator {
 
   /// Returns active non-loopback local IPv4 addresses
   static Future<List<String>> getLocalIpAddresses() => _getLocalIpAddressesImpl();
+
+  static bool isReplaySignature(String sig) {
+    if (_seenPacketSigs.contains(sig)) return true;
+    _seenPacketSigs.add(sig);
+    while (_seenPacketSigs.length > _maxSeenSignatures) {
+      _seenPacketSigs.remove(_seenPacketSigs.first);
+    }
+    return false;
+  }
+
+  @visibleForTesting
+  static void clearReplayCacheForTest() => _seenPacketSigs.clear();
 
   /// Registers a known peer LAN address from cloud handshake
   /// (Does not activate LAN flag until a verified UDP packet arrives)
@@ -381,6 +395,7 @@ class PartyLanAccelerator {
     _selfClientId = null;
     _roomToken = null;
     _isHost = false;
+    _seenPacketSigs.clear();
     _lastLanActivityEpochMs = 0;
     _registeredJoiners.clear();
     isLanActiveNotifier.value = false;

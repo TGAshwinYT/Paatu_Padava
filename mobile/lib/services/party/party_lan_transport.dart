@@ -120,8 +120,7 @@ String _encodeLanPacketImpl(String event, Map<String, dynamic> payload) {
     'event': event,
     'payload': payload,
   };
-  if (event != 'host_beacon' &&
-      PartyLanAccelerator._roomToken != null &&
+  if (PartyLanAccelerator._roomToken != null &&
       PartyLanAccelerator._roomToken!.isNotEmpty) {
     final ts = DateTime.now().millisecondsSinceEpoch;
     packet['ts'] = ts;
@@ -151,6 +150,13 @@ void _handleIncomingDatagramImpl(Datagram datagram) {
     }
 
     final event = json['event']?.toString() ?? '';
+    if (event != 'host_beacon') {
+      final sig = json['sig']?.toString();
+      if (sig == null || PartyLanAccelerator.isReplaySignature(sig)) {
+        return;
+      }
+    }
+
     final payload = Map<String, dynamic>.from(json['payload'] as Map);
 
     if (event == 'host_beacon' && !PartyLanAccelerator._isHost) {

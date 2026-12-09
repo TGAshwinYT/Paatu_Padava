@@ -198,9 +198,33 @@ class HomeFeedProvider extends ChangeNotifier {
 
   String get homeFilter => _state.homeFilter;
 
+  /// Current time-of-day phase used to adapt Home section copy and session picks.
+  String get timeOfDayPhase {
+    final hour = DateTime.now().hour;
+    if (hour >= 5 && hour < 12) return 'morning';
+    if (hour >= 12 && hour < 17) return 'afternoon';
+    if (hour >= 17 && hour < 22) return 'evening';
+    return 'night';
+  }
+
+  /// Contextual subtitle for the "Start listening" session carousel.
+  String get timeOfDaySubtitle {
+    switch (timeOfDayPhase) {
+      case 'morning':
+        return 'Fresh morning picks based on your tastes';
+      case 'afternoon':
+        return 'Afternoon flow tuned to your listening';
+      case 'evening':
+        return 'Evening unwind based on your tastes';
+      default:
+        return 'Late night session for your tastes';
+    }
+  }
+
   void setHomeFilter(String filter) {
-    if (_state.homeFilter == filter) return;
-    _state = _state.copyWith(homeFilter: filter);
+    final normalized = filter == 'moods' ? 'all' : filter;
+    if (_state.homeFilter == normalized) return;
+    _state = _state.copyWith(homeFilter: normalized);
     notifyListeners();
   }
 

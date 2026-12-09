@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import logging
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import JSONResponse
@@ -14,7 +15,7 @@ from connection import get_db
 from graph import recommendation_graph
 from limiter_config import limiter
 import models
-from services import youtube
+from services import saavn, youtube
 from services.recommender import (
     canonical_title,
     extract_language_from_title,
@@ -196,6 +197,10 @@ async def get_album_details(album_id: str):
         )
 
 
+_VOCAB_CACHE: dict = {"expires_at": 0.0, "cap": 0, "version": "", "entries": []}
+_VOCAB_CACHE_TTL_SEC = 1800.0
+
+
 @search_router.get("/vocabulary")
 @limiter.limit("20/minute")
 async def get_search_vocabulary(
@@ -205,64 +210,182 @@ async def get_search_vocabulary(
 ):
     """
     Return a compact, weight-sorted vocabulary of song titles, artist names,
-    and album/movie names backed by catalog delta + DB history, with ETag caching.
+    and album/movie names backed by live JioSaavn trending + DB catalog/history + delta, with ETag caching.
     """
     from routers.music import get_catalog_delta
 
-    entries = []
-    seen = set()
     cap = max(100, min(limit, 100000))
+    now = time.monotonic()
+    if (
+        _VOCAB_CACHE["entries"]
+        and _VOCAB_CACHE["cap"] == cap
+        and now < _VOCAB_CACHE["expires_at"]
+    ):
+        digest = _VOCAB_CACHE["version"]
+        trimmed = _VOCAB_CACHE["entries"]
+    else:
+        entries = []
+        seen = set()
 
-    def add_entry(eid: str, text: str, etype: str, weight: float, subtitle: str = ""):
-        clean = str(text or "").strip()
-        if not clean or len(entries) >= cap:
-            return
-        key = (etype, clean.lower())
-        if key in seen:
-            return
-        seen.add(key)
-        item = {"id": eid or f"{etype}:{clean}", "text": clean, "type": etype, "weight": weight}
-        if subtitle:
-            item["subtitle"] = subtitle
-        entries.append(item)
+        def add_entry(eid: str, text: str, etype: str, weight: float, subtitle: str = ""):
+            clean = str(text or "").strip()
+            if not clean or len(entries) >= cap:
+                return
+            key = (etype, clean.lower())
+            if key in seen:
+                return
+            seen.add(key)
+            item = {"id": eid or f"{etype}:{clean}", "text": clean, "type": etype, "weight": weight}
+            if subtitle:
+                item["subtitle"] = subtitle
+            entries.append(item)
 
-    try:
-        delta = await get_catalog_delta(since=0)
-        for m in delta.get("movies", []):
-            title = str(m.get("title", "")).strip()
-            composer = str(m.get("composer", "")).strip()
-            add_entry(str(m.get("id", "")), title, "movie", 1.25, composer)
-            for art in composer.split(","):
-                add_entry(f"artist:{art.strip()}", art.strip(), "artist", 1.3, "Composer")
-        for s in delta.get("songs", []):
-            sid = str(s.get("id", ""))
-            title = str(s.get("title", "")).strip()
-            singers = str(s.get("singers") or s.get("composer") or "").strip()
-            movie = str(s.get("movie_title") or "").strip()
-            add_entry(sid, title, "song", 1.1, singers)
-            for art in singers.split(","):
-                add_entry(f"artist:{art.strip()}", art.strip(), "artist", 1.3, "Artist")
-            if movie:
-                add_entry(f"movie:{movie}", movie, "movie", 1.2)
-    except Exception as e:
-        logger.warning("Vocabulary catalog delta notice: %s", e)
-
-    try:
-        stmt = (
-            select(models.SearchClickHistory.song_id, models.SearchClickHistory.title, models.SearchClickHistory.artist)
-            .limit(min(5000, cap))
-        )
-        rows = (await db.execute(stmt)).all()
-        for sid, title, artist in rows:
-            add_entry(str(sid or ""), str(title or ""), "song", 1.0, str(artist or ""))
+        def add_song_row(sid: str, title: str, artist: str, album: str = "", weight: float = 1.0):
+            add_entry(sid, title, "song", weight, artist)
             for art in str(artist or "").split(","):
-                add_entry(f"artist:{art.strip()}", art.strip(), "artist", 1.25, "Artist")
-    except Exception as e:
-        logger.debug("Vocabulary DB history skipped: %s", e)
+                art_clean = art.strip()
+                if art_clean:
+                    add_entry(f"artist:{art_clean}", art_clean, "artist", max(weight, 1.2), "Artist")
+            if album:
+                add_entry(f"movie:{album}", album, "movie", max(weight, 1.15))
 
-    entries.sort(key=lambda x: (-float(x.get("weight", 1.0)), x.get("text", "").lower()))
-    trimmed = entries[:cap]
-    digest = hashlib.sha256(json.dumps(trimmed, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        # 1. Catalog delta seed
+        try:
+            delta = await get_catalog_delta(since=0)
+            for m in delta.get("movies", []):
+                title = str(m.get("title", "")).strip()
+                composer = str(m.get("composer", "")).strip()
+                add_entry(str(m.get("id", "")), title, "movie", 1.25, composer)
+                for art in composer.split(","):
+                    add_entry(f"artist:{art.strip()}", art.strip(), "artist", 1.3, "Composer")
+            for s in delta.get("songs", []):
+                add_song_row(
+                    str(s.get("id", "")),
+                    str(s.get("title", "")),
+                    str(s.get("singers") or s.get("composer") or ""),
+                    str(s.get("movie_title") or ""),
+                    weight=1.15,
+                )
+        except Exception as e:
+            logger.warning("Vocabulary catalog delta notice: %s", e)
+
+        # 2. Live JioSaavn multi-language top-hits catalog seed
+        try:
+            seed_queries = [
+                ("tamil hits", "tamil"),
+                ("anirudh", "tamil"),
+                ("ar rahman", "tamil"),
+                ("ilaiyaraaja", "tamil"),
+                ("hindi hits", "hindi"),
+                ("arijit singh", "hindi"),
+                ("telugu hits", "telugu"),
+                ("malayalam hits", "malayalam"),
+                ("kannada hits", "kannada"),
+                ("english hits", "english"),
+            ]
+            batches = await asyncio.wait_for(
+                asyncio.gather(
+                    *(
+                        saavn.search_saavn_direct(q, limit=40, language=lang)
+                        for q, lang in seed_queries
+                    ),
+                    return_exceptions=True,
+                ),
+                timeout=4.0,
+            )
+            for batch in batches:
+                if not isinstance(batch, list):
+                    continue
+                for s in batch:
+                    if not isinstance(s, dict):
+                        continue
+                    add_song_row(
+                        str(s.get("id", "")),
+                        str(s.get("title", "")),
+                        str(s.get("artist") or s.get("singers") or ""),
+                        str(s.get("album") or ""),
+                        weight=1.2,
+                    )
+        except Exception as e:
+            logger.debug("Vocabulary live Saavn seed skipped: %s", e)
+
+        # 3. Real persisted DB tables (SearchClickHistory, ListeningHistory, LikedSong, PlaylistTrack, Artist)
+        db_queries = [
+            (
+                select(
+                    models.SearchClickHistory.yt_video_id,
+                    models.SearchClickHistory.title,
+                    models.SearchClickHistory.artist,
+                ).limit(min(5000, cap)),
+                1.1,
+                False,
+            ),
+            (
+                select(
+                    models.ListeningHistory.yt_video_id,
+                    models.ListeningHistory.title,
+                    models.ListeningHistory.artist,
+                ).limit(min(5000, cap)),
+                1.05,
+                False,
+            ),
+            (
+                select(
+                    models.LikedSong.yt_video_id,
+                    models.LikedSong.title,
+                    models.LikedSong.artist,
+                ).limit(min(5000, cap)),
+                1.15,
+                False,
+            ),
+            (
+                select(
+                    models.PlaylistTrack.track_id,
+                    models.PlaylistTrack.title,
+                    models.PlaylistTrack.artist,
+                    models.PlaylistTrack.album,
+                ).limit(min(5000, cap)),
+                1.1,
+                True,
+            ),
+        ]
+        for stmt, weight, has_album in db_queries:
+            if len(entries) >= cap:
+                break
+            try:
+                rows = (await db.execute(stmt)).all()
+                for row in rows:
+                    if has_album:
+                        sid, title, artist, album = row
+                        add_song_row(str(sid or ""), str(title or ""), str(artist or ""), str(album or ""), weight=weight)
+                    else:
+                        sid, title, artist = row
+                        add_song_row(str(sid or ""), str(title or ""), str(artist or ""), weight=weight)
+            except Exception as e:
+                logger.debug("Vocabulary DB query skipped: %s", e)
+
+        try:
+            if len(entries) < cap:
+                artist_rows = (
+                    await db.execute(select(models.Artist.id, models.Artist.name).limit(min(2000, cap)))
+                ).all()
+                for aid, name in artist_rows:
+                    add_entry(str(aid or ""), str(name or ""), "artist", 1.25, "Artist")
+        except Exception as e:
+            logger.debug("Vocabulary DB artists skipped: %s", e)
+
+        entries.sort(key=lambda x: (-float(x.get("weight", 1.0)), x.get("text", "").lower()))
+        trimmed = entries[:cap]
+        digest = hashlib.sha256(json.dumps(trimmed, sort_keys=True).encode("utf-8")).hexdigest()[:16]
+        _VOCAB_CACHE.update(
+            {
+                "expires_at": now + _VOCAB_CACHE_TTL_SEC,
+                "cap": cap,
+                "version": digest,
+                "entries": trimmed,
+            }
+        )
+
     etag = f'"{digest}"'
     headers = {"ETag": etag, "Cache-Control": "public, max-age=3600"}
 

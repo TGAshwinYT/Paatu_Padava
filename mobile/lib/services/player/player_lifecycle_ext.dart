@@ -89,7 +89,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
             usage: AndroidAudioUsage.media,
           ),
           androidAudioFocusGainType: AndroidAudioFocusGainType.gain,
-          androidWillPauseWhenDucked: true,
+          androidWillPauseWhenDucked: false,
         ),
       );
       _becomingNoisySub = session.becomingNoisyEventStream.listen((_) async {
@@ -102,7 +102,8 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
         if (event.begin) {
           switch (event.type) {
             case AudioInterruptionType.duck:
-              await _player.setVolume((userVolume * 0.2).clamp(0.0, 1.0));
+              final baseVolume = _queueHandler.getEffectiveVolumeForSong(currentSong);
+              await _fadeVolumeTo((baseVolume * 0.22).clamp(0.0, 1.0), duration: const Duration(milliseconds: 180));
               break;
             case AudioInterruptionType.pause:
             case AudioInterruptionType.unknown:
@@ -113,7 +114,8 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
         } else {
           switch (event.type) {
             case AudioInterruptionType.duck:
-              await applyVolumeNormalization();
+              final restoreVolume = _queueHandler.getEffectiveVolumeForSong(currentSong);
+              await _fadeVolumeTo(restoreVolume, duration: const Duration(milliseconds: 320));
               break;
             case AudioInterruptionType.pause:
             case AudioInterruptionType.unknown:
@@ -147,7 +149,57 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
     }
   }
 
+  Future<void> _fadeVolumeTo(
+    double targetVolume, {
+    Duration duration = const Duration(milliseconds: 220),
+    int steps = 8,
+  }) async {
+    _duckFadeTimer?.cancel();
+    final token = ++_duckFadeToken;
+    final clampedTarget = targetVolume.clamp(0.0, 1.0);
+    final startVolume = _player.volume.clamp(0.0, 1.0);
+    if (steps <= 1 || (startVolume - clampedTarget).abs() < 0.01) {
+      try {
+        await _player.setVolume(clampedTarget);
+      } catch (e) {
+        AppLogger.debug('PlayerHandler', 'Volume fade skipped: $e');
+      }
+      return;
+    }
+
+    final stepMs = (duration.inMilliseconds / steps).round().clamp(16, 100);
+    final completer = Completer<void>();
+    int currentStep = 0;
+
+    _duckFadeTimer = Timer.periodic(Duration(milliseconds: stepMs), (timer) async {
+      if (token != _duckFadeToken) {
+        timer.cancel();
+        if (!completer.isCompleted) completer.complete();
+        return;
+      }
+      currentStep++;
+      final t = (currentStep / steps).clamp(0.0, 1.0);
+      final nextVolume = (startVolume + (clampedTarget - startVolume) * t).clamp(0.0, 1.0);
+      try {
+        await _player.setVolume(nextVolume);
+      } catch (e) {
+        AppLogger.debug('PlayerHandler', 'Volume fade step error: $e');
+        timer.cancel();
+        if (!completer.isCompleted) completer.complete();
+        return;
+      }
+      if (currentStep >= steps) {
+        timer.cancel();
+        if (!completer.isCompleted) completer.complete();
+      }
+    });
+
+    await completer.future;
+  }
+
   Future<void> _disposeImpl() async {
+    _duckFadeToken++;
+    _duckFadeTimer?.cancel();
     _lyricsDebounceTimer?.cancel();
     _becomingNoisySub?.cancel();
     _interruptionSub?.cancel();

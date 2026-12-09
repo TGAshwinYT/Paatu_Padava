@@ -381,5 +381,25 @@ void main() {
       expect(matches.first.id, 'art_ani');
       expect(matches.first.weight, 1.3);
     });
+
+    test('Tamil word correction preserves pulli combining marks and does not rewrite paadal', () async {
+      await FuzzyEngineRouter.init();
+      FuzzyEngineRouter.rebuildIndex(const [
+        'காதல் பாடல் தொகுப்பு',
+        'Kaadhal Enbathu',
+        'Anirudh Ravichander',
+      ]);
+      // Allow background Rust index sync to complete
+      await FuzzyEngineRouter.flushPendingSyncForTest();
+
+      if (FuzzyEngineRouter.isRustSearchReady) {
+        final tamilHit = FuzzyEngineRouter.correctQueryWords('காதல் பாடல் தொகுபு');
+        expect(tamilHit, isNotNull);
+        expect(tamilHit!.id, 'காதல் பாடல் தொகுப்பு');
+
+        final unknownHit = FuzzyEngineRouter.correctQueryWords('anirudh paadal');
+        expect(unknownHit?.id.toLowerCase(), isNot('anirudh kaadhal'));
+      }
+    });
   });
 }

@@ -1,4 +1,5 @@
 use std::slice;
+use std::sync::Mutex;
 use jni::objects::{JByteBuffer, JClass, JFloatArray};
 use jni::sys::{jfloat, jint, jlong};
 use jni::JNIEnv;
@@ -11,7 +12,7 @@ pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativ
     _cls: JClass,
     sample_rate: jint,
 ) -> jlong {
-    let pipeline = Box::new(DspPipeline::new(sample_rate.max(8000) as u32));
+    let pipeline = Box::new(Mutex::new(DspPipeline::new(sample_rate.max(8000) as u32)));
     Box::into_raw(pipeline) as jlong
 }
 
@@ -23,7 +24,7 @@ pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativ
 ) {
     if handle != 0 {
         unsafe {
-            drop(Box::from_raw(handle as *mut DspPipeline));
+            drop(Box::from_raw(handle as *mut Mutex<DspPipeline>));
         }
     }
 }
@@ -38,8 +39,10 @@ pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativ
     if handle == 0 {
         return;
     }
-    let pipeline = unsafe { &mut *(handle as *mut DspPipeline) };
-    pipeline.set_karaoke_strength(strength.clamp(0.0, 1.0));
+    let mutex = unsafe { &*(handle as *const Mutex<DspPipeline>) };
+    if let Ok(mut pipeline) = mutex.lock() {
+        pipeline.set_karaoke_strength(strength.clamp(0.0, 1.0));
+    }
 }
 
 #[no_mangle]
@@ -58,8 +61,10 @@ pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativ
         return;
     }
     if env.get_float_array_region(&gains, 0, &mut buf[..len]).is_ok() {
-        let pipeline = unsafe { &mut *(handle as *mut DspPipeline) };
-        pipeline.set_eq_gains(&buf[..len]);
+        let mutex = unsafe { &*(handle as *const Mutex<DspPipeline>) };
+        if let Ok(mut pipeline) = mutex.lock() {
+            pipeline.set_eq_gains(&buf[..len]);
+        }
     }
 }
 
@@ -87,7 +92,11 @@ pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativ
         return;
     }
 
-    let pipeline = unsafe { &mut *(handle as *mut DspPipeline) };
+    let mutex = unsafe { &*(handle as *const Mutex<DspPipeline>) };
+    let mut pipeline = match mutex.lock() {
+        Ok(guard) => guard,
+        Err(_) => return,
+    };
     let pcm_bytes = unsafe { slice::from_raw_parts_mut(ptr, frame_samples * 2) };
 
     // Process in fixed 512-sample stack chunks with zero heap allocations

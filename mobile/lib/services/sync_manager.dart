@@ -179,12 +179,45 @@ class SyncManager {
     }
 
     final localPlaylists = PlaylistManager.getAccountPlaylists();
+    final toPushToCloud = <UserPlaylist>[];
+    final reconciled = reconcileLocalAndRemotePlaylists(
+      remoteMap: reconciledMap,
+      localPlaylists: localPlaylists,
+      userId: supaUser.id,
+      onNeedsCloudPush: toPushToCloud.add,
+      onTrackMissingOnCloud: (playlistId, track) {
+        unawaited(addSongToPlaylist(playlistId, track));
+      },
+    );
+    for (final pl in toPushToCloud) {
+      await pushPlaylistToCloud(pl, supaUser.id);
+    }
+
+    await PlaylistManager.replaceAccountPlaylists(reconciled);
+  }
+
+  /// Reconciles remote Supabase playlists with local Hive playlists without dropping
+  /// unsynced local playlists (including legacy/offline playlists with null ownerId).
+  @visibleForTesting
+  static List<UserPlaylist> reconcileLocalAndRemotePlaylists({
+    required Map<String, UserPlaylist> remoteMap,
+    required List<UserPlaylist> localPlaylists,
+    required String userId,
+    void Function(UserPlaylist playlist)? onNeedsCloudPush,
+    void Function(String playlistId, Song track)? onTrackMissingOnCloud,
+  }) {
+    final reconciledMap = Map<String, UserPlaylist>.from(remoteMap);
+
     for (final local in localPlaylists) {
       if (!reconciledMap.containsKey(local.id)) {
-        // Only preserve/sync playlists explicitly owned by this account (never guest playlists)
-        if (local.ownerId == supaUser.id) {
-          await pushPlaylistToCloud(local, supaUser.id);
-          reconciledMap[local.id] = local;
+        final ownedByUserOrUnsynced =
+            local.ownerId == null || local.ownerId!.isEmpty || local.ownerId == userId;
+        if (ownedByUserOrUnsynced) {
+          final normalized = (local.ownerId == userId)
+              ? local
+              : local.copyWith(ownerId: userId);
+          onNeedsCloudPush?.call(normalized);
+          reconciledMap[local.id] = normalized;
         }
       } else {
         final remotePl = reconciledMap[local.id]!;
@@ -192,7 +225,7 @@ class SyncManager {
 
         final missingOnCloud = local.tracks.where((t) => !remoteTrackIds.contains(t.id)).toList();
         for (final track in missingOnCloud) {
-          unawaited(addSongToPlaylist(local.id, track));
+          onTrackMissingOnCloud?.call(local.id, track);
         }
 
         final mergedTracks = List<Song>.from(remotePl.tracks);
@@ -209,7 +242,7 @@ class SyncManager {
           tracks: mergedTracks,
           isCollaborative: remotePl.isCollaborative || local.isCollaborative,
           inviteCode: remotePl.inviteCode ?? local.inviteCode,
-          ownerId: remotePl.ownerId ?? local.ownerId,
+          ownerId: remotePl.ownerId ?? local.ownerId ?? userId,
           isBlend: local.isBlend || remotePl.isBlend,
           blendPartnerName: local.blendPartnerName ?? remotePl.blendPartnerName,
           tasteMatchScore: local.tasteMatchScore ?? remotePl.tasteMatchScore,
@@ -217,7 +250,7 @@ class SyncManager {
       }
     }
 
-    await PlaylistManager.replaceAccountPlaylists(reconciledMap.values.toList());
+    return reconciledMap.values.toList();
   }
 
   /// Explicitly pushes guest playlists that the user approved for import into their account
@@ -264,6 +297,7 @@ class SyncManager {
       return existing;
     }
 
+    final supaUser = SupabaseService.currentUser;
     final id = _uuid.v4();
     final tracks = initialTracks != null ? List<Song>.from(initialTracks) : <Song>[];
 
@@ -272,13 +306,13 @@ class SyncManager {
       title: cleanTitle,
       createdAt: DateTime.now().millisecondsSinceEpoch,
       tracks: tracks,
+      ownerId: supaUser?.id,
     );
 
     // 1. Commit locally to Hive for zero-latency offline access
     await PlaylistManager.savePlaylistDirectly(playlist);
 
     // 2. Commit to Supabase if authenticated
-    final supaUser = SupabaseService.currentUser;
     if (supaUser != null) {
       await pushPlaylistToCloud(playlist, supaUser.id);
     }

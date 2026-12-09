@@ -223,5 +223,69 @@ void main() {
       expect(payloadOld['cmdId'] == activeCmdId, isFalse);
       expect(payloadNew['cmdId'] == activeCmdId, isTrue);
     });
+
+    test('PartyLanAccelerator rejects unsigned host_beacon, stale >10s packets, and replays', () {
+      PartyLanAccelerator.clearReplayCacheForTest();
+      const partyCode = 'PARTY99';
+      const roomToken = 'secret-room-token-123';
+      const nowMs = 1700000000000;
+      final beaconPayload = {'code': partyCode, 'port': 45454, 'timestamp': nowMs};
+
+      // Unsigned host_beacon must be rejected
+      expect(
+        PartyLanAccelerator.verifyIncomingPacket(
+          {'partyCode': partyCode, 'event': 'host_beacon', 'payload': beaconPayload},
+          expectedCode: partyCode,
+          expectedRoomToken: roomToken,
+          nowEpochMs: nowMs,
+        ),
+        isFalse,
+      );
+
+      // Signed host_beacon within 10s window is accepted
+      final sig = PartyLanAccelerator.computePacketSignature(
+        partyCode,
+        'host_beacon',
+        nowMs,
+        beaconPayload,
+        roomToken,
+      );
+      expect(
+        PartyLanAccelerator.verifyIncomingPacket(
+          {
+            'partyCode': partyCode,
+            'event': 'host_beacon',
+            'ts': nowMs,
+            'sig': sig,
+            'payload': beaconPayload,
+          },
+          expectedCode: partyCode,
+          expectedRoomToken: roomToken,
+          nowEpochMs: nowMs + 5000,
+        ),
+        isTrue,
+      );
+
+      // Stale packet > 10s (even with valid sig) is rejected
+      expect(
+        PartyLanAccelerator.verifyIncomingPacket(
+          {
+            'partyCode': partyCode,
+            'event': 'host_beacon',
+            'ts': nowMs,
+            'sig': sig,
+            'payload': beaconPayload,
+          },
+          expectedCode: partyCode,
+          expectedRoomToken: roomToken,
+          nowEpochMs: nowMs + 15000,
+        ),
+        isFalse,
+      );
+
+      // Replay detection rejects duplicate signature
+      expect(PartyLanAccelerator.isReplaySignature(sig), isFalse);
+      expect(PartyLanAccelerator.isReplaySignature(sig), isTrue);
+    });
   });
 }

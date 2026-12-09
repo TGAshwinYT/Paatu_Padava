@@ -170,6 +170,8 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   VoidCallback? _favListener;
   VoidCallback? _smartShuffleListener;
   Timer? _lyricsDebounceTimer;
+  Timer? _duckFadeTimer;
+  int _duckFadeToken = 0;
 
   // Cached favorite state to eliminate per-event lookups
   bool _cachedIsFav = false;

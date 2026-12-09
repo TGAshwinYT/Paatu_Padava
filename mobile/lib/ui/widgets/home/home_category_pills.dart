@@ -11,9 +11,9 @@ class HomeCategoryPills extends StatelessWidget {
 
   static const List<Map<String, String>> _categories = [
     {'id': 'all', 'label': 'All'},
+    {'id': 'music', 'label': 'Music'},
     {'id': 'playlists', 'label': 'Playlists'},
     {'id': 'for_you', 'label': 'Made For You'},
-    {'id': 'moods', 'label': 'Moods & Stations'},
   ];
 
   @override

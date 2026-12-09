@@ -140,6 +140,19 @@ fn lexicon_weights(token: &str) -> &'static [(usize, f64)] {
         "victory" => &[(7, 1.0), (0, 0.8)],
         "success" => &[(7, 0.8)],
         "hope" => &[(7, 0.9), (2, 0.4)],
+        // Tamil script mood keywords
+        "குத்து" | "ஆட்டம்" | "நடனம்" | "கொண்டாட்டம்" => &[(0, 0.95), (6, 0.6)],
+        "பீட்" => &[(0, 0.8)],
+        "சோகம்" | "கண்ணீர்" | "வலி" | "பிரிவு" => &[(1, 1.0)],
+        "தனிமை" => &[(1, 0.9), (3, 0.5)],
+        "காதல்" | "அன்பு" | "நேசம்" => &[(2, 1.0)],
+        "இனிமை" | "மெலடி" => &[(2, 0.8), (3, 0.6)],
+        "மழை" | "இரவு" | "அமைதி" | "இதமான" => &[(3, 0.95)],
+        "தாலாட்டு" => &[(3, 0.9), (2, 0.5)],
+        "பக்தி" | "தெய்வீகம்" | "கோவில்" | "பாசுரம்" => &[(4, 1.0)],
+        "பழைய" | "கிளாசிக்" => &[(5, 0.95)],
+        "நாட்டுப்புற" | "கிராமிய" | "திருவிழா" | "தப்பாட்டம்" => &[(6, 1.0)],
+        "வெற்றி" | "ஊக்கம்" | "நம்பிக்கை" | "வீரம்" => &[(7, 0.95)],
         _ => &[],
     }
 }
@@ -158,12 +171,8 @@ fn normalize_vec(v: &mut [f64; 8]) -> bool {
 
 fn project_text_tokens(text: &str, vec: &mut [f64; 8]) -> bool {
     let mut matched = false;
-    for tok in text
-        .to_ascii_lowercase()
-        .split(|c: char| !c.is_ascii_alphanumeric())
-        .filter(|t| !t.is_empty())
-    {
-        for &(dim, w) in lexicon_weights(tok) {
+    for tok in crate::normalizer::tokenize(text) {
+        for &(dim, w) in lexicon_weights(&tok) {
             vec[dim] += w;
             matched = true;
         }
@@ -288,6 +297,32 @@ mod tests {
             0.20,
         );
         assert_eq!(ranked[0].id, "rain");
+        assert!(ranked[0].score > ranked[1].score);
+    }
+
+    #[test]
+    fn rank_tracks_batch_supports_tamil_mood_keywords() {
+        let ranked = rank_tracks_batch(
+            "காதல் மழை",
+            &[
+                TrackRankInput {
+                    id: "kuthu".into(),
+                    title: "திருவிழா குத்து".into(),
+                    artist: "Anirudh".into(),
+                    album: "".into(),
+                    lyric_snippet: "".into(),
+                },
+                TrackRankInput {
+                    id: "love_rain".into(),
+                    title: "காதல் மழை".into(),
+                    artist: "Sid Sriram".into(),
+                    album: "".into(),
+                    lyric_snippet: "".into(),
+                },
+            ],
+            0.20,
+        );
+        assert_eq!(ranked[0].id, "love_rain");
         assert!(ranked[0].score > ranked[1].score);
     }
 }

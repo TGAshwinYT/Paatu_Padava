@@ -210,6 +210,8 @@ jobs:
   windows-desktop:
     name: Windows Desktop Build (Flutter + Rust DLL)
     runs-on: windows-latest
+    env:
+      PUB_CACHE: ${{ github.workspace }}\.pub-cache
     steps:
       - uses: actions/checkout@v4
 

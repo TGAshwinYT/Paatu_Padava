@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/app_logger.dart';
+import '../../../services/platform/app_logger.dart';
 
 /// Modal bottom sheet for viewing and clearing app runtime logs and diagnostics
 class DiagnosticsModal {

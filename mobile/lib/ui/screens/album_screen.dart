@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../models/song.dart';
-import '../../services/player_handler.dart';
+import '../../domain/models/song.dart';
+import '../../services/audio/player_handler.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/batch_download_button.dart';
 import '../widgets/common/song_tile.dart';
@@ -9,7 +9,7 @@ import '../../logic/stream_resolver.dart';
 import '../../data/repositories/song_repository.dart';
 import '../theme/app_theme.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 class AlbumScreen extends StatefulWidget {
   final String albumId;

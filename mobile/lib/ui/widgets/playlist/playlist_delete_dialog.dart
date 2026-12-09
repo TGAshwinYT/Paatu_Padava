@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../models/user_playlist.dart';
-import '../../../services/download_manager.dart';
-import '../../../services/playlist_manager.dart';
+import '../../../domain/models/user_playlist.dart';
+import '../../../services/storage/download_manager.dart';
+import '../../../services/storage/playlist_manager.dart';
 
 /// Shows a confirmation dialog for deleting or leaving [playlist].
 /// If the playlist contains downloaded songs not used in any other playlist or

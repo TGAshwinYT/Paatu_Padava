@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../domain/models/app_error.dart';
 import '../../theme/app_theme.dart';
-import '../../screens/library_screen.dart';
+import '../../screens/library/library_screen.dart';
 
 class HomeErrorView extends StatelessWidget {
   final AppError error;

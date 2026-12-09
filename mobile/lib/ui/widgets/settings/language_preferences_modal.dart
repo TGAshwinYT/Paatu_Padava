@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/storage/settings_manager.dart';
 
 /// Modal bottom sheet for configuring music languages and lyrics display modes
 class LanguagePreferencesModal {

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/storage/settings_manager.dart';
 
 class LanguageSettingsCard extends StatelessWidget {
   static const List<String> allLanguages = [

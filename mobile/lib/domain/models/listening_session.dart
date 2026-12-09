@@ -1,5 +1,5 @@
 import 'track_entity.dart';
-import '../../models/song.dart';
+import 'song.dart';
 
 /// Represents a continuous playback listening session (Spotify-style Album / Playlist grouping).
 /// Formed when songs are played continuously back-to-back within a defined temporal window.

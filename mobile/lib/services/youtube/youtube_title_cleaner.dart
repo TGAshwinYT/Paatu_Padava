@@ -1,5 +1,5 @@
 import 'dart:core';
-import '../../models/song.dart';
+import '../../domain/models/song.dart';
 
 /// Utilities for cleaning YouTube titles and extracting video/playlist identifiers.
 class YouTubeTitleCleaner {

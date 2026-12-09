@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/storage/settings_manager.dart';
 
 /// Left/Right Stereo Earbud Balance control card.
 /// Attenuates the louder channel (0 dB down to -30 dB) so users with uneven

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../logic/queue/queue_tuner_mode.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/settings_manager.dart';
 import '../../theme/app_theme.dart';
 
 /// Horizontal Tuner Chip bar allowing instant mood/vibe filtering + Same-Language

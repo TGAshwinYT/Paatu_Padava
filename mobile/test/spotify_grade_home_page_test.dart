@@ -4,8 +4,8 @@ import 'package:paatu_padava_mobile/data/catalog_artists_seed.dart';
 import 'package:paatu_padava_mobile/domain/models/home_feed_models.dart';
 import 'package:paatu_padava_mobile/logic/client_home_feed_engine.dart';
 import 'package:paatu_padava_mobile/logic/home_feed_provider.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/recent_containers_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/recent_containers_manager.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

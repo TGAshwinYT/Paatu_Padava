@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/app_logger.dart';
+import '../../../services/platform/app_logger.dart';
 
 class DiagnosticsSettingsCard extends StatelessWidget {
   const DiagnosticsSettingsCard({super.key});

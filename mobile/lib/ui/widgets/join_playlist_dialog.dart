@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../services/collaborative_playlist_service.dart';
-import '../screens/playlist_screen.dart';
+import '../../services/storage/collaborative_playlist_service.dart';
+import '../screens/library/playlist_screen.dart';
 
 class JoinPlaylistDialog extends StatefulWidget {
   const JoinPlaylistDialog({Key? key}) : super(key: key);

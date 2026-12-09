@@ -1,6 +1,6 @@
 import 'dart:core';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 /// High-integrity HTTP headers and User-Agent utilities for YouTube & Googlevideo CDN streams.
 class YouTubeHeaderUtils {

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../src/rust/api.dart' as rust_api;
-import '../app_logger.dart';
+import '../platform/app_logger.dart';
 import 'dart_fuzzy_engine.dart';
 import 'fuzzy_engine_interface.dart';
 import 'rust_fuzzy_engine.dart';

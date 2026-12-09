@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../screens/artist_screen.dart';
 import '../../theme/app_theme.dart';
 

@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
-import 'package:paatu_padava_mobile/services/favorites_manager.dart';
-import 'package:paatu_padava_mobile/services/spotify_import_service.dart';
+import 'package:paatu_padava_mobile/services/storage/favorites_manager.dart';
+import 'package:paatu_padava_mobile/services/spotify/spotify_import_service.dart';
 import 'package:paatu_padava_mobile/services/youtube_client.dart';
 import 'package:paatu_padava_mobile/logic/home_feed_provider.dart';
 import 'package:paatu_padava_mobile/data/repositories/song_repository.dart';

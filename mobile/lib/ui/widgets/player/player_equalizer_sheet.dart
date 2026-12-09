@@ -1,8 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/equalizer_service.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/audio/equalizer_service.dart';
+import '../../../services/storage/settings_manager.dart';
 import 'equalizer_curve_canvas.dart';
 import 'stereo_balance_card.dart';
 

@@ -5,9 +5,9 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-export '../services/party_sync_coordinator.dart';
-export '../services/party_lan_accelerator.dart';
-export '../services/device_connect_coordinator.dart';
+export '../services/party/party_sync_coordinator.dart';
+export '../services/party/party_lan_accelerator.dart';
+export '../services/audio/device_connect_coordinator.dart';
 
 /// Native Wi-Fi & Network Hardware Platform Barrier
 class SyncPlatform {

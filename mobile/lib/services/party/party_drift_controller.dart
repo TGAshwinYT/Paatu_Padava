@@ -1,4 +1,4 @@
-part of '../party_sync_coordinator.dart';
+part of 'party_sync_coordinator.dart';
 
 const int _maxLookaheadEntries = 40;
 final Set<String> _lookaheadAckedSongIds = <String>{};

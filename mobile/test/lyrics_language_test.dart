@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/domain/models/lyrics_state.dart';
 import 'package:paatu_padava_mobile/logic/lyrics/indic_romanizer.dart';
-import 'package:paatu_padava_mobile/services/lyrics_client.dart';
+import 'package:paatu_padava_mobile/services/network/lyrics_client.dart';
 import 'package:paatu_padava_mobile/services/youtube_client.dart';
 
 void main() {

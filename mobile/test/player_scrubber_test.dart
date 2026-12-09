@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/player_handler.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/audio/player_handler.dart';
 import 'package:paatu_padava_mobile/ui/widgets/player/player_scrubber.dart';
 
 void main() {

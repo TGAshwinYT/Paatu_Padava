@@ -2,10 +2,10 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/spotify_import_links.dart';
-import 'package:paatu_padava_mobile/services/spotify_import_service.dart';
-import 'package:paatu_padava_mobile/services/spotify_track_key.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/spotify/spotify_import_links.dart';
+import 'package:paatu_padava_mobile/services/spotify/spotify_import_service.dart';
+import 'package:paatu_padava_mobile/services/spotify/spotify_track_key.dart';
 
 SpotifyTrackItem sp(String title, String artist) =>
     SpotifyTrackItem(title: title, artist: artist, durationSeconds: 200);

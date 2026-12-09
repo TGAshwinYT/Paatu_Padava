@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../data/repositories/song_repository.dart';
-import '../../../models/song.dart';
-import '../../../services/artist_sanitizer.dart';
-import '../../../services/download_manager.dart';
-import '../../../services/favorites_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/platform/artist_sanitizer.dart';
+import '../../../services/storage/download_manager.dart';
+import '../../../services/storage/favorites_manager.dart';
 import '../artist_picker_sheet.dart';
 
 /// Song title, interactive artist list, quality badge, and favorite button for [FullPlayerScreen].

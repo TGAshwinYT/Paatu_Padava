@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:youtube_explode_dart/youtube_explode_dart.dart';
 import '../../logic/track_quality_filter.dart';
-import '../../models/song.dart';
-import '../app_logger.dart';
-import '../artist_sanitizer.dart';
+import '../../domain/models/song.dart';
+import '../platform/app_logger.dart';
+import '../platform/artist_sanitizer.dart';
 import '../youtube_client.dart';
 import 'youtube_title_cleaner.dart';
 

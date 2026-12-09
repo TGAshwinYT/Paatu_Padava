@@ -5,11 +5,11 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
 import 'package:paatu_padava_mobile/logic/next_track_strategy.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/favorites_manager.dart';
-import 'package:paatu_padava_mobile/services/history_manager.dart';
-import 'package:paatu_padava_mobile/services/queue_cooldown_manager.dart';
-import 'package:paatu_padava_mobile/services/radio_engine.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/favorites_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/history_manager.dart';
+import 'package:paatu_padava_mobile/services/audio/queue_cooldown_manager.dart';
+import 'package:paatu_padava_mobile/services/audio/radio_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

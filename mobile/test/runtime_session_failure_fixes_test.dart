@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/des_decrypt.dart';
-import 'package:paatu_padava_mobile/services/smart_cache_service.dart';
+import 'package:paatu_padava_mobile/services/network/des_decrypt.dart';
+import 'package:paatu_padava_mobile/services/storage/smart_cache_service.dart';
 import 'package:paatu_padava_mobile/services/youtube_client.dart';
 import 'package:paatu_padava_mobile/logic/stream_resolver.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

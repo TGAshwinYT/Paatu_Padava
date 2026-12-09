@@ -1,14 +1,14 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
-import 'package:paatu_padava_mobile/services/cache_manager.dart';
-import 'package:paatu_padava_mobile/services/player_handler.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/cache_manager.dart';
+import 'package:paatu_padava_mobile/services/audio/player_handler.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 import 'package:paatu_padava_mobile/logic/stream_resolver.dart';
 import 'package:paatu_padava_mobile/logic/home_feed_provider.dart';
-import 'package:paatu_padava_mobile/services/search_service.dart';
+import 'package:paatu_padava_mobile/services/search/search_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

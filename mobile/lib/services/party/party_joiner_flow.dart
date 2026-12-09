@@ -1,4 +1,4 @@
-part of '../party_sync_coordinator.dart';
+part of 'party_sync_coordinator.dart';
 
 Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
   final client = SupabaseService.client;

@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import '../../models/song.dart';
-import '../api_client.dart';
-import '../connectivity_service.dart';
+import '../../domain/models/song.dart';
+import '../network/api_client.dart';
+import '../network/connectivity_service.dart';
 
 /// Stores per-query track selection counts and timestamps locally in Hive for 0ms ranking boosts
 /// with 14-day exponential decay, and asynchronously syncs query->song clicks to the backend.

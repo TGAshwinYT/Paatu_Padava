@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../models/song.dart';
-import '../../services/cover_art_resolver.dart';
-import '../../services/catalog_database.dart';
-import '../../services/download_manager.dart';
+import '../../domain/models/song.dart';
+import '../../services/network/cover_art_resolver.dart';
+import '../../services/storage/catalog_database.dart';
+import '../../services/storage/download_manager.dart';
 
 /// Reusable high-performance cover art widget for Paatu Padava.
 ///

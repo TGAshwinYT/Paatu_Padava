@@ -5,11 +5,11 @@ library;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-export '../services/player_handler.dart';
-export '../services/smart_gapless_precacher.dart';
-export '../services/equalizer_service.dart';
-export '../services/sleep_timer_service.dart';
-export '../services/battery_optimization_service.dart';
+export '../services/audio/player_handler.dart';
+export '../services/audio/smart_gapless_precacher.dart';
+export '../services/audio/equalizer_service.dart';
+export '../services/audio/sleep_timer_service.dart';
+export '../services/platform/battery_optimization_service.dart';
 
 /// Native DSP Audio Platform Barrier
 class AudioPlatform {

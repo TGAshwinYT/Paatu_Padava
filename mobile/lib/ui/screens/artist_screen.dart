@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../models/song.dart';
-import '../../services/player_handler.dart';
+import '../../domain/models/song.dart';
+import '../../services/audio/player_handler.dart';
 import '../../data/repositories/song_repository.dart';
-import '../../services/settings_manager.dart';
-import '../../services/spotify_import_service.dart';
+import '../../services/storage/settings_manager.dart';
+import '../../services/spotify/spotify_import_service.dart';
 import '../widgets/mini_player.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common/song_tile.dart';
 import '../../logic/stream_resolver.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 class ArtistScreen extends StatefulWidget {
   final String artistId;

@@ -2,7 +2,7 @@ export 'app_dimensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../services/settings_manager.dart';
+import '../../services/storage/settings_manager.dart';
 
 /// Centralized Design System & Theme for Paatu Padava
 /// Matching the glowing Neon Violet/Purple (#A855F7) and Cyan (#06B6D4) logo theme.

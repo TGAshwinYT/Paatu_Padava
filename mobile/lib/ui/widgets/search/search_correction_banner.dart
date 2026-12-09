@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../theme/app_theme.dart';
 
 /// Displays Spotify-style auto-correction notice with exact-query override,

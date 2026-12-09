@@ -1,4 +1,4 @@
-part of '../player_handler.dart';
+part of '../audio/player_handler.dart';
 
 extension PlayerControlsExt on PaatuAudioHandler {
   Future<void> _playImpl() async {

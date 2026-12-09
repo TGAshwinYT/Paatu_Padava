@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/fuzzy_search_service.dart';
+import 'package:paatu_padava_mobile/services/search/fuzzy_search_service.dart';
 import 'package:paatu_padava_mobile/services/search/fuzzy_engine_router.dart';
 
 void main() {

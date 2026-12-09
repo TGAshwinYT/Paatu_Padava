@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../domain/models/lyrics_state.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
 
 /// Compact right-panel Lyrics viewer for `DesktopShell` with isolated repaints.

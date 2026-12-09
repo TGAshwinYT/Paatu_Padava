@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../logic/home_feed_provider.dart';
-import '../../models/song.dart';
-import '../../services/auth_manager.dart';
-import '../../services/history_manager.dart';
-import '../../services/player_handler.dart';
-import '../../services/recent_containers_manager.dart';
-import '../../services/settings_manager.dart';
+import '../../domain/models/song.dart';
+import '../../services/auth/auth_manager.dart';
+import '../../services/storage/history_manager.dart';
+import '../../services/audio/player_handler.dart';
+import '../../services/storage/recent_containers_manager.dart';
+import '../../services/storage/settings_manager.dart';
 import '../theme/app_theme.dart';
 import '../widgets/account_bar_button.dart';
 import '../widgets/home/charts_shelf.dart';
@@ -22,8 +22,8 @@ import '../widgets/home/quick_grid_section.dart';
 import '../widgets/home/recents_shelf.dart';
 import '../widgets/home/start_listening_carousel.dart';
 import '../widgets/sync_status_indicator.dart';
-import 'history_screen.dart';
-import 'settings_screen.dart';
+import 'library/history_screen.dart';
+import 'settings/settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});

@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../../domain/models/lyrics_state.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/lyrics_client.dart';
-import '../../screens/lyrics_screen.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/network/lyrics_client.dart';
+import '../../screens/player/lyrics_screen.dart';
 import '../lyrics/karaoke_line_text.dart';
 import '../lyrics/bgm_pulse_indicator.dart';
 

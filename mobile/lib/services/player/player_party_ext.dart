@@ -1,4 +1,4 @@
-part of '../player_handler.dart';
+part of '../audio/player_handler.dart';
 
 extension PlayerPartyExt on PaatuAudioHandler {
   void _onActiveTrackChangedImpl(Song song) {

@@ -2,10 +2,10 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/cache_manager.dart';
-import 'package:paatu_padava_mobile/services/download_manager.dart';
-import 'package:paatu_padava_mobile/services/des_decrypt.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/cache_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/download_manager.dart';
+import 'package:paatu_padava_mobile/services/network/des_decrypt.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,4 +1,4 @@
-part of '../player_handler.dart';
+part of '../audio/player_handler.dart';
 
 extension PlayerMediaBrowserExt on PaatuAudioHandler {
   Future<List<MediaItem>> _getChildrenImpl(String parentMediaId, [Map<String, dynamic>? options]) async {

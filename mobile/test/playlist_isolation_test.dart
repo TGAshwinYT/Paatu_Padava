@@ -1,9 +1,9 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/auth_manager.dart';
-import 'package:paatu_padava_mobile/services/playlist_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/auth/auth_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/playlist_manager.dart';
 
 Song _makeSong(String id, String title) => Song(
       id: id,

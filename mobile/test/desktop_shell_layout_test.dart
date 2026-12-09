@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 import 'package:paatu_padava_mobile/ui/theme/app_theme.dart';
 import 'package:paatu_padava_mobile/ui/widgets/desktop/desktop_nav_controller.dart';
 import 'package:paatu_padava_mobile/ui/widgets/desktop/desktop_player_bar.dart';

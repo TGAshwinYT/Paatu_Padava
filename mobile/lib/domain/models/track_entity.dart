@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:audio_service/audio_service.dart';
 import 'package:html_unescape/html_unescape.dart';
-import '../../services/cover_art_resolver.dart';
-import '../../services/des_decrypt.dart';
+import '../../services/network/cover_art_resolver.dart';
+import '../../services/network/des_decrypt.dart';
 
 /// Unified Clean Architecture Domain Entity for all audio tracks in Paatu Paadava.
 /// Guarantees centralized string sanitization, deduplication across multi-source catalogs,

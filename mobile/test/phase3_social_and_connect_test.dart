@@ -2,10 +2,10 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/device_connect_coordinator.dart';
-import 'package:paatu_padava_mobile/services/playlist_manager.dart';
-import 'package:paatu_padava_mobile/services/favorites_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/audio/device_connect_coordinator.dart';
+import 'package:paatu_padava_mobile/services/storage/playlist_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/favorites_manager.dart';
 import 'package:paatu_padava_mobile/ui/widgets/player/device_connect_sheet.dart';
 import 'package:paatu_padava_mobile/ui/widgets/library/create_blend_sheet.dart';
 

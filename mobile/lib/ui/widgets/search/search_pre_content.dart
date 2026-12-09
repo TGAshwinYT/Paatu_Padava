@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../models/song.dart';
-import '../../../services/search_history_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/storage/search_history_manager.dart';
 import '../../theme/app_theme.dart';
 import '../spotify_import_dialog.dart';
 

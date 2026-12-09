@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/app_config.dart';
-import '../../services/app_logger.dart';
-import '../../services/auth_manager.dart';
-import '../../services/secure_storage_service.dart';
+import '../../services/platform/app_logger.dart';
+import '../../services/auth/auth_manager.dart';
+import '../../services/auth/secure_storage_service.dart';
 import 'stream_match_utils.dart';
 
 /// Backend stream proxy and guest stream-token client for [DefaultStreamResolver].

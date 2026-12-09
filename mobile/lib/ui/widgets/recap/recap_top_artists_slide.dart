@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../services/recap_service.dart';
+import '../../../services/platform/recap_service.dart';
 
 class RecapTopArtistsSlide extends StatelessWidget {
   final ListeningRecap recap;

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/song.dart';
-import '../../services/download_manager.dart';
+import '../../domain/models/song.dart';
+import '../../services/storage/download_manager.dart';
 
 class BatchDownloadButton extends StatelessWidget {
   final List<Song> songs;

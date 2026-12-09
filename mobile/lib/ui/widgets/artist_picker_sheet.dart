@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../models/song.dart';
-import '../../services/artist_sanitizer.dart';
+import '../../domain/models/song.dart';
+import '../../services/platform/artist_sanitizer.dart';
 import '../../data/repositories/song_repository.dart';
 import '../screens/artist_screen.dart';
 

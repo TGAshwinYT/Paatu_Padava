@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/models/user_playlist.dart';
-import 'package:paatu_padava_mobile/services/sync_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/user_playlist.dart';
+import 'package:paatu_padava_mobile/services/storage/sync_manager.dart';
 
 Song _makeSong(String id, String title) => Song(
       id: id,

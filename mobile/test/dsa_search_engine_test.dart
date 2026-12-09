@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/core/dsa/trigram_index.dart';
 import 'package:paatu_padava_mobile/core/dsa/symspell.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/lyrics_search_service.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/search/lyrics_search_service.dart';
 
 void main() {
   group('TrigramIndex (Tanglish & Regional Phonetic Search)', () {

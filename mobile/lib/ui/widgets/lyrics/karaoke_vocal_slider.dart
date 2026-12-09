@@ -1,8 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/equalizer_service.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/audio/equalizer_service.dart';
 
 /// Apple Music Sing-inspired vertical capsule slider for real-time in-place vocal attenuation.
 /// Provides real-time Media3 DSP center cancellation with smooth 40ms sample interpolation

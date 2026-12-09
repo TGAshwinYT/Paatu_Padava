@@ -4,7 +4,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../../src/rust/api.dart';
 import '../../src/rust/frb_generated.dart';
-import '../app_logger.dart';
+import '../platform/app_logger.dart';
 import 'fuzzy_engine_interface.dart';
 
 /// Native Rust implementation of [FuzzyEngine] via `flutter_rust_bridge` v2.

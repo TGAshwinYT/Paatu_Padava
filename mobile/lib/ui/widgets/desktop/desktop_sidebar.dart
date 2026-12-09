@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../services/playlist_manager.dart';
-import '../../screens/playlist_screen.dart';
-import '../../screens/settings_screen.dart';
+import '../../../services/storage/playlist_manager.dart';
+import '../../screens/library/playlist_screen.dart';
+import '../../screens/settings/settings_screen.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_nav_controller.dart';
 

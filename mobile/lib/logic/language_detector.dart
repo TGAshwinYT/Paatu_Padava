@@ -1,6 +1,6 @@
 import '../data/catalog_artists_seed.dart';
-import '../models/song.dart';
-import '../services/settings_manager.dart';
+import '../domain/models/song.dart';
+import '../services/storage/settings_manager.dart';
 
 /// Deterministic, on-device language inference and compatibility checks for
 /// next-song recommendations (English, Tamil, Hindi, Telugu, Malayalam, Kannada, Punjabi).

@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
-import '../models/song.dart';
-import '../services/api_client.dart';
-import '../services/history_manager.dart';
-import '../services/saavn_client.dart';
-import '../services/settings_manager.dart';
+import '../domain/models/song.dart';
+import '../services/network/api_client.dart';
+import '../services/storage/history_manager.dart';
+import '../services/network/saavn_client.dart';
+import '../services/storage/settings_manager.dart';
 import '../services/youtube_client.dart';
-import '../services/queue_cooldown_manager.dart';
-import '../services/radio_engine.dart';
-import '../services/catalog_database.dart';
-import '../services/sleep_timer_service.dart';
+import '../services/audio/queue_cooldown_manager.dart';
+import '../services/audio/radio_engine.dart';
+import '../services/storage/catalog_database.dart';
+import '../services/audio/sleep_timer_service.dart';
 import 'audio_queue_handler.dart';
 import 'next_track_strategy.dart';
 

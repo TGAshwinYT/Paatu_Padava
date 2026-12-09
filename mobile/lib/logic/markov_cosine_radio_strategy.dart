@@ -1,10 +1,10 @@
 import 'dart:math' as math;
-import '../models/song.dart';
-import '../services/app_logger.dart';
-import '../services/queue_cooldown_manager.dart';
-import '../services/radio_engine.dart';
-import '../services/saavn_client.dart';
-import '../services/settings_manager.dart';
+import '../domain/models/song.dart';
+import '../services/platform/app_logger.dart';
+import '../services/audio/queue_cooldown_manager.dart';
+import '../services/audio/radio_engine.dart';
+import '../services/network/saavn_client.dart';
+import '../services/storage/settings_manager.dart';
 import 'next_track_strategy.dart';
 
 /// Markov Transition State Matrix tracking transition frequencies between tracks/artists.

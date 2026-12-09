@@ -1,4 +1,4 @@
-part of '../party_sync_coordinator.dart';
+part of 'party_sync_coordinator.dart';
 
 Future<void> _notifyHostPlayImpl(
   Song song, {

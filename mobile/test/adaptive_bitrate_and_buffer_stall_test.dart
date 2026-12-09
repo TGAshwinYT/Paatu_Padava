@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/connectivity_service.dart';
-import 'package:paatu_padava_mobile/services/des_decrypt.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
+import 'package:paatu_padava_mobile/services/network/connectivity_service.dart';
+import 'package:paatu_padava_mobile/services/network/des_decrypt.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

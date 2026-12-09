@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../domain/models/home_feed_models.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
 
 /// Decades & Golden Era Mix Card with retro gradient and 1-tap play.

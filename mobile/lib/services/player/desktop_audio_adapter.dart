@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import '../app_logger.dart';
-import '../equalizer_service.dart';
+import '../platform/app_logger.dart';
+import '../audio/equalizer_service.dart';
 
 /// Platform adapter isolating desktop (`just_audio_media_kit`) player setup
 /// and Android-only `AudioSession` / `EqualizerService` boundaries so

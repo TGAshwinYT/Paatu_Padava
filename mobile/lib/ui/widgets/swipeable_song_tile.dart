@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../models/song.dart';
-import '../../services/player_handler.dart';
+import '../../domain/models/song.dart';
+import '../../services/audio/player_handler.dart';
 import 'add_to_playlist_dialog.dart';
 
-import '../../services/favorites_manager.dart';
-import '../../services/blacklist_manager.dart';
+import '../../services/storage/favorites_manager.dart';
+import '../../services/storage/blacklist_manager.dart';
 import 'cover_art_image.dart';
 import 'player/player_download_button.dart';
 

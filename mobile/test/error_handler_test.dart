@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:paatu_padava_mobile/domain/models/app_error.dart';
-import 'package:paatu_padava_mobile/services/error_handler.dart';
+import 'package:paatu_padava_mobile/services/platform/error_handler.dart';
 
 void main() {
   group('ErrorHandler.resolve', () {

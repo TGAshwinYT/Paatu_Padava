@@ -1,5 +1,5 @@
-import '../../models/song.dart';
-import '../../services/artist_sanitizer.dart';
+import '../../domain/models/song.dart';
+import '../../services/platform/artist_sanitizer.dart';
 import '../../services/youtube_client.dart';
 
 /// Pure title/artist cleaning and audio-match verification helpers for [DefaultStreamResolver].

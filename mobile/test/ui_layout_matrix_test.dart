@@ -15,19 +15,19 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
-import 'package:paatu_padava_mobile/ui/screens/appearance_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/audio_quality_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/downloads_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/history_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/home_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/library_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/liked_songs_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/offline_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/party_sync_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/playlists_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/storage_settings_screen.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/appearance_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/audio_quality_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/downloads_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/library/history_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/home_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/library/library_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/library/liked_songs_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/library/offline_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/party_sync_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/library/playlists_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/storage_settings_screen.dart';
 
 import 'helpers/layout_harness.dart';
 
@@ -139,7 +139,7 @@ void main() {
           reason: 'Run `flutter test` from the mobile/ directory.');
 
       final files = dir
-          .listSync()
+          .listSync(recursive: true)
           .whereType<File>()
           .map((f) => f.uri.pathSegments.last)
           .where((n) => n.endsWith('_screen.dart'))

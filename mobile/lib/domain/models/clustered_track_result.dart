@@ -1,4 +1,4 @@
-import '../../models/song.dart';
+import 'song.dart';
 
 /// Categorization of search candidates based on audio authority and intent.
 enum ContentClassification {

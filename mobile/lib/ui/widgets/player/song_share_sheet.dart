@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../cover_art_image.dart';
 
 /// Modal sheet presenting a stylized Instagram/WhatsApp Story share card

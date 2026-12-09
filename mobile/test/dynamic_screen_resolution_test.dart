@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/ui/theme/app_theme.dart';
 import 'package:paatu_padava_mobile/ui/widgets/home/home_song_card.dart';
 import 'package:paatu_padava_mobile/ui/widgets/home/home_song_tile.dart';

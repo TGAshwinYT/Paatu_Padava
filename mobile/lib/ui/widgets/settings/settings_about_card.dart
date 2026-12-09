@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/supabase_service.dart';
+import '../../../services/auth/supabase_service.dart';
 
 /// About Paatu Padava Card displaying version, build info, and cloud sync status
 class SettingsAboutCard extends StatelessWidget {

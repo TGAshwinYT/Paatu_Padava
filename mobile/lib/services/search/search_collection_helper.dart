@@ -1,10 +1,10 @@
-import '../../models/song.dart';
+import '../../domain/models/song.dart';
 import '../../core/dsa/lru_cache.dart';
 import '../../domain/models/clustered_track_result.dart';
 import '../../logic/search_query_planner.dart';
 import '../../logic/track_quality_filter.dart';
 import '../../data/repositories/song_repository.dart';
-import '../app_logger.dart';
+import '../platform/app_logger.dart';
 import 'search_models.dart';
 
 /// Helper for collection summaries, playlist synthesis, clustering, and classification.

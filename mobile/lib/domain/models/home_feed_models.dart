@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/song.dart';
+import 'song.dart';
 
 /// Flagship Spotify-Style Top Hits Editorial Showcase Hero
 class HeroShowcase {

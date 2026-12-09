@@ -31,7 +31,7 @@ pinned: false
 | **`rust_core/`** | Rust (`flutter_rust_bridge` 2.13, `wasm-pack`) | High-speed `Trigram` / `SymSpell` search, pulli-safe Tamil text normalization, and Mutex-guarded PCM16 karaoke DSP (`rust_core.dll` / `.so` / `.wasm`) |
 | **`frontend-react/`** | React 19, TypeScript, Vite, Tailwind CSS, PWA | Responsive web player with 10-band Web Audio EQ, offline app-shell caching, and lazy-loaded routes |
 | **`backend-data-hf/`** | FastAPI, Python 3.13, SQLAlchemy, Upstash Redis | Stream resolution & decryption, multi-provider search orchestration, JWT/JWKS auth, and collaborative recommendations |
-| **`mcp_server.py`** | Model Context Protocol (MCP) | Local AI tooling bridge for search, smart shuffle, and recommendations |
+| **`tools/mcp/mcp_server.py`** | Model Context Protocol (MCP) | Local AI tooling bridge for search, smart shuffle, and recommendations |
 
 ---
 
@@ -55,21 +55,22 @@ Paatu_Paaduva/
 ├── frontend-react/               # React 19 + TypeScript PWA web client
 ├── plans/                        # RFCs, feature specs & migration scripts
 ├── rust_core/                    # Shared Rust DSP & search core (FFI DLL/.so + WebAssembly)
+├── scripts/                      # Developer launch & automation scripts (start_server.bat)
+├── tools/                        # AI & developer tooling (tools/mcp/mcp_server.py)
 ├── mobile/                       # Unified Flutter client (Android, iOS & Windows Desktop)
 │   ├── lib/
 │   │   ├── core/dsa/             # Pure algorithms: MinHash, SymSpell, BK-Tree, TrigramIndex, BloomFilter
-│   │   ├── domain/               # Immutable entities & value states (TrackEntity, LyricsState, AppError)
+│   │   ├── domain/models/        # Canonical immutable entities & states (Song, UserPlaylist, TrackEntity, LyricsState)
 │   │   ├── data/                 # Repositories mediating local storage and remote APIs
 │   │   ├── logic/                # State controllers, StreamResolver, SearchQueryPlanner, AudioQueueHandler
-│   │   ├── services/             # Infrastructure: PaatuAudioHandler, DesktopMediaControls, DesktopOAuthHelper, SyncManager
+│   │   ├── services/             # Domain-grouped infrastructure: audio/, auth/, network/, party/, platform/, player/, search/, spotify/, storage/, youtube/
 │   │   ├── platform/             # OS bootstraps & native bridges (DesktopBootstrap, AudioPlatform)
-│   │   └── ui/                   # Presentation only: screens/, widgets/{desktop,home,player,search,settings}/, theme/
+│   │   └── ui/                   # Presentation only: screens/{library,player,settings}/, widgets/{desktop,home,player,search,settings}/, theme/
 │   ├── test/                     # Unit, regression & responsive layout matrix tests (mobile + desktop)
 │   └── windows/                  # Windows CMake runner & rust_core.dll packaging
 ├── AGENTS.md                     # Architectural, DSA, SD & 120 Hz UI performance laws
 ├── Dockerfile                    # Hugging Face Spaces container build (backend-data-hf)
-├── innertube_clients.json        # Shared InnerTube client matrix (synced with mobile/assets/ in CI)
-└── mcp_server.py                 # MCP server entry point
+└── innertube_clients.json        # Shared InnerTube OTA client matrix (synced with mobile/assets/ in CI)
 ```
 
 ---

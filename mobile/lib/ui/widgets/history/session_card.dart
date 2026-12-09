@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../domain/models/listening_session.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
-import '../../screens/listening_session_screen.dart';
+import '../../screens/player/listening_session_screen.dart';
 import 'session_collage_cover.dart';
 
 /// Renders a Spotify-style Album / Playlist card for a continuous listening session.

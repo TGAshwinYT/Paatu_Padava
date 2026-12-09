@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../services/party_sync_coordinator.dart';
+import '../../services/party/party_sync_coordinator.dart';
 import '../theme/app_theme.dart';
 import 'party/party_active_session_view.dart';
 import 'party/party_latency_sliders.dart';

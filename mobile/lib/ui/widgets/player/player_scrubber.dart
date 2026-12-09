@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/smart_cache_service.dart';
-import '../../../services/download_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/smart_cache_service.dart';
+import '../../../services/storage/download_manager.dart';
 
 /// Standalone playback scrubber widget that isolates seek bar re-renders
 /// from the parent player screen. Prevents UI churn by gating stream updates

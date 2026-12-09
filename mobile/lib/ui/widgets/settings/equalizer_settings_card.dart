@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../services/settings_manager.dart';
-import '../../../services/equalizer_service.dart';
+import '../../../services/storage/settings_manager.dart';
+import '../../../services/audio/equalizer_service.dart';
 import '../player/equalizer_curve_canvas.dart';
 
 class EqualizerSettingsCard extends StatelessWidget {

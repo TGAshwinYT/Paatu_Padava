@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../models/song.dart';
-import '../../../services/favorites_manager.dart';
-import '../../../services/playlist_manager.dart';
-import '../../screens/playlist_screen.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/storage/favorites_manager.dart';
+import '../../../services/storage/playlist_manager.dart';
+import '../../screens/library/playlist_screen.dart';
 
 /// Spotify-style Blend Creation Sheet.
 /// Merges tastes between the user and a friend into an automatically updating

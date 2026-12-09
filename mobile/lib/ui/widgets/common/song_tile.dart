@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/download_manager.dart';
-import '../../../services/favorites_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/download_manager.dart';
+import '../../../services/storage/favorites_manager.dart';
 import '../../theme/app_theme.dart';
 import '../cover_art_image.dart';
 import 'song_options_sheet.dart';

@@ -1,7 +1,7 @@
-import '../../models/song.dart';
+import '../../domain/models/song.dart';
 import '../../logic/search_query_planner.dart';
 import '../../logic/lyrics/indic_romanizer.dart';
-import '../fuzzy_search_service.dart';
+import 'fuzzy_search_service.dart';
 import 'search_models.dart';
 import 'search_filter_engine.dart';
 

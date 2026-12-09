@@ -2,7 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/sleep_timer_service.dart';
+import '../../../services/audio/sleep_timer_service.dart';
 
 class SleepTimerSheet extends StatefulWidget {
   const SleepTimerSheet({Key? key}) : super(key: key);

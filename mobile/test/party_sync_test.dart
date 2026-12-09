@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/logic/party_sync_engine.dart';
-import 'package:paatu_padava_mobile/services/party_sync_coordinator.dart';
-import 'package:paatu_padava_mobile/services/party_lan_accelerator.dart';
+import 'package:paatu_padava_mobile/services/party/party_sync_coordinator.dart';
+import 'package:paatu_padava_mobile/services/party/party_lan_accelerator.dart';
 
 void main() {
   group('NTP Clock Skew & Offset Calculations', () {

@@ -6,7 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 /// High-performance fluid mesh gradient that renders animated luminous radial blobs.
 /// Optimized for 60/120fps with zero full-screen BackdropFilter GPU blurs,

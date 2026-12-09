@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/settings_manager.dart';
 import 'volume_hud_overlay.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 /// Wraps player views (such as Album Artwork) with interactive touch gestures:
 /// - Interactive Swipe Left: Card tracks user touch, slides off-screen, and transitions to Next Song

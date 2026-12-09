@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/ui/widgets/player/volume_hud_overlay.dart';
 import 'package:paatu_padava_mobile/ui/widgets/player/player_gesture_detector.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

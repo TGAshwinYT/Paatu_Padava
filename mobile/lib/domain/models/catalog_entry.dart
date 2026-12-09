@@ -1,5 +1,5 @@
 import 'track_entity.dart';
-import '../../models/song.dart';
+import 'song.dart';
 
 /// Clean model representing a verified film in the Master Movie Catalog
 class CatalogMovie {

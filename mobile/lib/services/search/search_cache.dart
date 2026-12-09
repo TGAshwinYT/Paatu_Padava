@@ -1,4 +1,4 @@
-import '../settings_manager.dart';
+import '../storage/settings_manager.dart';
 import 'search_models.dart';
 
 class _SearchCacheEntry {

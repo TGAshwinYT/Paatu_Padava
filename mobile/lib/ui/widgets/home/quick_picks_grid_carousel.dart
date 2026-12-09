@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
 
 class QuickPicksGridCarousel extends StatelessWidget {

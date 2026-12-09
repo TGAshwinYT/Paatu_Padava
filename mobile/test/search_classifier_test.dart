@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/domain/models/clustered_track_result.dart';
 import 'package:paatu_padava_mobile/logic/search_query_planner.dart';
 import 'package:paatu_padava_mobile/logic/track_quality_filter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 
 void main() {
   group('TrackQualityFilter Content Classification Tests', () {

@@ -2,11 +2,11 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../logic/smart_shuffle_controller.dart';
-import '../../models/song.dart';
+import '../../domain/models/song.dart';
 import '../../domain/models/track_entity.dart';
-import '../../services/favorites_manager.dart';
+import '../../services/storage/favorites_manager.dart';
 import 'cover_art_image.dart';
-import '../../services/player_handler.dart';
+import '../../services/audio/player_handler.dart';
 import 'queue/queue_tuner_bar.dart';
 import 'save_queue_dialog.dart';
 

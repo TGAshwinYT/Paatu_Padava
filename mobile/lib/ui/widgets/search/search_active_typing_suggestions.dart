@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../models/song.dart';
-import '../../../services/favorites_manager.dart';
-import '../../../services/search_history_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/storage/favorites_manager.dart';
+import '../../../services/storage/search_history_manager.dart';
 import '../../../services/search/search_models.dart';
 import '../../theme/app_theme.dart';
 import '../../screens/album_screen.dart';

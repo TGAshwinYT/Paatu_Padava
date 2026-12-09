@@ -1,4 +1,4 @@
-part of '../spotify_import_service.dart';
+part of 'spotify_import_service.dart';
 
 Future<List<TrackEntity>> _getTop10HitsImpl(String language) async {
   final cleanLang = language.trim();

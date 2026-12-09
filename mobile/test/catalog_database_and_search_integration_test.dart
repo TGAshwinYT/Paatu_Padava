@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/catalog_database.dart';
-import 'package:paatu_padava_mobile/services/user_preference_matrix.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/artist_sanitizer.dart';
+import 'package:paatu_padava_mobile/services/storage/catalog_database.dart';
+import 'package:paatu_padava_mobile/services/storage/user_preference_matrix.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/platform/artist_sanitizer.dart';
 
 void main() {
   setUp(() async {

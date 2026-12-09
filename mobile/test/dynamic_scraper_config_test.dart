@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:dart_des/dart_des.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/des_decrypt.dart';
-import 'package:paatu_padava_mobile/services/dynamic_scraper_config_service.dart';
-import 'package:paatu_padava_mobile/services/innertube_config_service.dart';
+import 'package:paatu_padava_mobile/services/network/des_decrypt.dart';
+import 'package:paatu_padava_mobile/services/network/dynamic_scraper_config_service.dart';
+import 'package:paatu_padava_mobile/services/network/innertube_config_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

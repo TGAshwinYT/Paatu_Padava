@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../domain/models/home_feed_models.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/player_handler.dart';
 import '../cover_art_image.dart';
 
 class MoodStationCard extends StatelessWidget {

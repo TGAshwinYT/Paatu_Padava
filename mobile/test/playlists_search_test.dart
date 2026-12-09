@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/search_service.dart';
+import 'package:paatu_padava_mobile/services/search/search_service.dart';
 import 'package:paatu_padava_mobile/ui/screens/search_screen.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_playlists_grid.dart';
 import 'package:paatu_padava_mobile/logic/track_quality_filter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 
 void main() {
   group('Playlists Search & Auto-Generation Tests', () {

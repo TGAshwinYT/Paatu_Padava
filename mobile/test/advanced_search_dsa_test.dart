@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/core/dsa/minhash.dart';
-import 'package:paatu_padava_mobile/services/semantic_search_service.dart';
+import 'package:paatu_padava_mobile/services/search/semantic_search_service.dart';
 import 'package:paatu_padava_mobile/ui/widgets/common/cascading_cover_image.dart';
 import 'package:paatu_padava_mobile/data/repositories/song_repository.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

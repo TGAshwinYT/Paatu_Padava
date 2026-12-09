@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/search_service.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/search/search_service.dart';
 import 'package:paatu_padava_mobile/data/repositories/song_repository.dart';
-import 'package:paatu_padava_mobile/services/user_preference_matrix.dart';
+import 'package:paatu_padava_mobile/services/storage/user_preference_matrix.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

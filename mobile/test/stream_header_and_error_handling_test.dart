@@ -2,11 +2,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
 import 'package:paatu_padava_mobile/logic/stream_resolver.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
-import 'package:paatu_padava_mobile/services/error_handler.dart';
+import 'package:paatu_padava_mobile/services/platform/error_handler.dart';
 import 'package:paatu_padava_mobile/services/youtube_client.dart';
-import 'package:paatu_padava_mobile/services/des_decrypt.dart';
+import 'package:paatu_padava_mobile/services/network/des_decrypt.dart';
 import 'package:paatu_padava_mobile/data/repositories/song_repository.dart';
 
 void main() {

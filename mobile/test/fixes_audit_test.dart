@@ -5,11 +5,11 @@ import 'package:paatu_padava_mobile/data/repositories/song_repository.dart';
 import 'package:paatu_padava_mobile/logic/queue/queue_tuner_controller.dart';
 import 'package:paatu_padava_mobile/logic/queue/queue_tuner_mode.dart';
 import 'package:paatu_padava_mobile/logic/track_quality_filter.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/favorites_manager.dart';
-import 'package:paatu_padava_mobile/services/history_manager.dart';
-import 'package:paatu_padava_mobile/services/queue_cooldown_manager.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/favorites_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/history_manager.dart';
+import 'package:paatu_padava_mobile/services/audio/queue_cooldown_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

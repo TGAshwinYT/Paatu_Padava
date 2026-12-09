@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../services/device_connect_coordinator.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/device_connect_coordinator.dart';
+import '../../../services/audio/player_handler.dart';
 import '../party_mode_sheet.dart';
 
 /// Spotify Connect & Apple AirPlay Device Picker Sheet.

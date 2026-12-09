@@ -1,10 +1,10 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/models/user_playlist.dart';
-import 'package:paatu_padava_mobile/services/download_dedup_helper.dart';
-import 'package:paatu_padava_mobile/services/download_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/user_playlist.dart';
+import 'package:paatu_padava_mobile/services/storage/download_dedup_helper.dart';
+import 'package:paatu_padava_mobile/services/storage/download_manager.dart';
 
 Song _makeSong({
   required String id,

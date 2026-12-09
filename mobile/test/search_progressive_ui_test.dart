@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/ui/screens/search_screen.dart';
-import 'package:paatu_padava_mobile/services/download_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/download_manager.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_pre_content.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_active_typing_suggestions.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_all_results_view.dart';
@@ -10,7 +10,7 @@ import 'package:paatu_padava_mobile/ui/widgets/search/search_song_tile.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_top_result_card.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_skeleton_view.dart';
 import 'package:paatu_padava_mobile/ui/widgets/search/search_body_content.dart';
-import 'package:paatu_padava_mobile/services/search_service.dart';
+import 'package:paatu_padava_mobile/services/search/search_service.dart';
 import 'package:paatu_padava_mobile/logic/search_query_planner.dart';
 
 void main() {

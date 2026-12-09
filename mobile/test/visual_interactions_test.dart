@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/ui/widgets/fluid_mesh_gradient.dart';
 import 'package:paatu_padava_mobile/ui/widgets/swipeable_song_tile.dart';
 

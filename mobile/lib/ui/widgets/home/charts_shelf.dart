@@ -1,8 +1,8 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/models/home_feed_models.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
 
 /// Single unified Charts shelf replacing the duplicated Top 10, Chartbusters, and Popular Hits sections.

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import '../../../domain/models/lyrics_state.dart';
-import '../../../services/lyrics_client.dart';
+import '../../../services/network/lyrics_client.dart';
 
 /// Bloomee Music App grade synchronized lyrics line with:
 /// 1. GPU-accelerated word-by-word or progressive line sweeping highlight when active.

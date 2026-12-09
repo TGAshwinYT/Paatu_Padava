@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/logic/party_sync_engine.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/platform/audio_platform.dart';
 import 'package:paatu_padava_mobile/platform/sync_platform.dart';
 import 'package:paatu_padava_mobile/ui/widgets/lyrics/studio_karaoke_pill.dart';

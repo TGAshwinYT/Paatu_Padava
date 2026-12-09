@@ -16,7 +16,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/sleep_timer_service.dart';
+import 'package:paatu_padava_mobile/services/audio/sleep_timer_service.dart';
 import 'package:paatu_padava_mobile/ui/widgets/player/sleep_timer_sheet.dart';
 
 import '../helpers/layout_harness.dart';

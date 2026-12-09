@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/logic/party_sync_engine.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/party_sync_coordinator.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/party/party_sync_coordinator.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 import 'package:paatu_padava_mobile/ui/widgets/party_mode_sheet.dart';
 
 void main() {

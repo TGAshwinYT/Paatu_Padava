@@ -2,12 +2,12 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/app_logger.dart';
-import 'package:paatu_padava_mobile/services/battery_optimization_service.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/battery_optimization_service.dart';
 import 'package:paatu_padava_mobile/services/youtube_client.dart';
-import 'package:paatu_padava_mobile/services/connectivity_service.dart';
-import 'package:paatu_padava_mobile/services/auth_manager.dart';
+import 'package:paatu_padava_mobile/services/network/connectivity_service.dart';
+import 'package:paatu_padava_mobile/services/auth/auth_manager.dart';
 
 /// Mock AudioPlayer for resilience and lifecycle validation
 class _ResilienceMockPlayer extends Fake implements AudioPlayer {

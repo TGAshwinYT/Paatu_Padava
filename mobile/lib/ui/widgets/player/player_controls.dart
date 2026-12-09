@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../logic/smart_shuffle_controller.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
 
 class PlayerControls extends StatelessWidget {

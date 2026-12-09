@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
 
 class _MockPlayer extends Fake implements AudioPlayer {
   final StreamController<int?> _currentIndexController = StreamController<int?>.broadcast();

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/party_sync_coordinator.dart';
+import '../../../services/party/party_sync_coordinator.dart';
 import '../../theme/app_theme.dart';
 
 /// Active PartySync session telemetry, room code/PIN sharing, and peer list.

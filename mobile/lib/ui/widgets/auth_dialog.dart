@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../services/auth_manager.dart';
-import '../../services/error_handler.dart';
+import '../../services/auth/auth_manager.dart';
+import '../../services/platform/error_handler.dart';
 import '../../domain/models/app_error.dart';
 import '../screens/onboarding_screen.dart';
 import 'guest_playlist_import_dialog.dart';

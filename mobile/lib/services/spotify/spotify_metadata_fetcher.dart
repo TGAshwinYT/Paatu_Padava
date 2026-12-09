@@ -1,4 +1,4 @@
-part of '../spotify_import_service.dart';
+part of 'spotify_import_service.dart';
 
 Future<SpotifyPlaylistMetadata?> _fetchSpotifyMetadataImpl(String url) async {
   final parsed = SpotifyImportService.parseSpotifyUrl(url);

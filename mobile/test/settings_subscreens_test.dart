@@ -2,12 +2,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
-import 'package:paatu_padava_mobile/ui/screens/audio_quality_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/downloads_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/appearance_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/party_sync_settings_screen.dart';
-import 'package:paatu_padava_mobile/ui/screens/settings_screen.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/audio_quality_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/downloads_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/appearance_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/party_sync_settings_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/settings/settings_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

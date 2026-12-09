@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/party_lan_accelerator.dart';
-import 'package:paatu_padava_mobile/services/party_sync_coordinator.dart';
-import 'package:paatu_padava_mobile/services/secure_storage_service.dart';
+import 'package:paatu_padava_mobile/services/party/party_lan_accelerator.dart';
+import 'package:paatu_padava_mobile/services/party/party_sync_coordinator.dart';
+import 'package:paatu_padava_mobile/services/auth/secure_storage_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

@@ -1,26 +1,26 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
-import '../models/song.dart';
-import '../services/auth_manager.dart';
-import '../services/settings_manager.dart';
-import '../services/history_manager.dart';
-import '../services/saavn_client.dart';
-import '../services/api_client.dart';
+import '../domain/models/song.dart';
+import '../services/auth/auth_manager.dart';
+import '../services/storage/settings_manager.dart';
+import '../services/storage/history_manager.dart';
+import '../services/network/saavn_client.dart';
+import '../services/network/api_client.dart';
 import '../data/repositories/song_repository.dart';
 
 import '../domain/models/app_error.dart';
-import '../services/error_handler.dart';
+import '../services/platform/error_handler.dart';
 import '../services/youtube_client.dart';
-import '../services/artist_sanitizer.dart';
-import '../services/spotify_import_service.dart';
-import '../services/cache_manager.dart';
-import '../services/recent_containers_manager.dart';
+import '../services/platform/artist_sanitizer.dart';
+import '../services/spotify/spotify_import_service.dart';
+import '../services/storage/cache_manager.dart';
+import '../services/storage/recent_containers_manager.dart';
 import 'stream_resolver.dart';
 import 'client_home_feed_engine.dart';
 import '../domain/models/track_entity.dart';
 import '../domain/models/home_feed_models.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 class HomeFeedState {
   final List<Song> madeForYou;

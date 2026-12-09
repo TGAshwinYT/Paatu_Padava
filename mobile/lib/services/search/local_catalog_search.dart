@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
-import '../../models/song.dart';
-import '../catalog_database.dart';
-import '../download_manager.dart';
-import '../app_logger.dart';
+import '../../domain/models/song.dart';
+import '../storage/catalog_database.dart';
+import '../storage/download_manager.dart';
+import '../platform/app_logger.dart';
 import 'search_models.dart';
 
 /// Handles fast local SQLite Master Catalog queries and offline in-memory downloaded songs searching.

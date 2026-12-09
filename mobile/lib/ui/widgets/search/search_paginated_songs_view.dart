@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
-import '../../../services/search_service.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/search/search_service.dart';
 import '../../theme/app_theme.dart';
 import 'search_song_tile.dart';
 

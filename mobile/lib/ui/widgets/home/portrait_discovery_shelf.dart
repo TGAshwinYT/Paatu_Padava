@@ -2,13 +2,13 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../desktop/desktop_carousel_wrapper.dart';
 import '../../../logic/home/discovery_seed_selector.dart';
-import '../../../models/song.dart';
-import '../../../services/auth_manager.dart';
-import '../../../services/favorites_manager.dart';
-import '../../../services/history_manager.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/radio_engine.dart';
-import '../../../services/settings_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/auth/auth_manager.dart';
+import '../../../services/storage/favorites_manager.dart';
+import '../../../services/storage/history_manager.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/audio/radio_engine.dart';
+import '../../../services/storage/settings_manager.dart';
 import '../../theme/app_theme.dart';
 
 /// Tall portrait discovery cards ("Find your next favourite song") in Paatu Padava's theme.

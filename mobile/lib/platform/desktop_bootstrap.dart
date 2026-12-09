@@ -8,7 +8,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:windows_single_instance/windows_single_instance.dart';
-import '../services/app_logger.dart';
+import '../services/platform/app_logger.dart';
 
 /// Desktop-only bootstrapper for Windows/Linux/macOS lifecycle, storage paths,
 /// audio backend initialization, single-instance guard, and system tray.

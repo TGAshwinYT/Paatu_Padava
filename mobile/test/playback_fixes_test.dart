@@ -2,9 +2,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:paatu_padava_mobile/logic/crossfade_engine.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/party_sync_coordinator.dart';
-import 'package:paatu_padava_mobile/services/sleep_timer_service.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/party/party_sync_coordinator.dart';
+import 'package:paatu_padava_mobile/services/audio/sleep_timer_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

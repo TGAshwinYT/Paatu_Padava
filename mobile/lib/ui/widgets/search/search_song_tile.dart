@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 // import 'package:cached_network_image/cached_network_image.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../../logic/search_query_planner.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/favorites_manager.dart';
-import '../../../services/artist_sanitizer.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/favorites_manager.dart';
+import '../../../services/platform/artist_sanitizer.dart';
 import '../../theme/app_theme.dart';
 import '../common/cascading_cover_image.dart';
 

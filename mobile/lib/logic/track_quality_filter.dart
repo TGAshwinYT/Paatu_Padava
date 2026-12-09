@@ -1,5 +1,5 @@
 import '../domain/models/clustered_track_result.dart';
-import '../models/song.dart';
+import '../domain/models/song.dart';
 
 /// Decides whether a YouTube or streaming result is a real single song,
 /// a fan mix/mashup/BGM, or something that should be dropped immediately:

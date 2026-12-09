@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/sleep_timer_service.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/audio/sleep_timer_service.dart';
 import '../../theme/app_theme.dart';
 import 'player_utilities_sheet.dart';
 

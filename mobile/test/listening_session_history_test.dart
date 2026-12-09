@@ -4,9 +4,9 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/domain/models/history_entry.dart';
 import 'package:paatu_padava_mobile/domain/models/listening_session.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
-import 'package:paatu_padava_mobile/services/favorites_manager.dart';
-import 'package:paatu_padava_mobile/services/history_manager.dart';
-import 'package:paatu_padava_mobile/services/playlist_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/favorites_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/history_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/playlist_manager.dart';
 
 TrackEntity _createTrack(
   String id,

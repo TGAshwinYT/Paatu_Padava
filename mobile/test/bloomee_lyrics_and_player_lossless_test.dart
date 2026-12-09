@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/domain/models/lyrics_state.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/download_manager.dart';
-import 'package:paatu_padava_mobile/services/lyrics_client.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/download_manager.dart';
+import 'package:paatu_padava_mobile/services/network/lyrics_client.dart';
 import 'package:paatu_padava_mobile/ui/widgets/lyrics/karaoke_line_text.dart';
 import 'package:paatu_padava_mobile/ui/widgets/player/player_download_button.dart';
 

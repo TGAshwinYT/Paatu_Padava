@@ -1,6 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../../services/cover_art_resolver.dart';
+import '../../../services/network/cover_art_resolver.dart';
 
 /// 3-Tier Cascading Cover Art Widget.
 ///

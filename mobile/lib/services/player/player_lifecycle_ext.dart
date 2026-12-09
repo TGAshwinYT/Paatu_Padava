@@ -1,4 +1,4 @@
-part of '../player_handler.dart';
+part of '../audio/player_handler.dart';
 
 extension PlayerLifecycleExt on PaatuAudioHandler {
   void _syncWidgetStateImpl({Song? song, bool? isPlaying}) {

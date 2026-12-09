@@ -1,6 +1,6 @@
-import '../../../services/search_service.dart';
+import '../../../services/search/search_service.dart';
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../../logic/track_quality_filter.dart';
 import '../../../domain/models/clustered_track_result.dart';
 import '../../theme/app_theme.dart';

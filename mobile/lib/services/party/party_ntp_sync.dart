@@ -1,4 +1,4 @@
-part of '../party_sync_coordinator.dart';
+part of 'party_sync_coordinator.dart';
 
 void _handleNtpPongImpl(
   Map<String, dynamic> payload,

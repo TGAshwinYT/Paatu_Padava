@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/domain/models/home_feed_models.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/playlist_manager.dart';
-import 'package:paatu_padava_mobile/services/recent_containers_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/playlist_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/recent_containers_manager.dart';
 import 'package:paatu_padava_mobile/ui/widgets/home/quick_grid_section.dart';
 
 Song _makeSong(String id, String title) => Song(

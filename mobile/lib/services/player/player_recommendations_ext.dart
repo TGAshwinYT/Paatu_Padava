@@ -1,4 +1,4 @@
-part of '../player_handler.dart';
+part of '../audio/player_handler.dart';
 
 extension PlayerRecommendationsExt on PaatuAudioHandler {
   Future<int> addRadioMix({int count = 10}) async {

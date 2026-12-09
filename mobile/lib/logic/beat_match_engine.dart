@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import '../models/song.dart';
+import '../domain/models/song.dart';
 
 /// Musical transition parameters for seamless DJ Automix.
 class BeatMatchPlan {

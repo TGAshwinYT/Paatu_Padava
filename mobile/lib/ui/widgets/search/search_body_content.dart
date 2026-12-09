@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../../domain/models/search_results_state.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/search_history_manager.dart';
-import '../../../services/search_service.dart';
-import '../../screens/library_screen.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/search_history_manager.dart';
+import '../../../services/search/search_service.dart';
+import '../../screens/library/library_screen.dart';
 import 'search_constants.dart';
 import 'search_pre_content.dart';
 import 'search_active_typing_suggestions.dart';

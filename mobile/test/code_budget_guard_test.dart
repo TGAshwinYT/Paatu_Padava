@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/cache_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/cache_manager.dart';
 
 void main() {
   group('Architecture & Performance Budget Guard Tests', () {

@@ -1,9 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
-import '../../screens/history_screen.dart';
-import '../../screens/listening_recap_screen.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../screens/library/history_screen.dart';
+import '../../screens/library/listening_recap_screen.dart';
 import '../../theme/app_theme.dart';
 
 /// Compact Spotify-inspired Recents shelf with Listening Stats shortcut and recent tracks.

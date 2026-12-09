@@ -2,9 +2,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/playlist_manager.dart';
-import 'package:paatu_padava_mobile/services/sync_manager.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/playlist_manager.dart';
+import 'package:paatu_padava_mobile/services/storage/sync_manager.dart';
 
 void main() {
   group('TrackEntity & Sanitation Tests', () {

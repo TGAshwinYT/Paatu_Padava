@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/storage/settings_manager.dart';
 
 class AudioQualitySettingsCard extends StatelessWidget {
   const AudioQualitySettingsCard({super.key});

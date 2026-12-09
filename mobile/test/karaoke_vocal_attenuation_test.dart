@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:paatu_padava_mobile/services/equalizer_service.dart';
+import 'package:paatu_padava_mobile/services/audio/equalizer_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

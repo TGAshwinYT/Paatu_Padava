@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../../data/repositories/song_repository.dart';
 
 class WrongLyricsSheet {

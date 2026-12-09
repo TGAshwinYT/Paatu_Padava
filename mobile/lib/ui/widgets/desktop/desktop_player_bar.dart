@@ -1,11 +1,11 @@
 import 'package:audio_service/audio_service.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import '../../../models/song.dart';
-import '../../../services/favorites_manager.dart';
-import '../../../services/player_handler.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/storage/favorites_manager.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../../logic/smart_shuffle_controller.dart';
-import '../../screens/full_player_screen.dart';
+import '../../screens/player/full_player_screen.dart';
 import '../../theme/app_theme.dart';
 import '../cover_art_image.dart';
 import 'desktop_nav_controller.dart';

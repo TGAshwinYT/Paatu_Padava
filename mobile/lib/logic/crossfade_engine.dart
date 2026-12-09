@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
-import '../models/song.dart';
-import '../services/settings_manager.dart';
+import '../domain/models/song.dart';
+import '../services/storage/settings_manager.dart';
 import 'beat_match_engine.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 /// Calculation engine for constant acoustic power crossfade transitions.
 class EqualPowerCurve {

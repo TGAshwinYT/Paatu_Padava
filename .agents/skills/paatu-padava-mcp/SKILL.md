@@ -28,4 +28,4 @@ This workspace provides an MCP server exposing Paatu Padava's music catalog, col
 
 ## Server Execution
 
-The MCP server is configured in `.agents/mcp_config.json` and runs over stdio via `mcp_server.py`.
+The MCP server is configured in `.agents/mcp_config.json` and runs over stdio via `tools/mcp/mcp_server.py`.

@@ -3,16 +3,16 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
-import 'library_screen.dart';
+import 'library/library_screen.dart';
 import '../theme/app_dimensions.dart';
 import '../widgets/desktop/desktop_nav_controller.dart';
 import '../widgets/desktop/desktop_shell.dart';
 import '../widgets/mini_player.dart';
-import '../../services/player_handler.dart';
-import '../../services/connectivity_service.dart';
-import '../../services/settings_manager.dart';
-import '../../services/sync_manager.dart';
-import '../../services/cache_manager.dart';
+import '../../services/audio/player_handler.dart';
+import '../../services/network/connectivity_service.dart';
+import '../../services/storage/settings_manager.dart';
+import '../../services/storage/sync_manager.dart';
+import '../../services/storage/cache_manager.dart';
 import '../../domain/models/app_error.dart';
 
 class MainNavigation extends StatefulWidget {

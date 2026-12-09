@@ -1,18 +1,18 @@
 import 'dart:async';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
-import '../models/song.dart';
-import '../services/radio_engine.dart';
-import '../services/saavn_client.dart';
-import '../services/settings_manager.dart';
+import '../domain/models/song.dart';
+import '../services/audio/radio_engine.dart';
+import '../services/network/saavn_client.dart';
+import '../services/storage/settings_manager.dart';
 import '../services/youtube_client.dart';
-import '../services/queue_cooldown_manager.dart';
-import '../services/download_manager.dart';
-import '../services/favorites_manager.dart';
-import '../services/history_manager.dart';
-import '../services/app_logger.dart';
-import '../services/blacklist_manager.dart';
-import '../services/catalog_database.dart';
+import '../services/audio/queue_cooldown_manager.dart';
+import '../services/storage/download_manager.dart';
+import '../services/storage/favorites_manager.dart';
+import '../services/storage/history_manager.dart';
+import '../services/platform/app_logger.dart';
+import '../services/storage/blacklist_manager.dart';
+import '../services/storage/catalog_database.dart';
 import 'markov_cosine_radio_strategy.dart';
 
 abstract class NextTrackStrategy {

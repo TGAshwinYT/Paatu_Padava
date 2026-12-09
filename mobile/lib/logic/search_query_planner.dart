@@ -1,8 +1,8 @@
-import '../models/song.dart';
+import '../domain/models/song.dart';
 import '../domain/models/clustered_track_result.dart';
 import '../services/youtube/youtube_title_cleaner.dart';
-import '../services/artist_sanitizer.dart';
-import '../services/spotify_track_key.dart';
+import '../services/platform/artist_sanitizer.dart';
+import '../services/spotify/spotify_track_key.dart';
 import 'lyrics/indic_romanizer.dart';
 
 /// Explicit type of search intent detected from user input.

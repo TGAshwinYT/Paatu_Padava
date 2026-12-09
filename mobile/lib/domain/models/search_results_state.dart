@@ -1,4 +1,4 @@
-import '../../models/song.dart';
+import 'song.dart';
 import 'app_error.dart';
 
 class SearchResultsState {

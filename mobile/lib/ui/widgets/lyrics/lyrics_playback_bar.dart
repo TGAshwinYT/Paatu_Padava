@@ -1,8 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
 
 class LyricsPlaybackBar extends StatefulWidget {
   final Song? song;

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/storage/settings_manager.dart';
 import '../../theme/app_theme.dart';
 
 /// Bluetooth A2DP and Hardware DAC/AAudio latency calibration sliders for [PartyModeSheet].

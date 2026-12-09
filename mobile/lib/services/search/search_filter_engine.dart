@@ -1,6 +1,6 @@
-import '../../models/song.dart';
-import '../artist_sanitizer.dart';
-import '../settings_manager.dart';
+import '../../domain/models/song.dart';
+import '../platform/artist_sanitizer.dart';
+import '../storage/settings_manager.dart';
 import '../../data/repositories/song_repository.dart';
 import 'query_normalizer.dart';
 

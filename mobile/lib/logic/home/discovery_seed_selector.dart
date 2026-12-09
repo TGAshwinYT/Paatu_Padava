@@ -1,4 +1,4 @@
-import '../../models/song.dart';
+import '../../domain/models/song.dart';
 
 /// A curated seed card for the "Find your next favourite song" discovery shelf.
 class DiscoverySeedItem {

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../models/song.dart';
-import '../../services/spotify_import_service.dart';
-import '../../services/player_handler.dart';
-import '../../services/playlist_manager.dart';
-import '../../services/spotify_import_links.dart';
-import '../../services/error_handler.dart';
+import '../../domain/models/song.dart';
+import '../../services/spotify/spotify_import_service.dart';
+import '../../services/audio/player_handler.dart';
+import '../../services/storage/playlist_manager.dart';
+import '../../services/spotify/spotify_import_links.dart';
+import '../../services/platform/error_handler.dart';
 
 class SpotifyImportDialog extends StatefulWidget {
   const SpotifyImportDialog({super.key});

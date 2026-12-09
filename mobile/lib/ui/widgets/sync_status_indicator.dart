@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../services/sync_manager.dart';
+import '../../services/storage/sync_manager.dart';
 
 /// Interactive Cloud Sync Status Indicator
 /// Surfaces real-time library synchronization states (syncing, synced, offline, error)

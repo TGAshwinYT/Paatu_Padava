@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../services/auth_manager.dart';
-import '../../services/playlist_manager.dart';
-import '../../services/sync_manager.dart';
+import '../../services/auth/auth_manager.dart';
+import '../../services/storage/playlist_manager.dart';
+import '../../services/storage/sync_manager.dart';
 import '../theme/app_theme.dart';
 
 /// Prompts the user on login when device-local Guest playlists exist,

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/auth_manager.dart';
+import '../../../services/auth/auth_manager.dart';
 import '../auth_dialog.dart';
 
 /// User account header card with scoped auth listener

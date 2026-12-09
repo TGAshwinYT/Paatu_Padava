@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../domain/models/track_entity.dart';
 import '../../logic/track_quality_filter.dart';
-import '../../models/song.dart';
-import '../app_logger.dart';
-import '../artist_sanitizer.dart';
+import '../../domain/models/song.dart';
+import '../platform/app_logger.dart';
+import '../platform/artist_sanitizer.dart';
 import 'youtube_title_cleaner.dart';
 
 /// Parses YouTube InnerTube search responses (WEB & WEB_REMIX) and executes

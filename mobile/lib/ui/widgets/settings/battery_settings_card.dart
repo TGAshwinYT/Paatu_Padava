@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../services/battery_optimization_service.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/platform/battery_optimization_service.dart';
+import '../../../services/storage/settings_manager.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 class BatterySettingsCard extends StatefulWidget {
   const BatterySettingsCard({super.key});

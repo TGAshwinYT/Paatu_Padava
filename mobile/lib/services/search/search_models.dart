@@ -1,8 +1,8 @@
 import '../../domain/models/app_error.dart';
-import '../../models/song.dart';
+import '../../domain/models/song.dart';
 import '../../data/repositories/song_repository.dart';
-import '../favorites_manager.dart';
-import '../history_manager.dart';
+import '../storage/favorites_manager.dart';
+import '../storage/history_manager.dart';
 
 class RankSortKey {
   final double score;

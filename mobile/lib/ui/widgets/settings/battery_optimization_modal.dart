@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../services/battery_optimization_service.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/platform/battery_optimization_service.dart';
+import '../../../services/storage/settings_manager.dart';
 
 /// Modal bottom sheet for inspecting OEM battery settings and persistent background playback
 class BatteryOptimizationModal {

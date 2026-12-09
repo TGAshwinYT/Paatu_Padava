@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/player_handler.dart';
 import '../../screens/home_screen.dart';
-import '../../screens/library_screen.dart';
-import '../../screens/liked_songs_screen.dart';
-import '../../screens/offline_screen.dart';
+import '../../screens/library/library_screen.dart';
+import '../../screens/library/liked_songs_screen.dart';
+import '../../screens/library/offline_screen.dart';
 import '../../screens/search_screen.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_lyrics_panel.dart';

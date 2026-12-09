@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../../../models/song.dart';
-import '../../../services/download_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/storage/download_manager.dart';
 import '../cover_art_image.dart';
 
 /// Spotify & Bloomee grade animated download button with:

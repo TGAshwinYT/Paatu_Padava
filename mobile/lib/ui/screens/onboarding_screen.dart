@@ -2,9 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../services/auth_manager.dart';
-import '../../services/search_service.dart';
-import '../../services/error_handler.dart';
+import '../../services/auth/auth_manager.dart';
+import '../../services/search/search_service.dart';
+import '../../services/platform/error_handler.dart';
 import 'onboarding_artists_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {

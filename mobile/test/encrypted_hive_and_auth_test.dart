@@ -1,8 +1,8 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
-import 'package:paatu_padava_mobile/services/encrypted_hive_helper.dart';
-import 'package:paatu_padava_mobile/services/secure_storage_service.dart';
+import 'package:paatu_padava_mobile/services/auth/encrypted_hive_helper.dart';
+import 'package:paatu_padava_mobile/services/auth/secure_storage_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

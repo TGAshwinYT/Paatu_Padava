@@ -1,4 +1,4 @@
-part of '../party_lan_accelerator.dart';
+part of 'party_lan_accelerator.dart';
 
 Future<void> _refreshBroadcastAddressesImpl() async {
   PartyLanAccelerator._broadcastAddresses.clear();

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../theme/app_theme.dart';
 import '../../screens/artist_screen.dart';
 import '../../screens/album_screen.dart';
-import '../../screens/remote_playlist_screen.dart';
-import '../../../services/catalog_database.dart';
+import '../../screens/library/remote_playlist_screen.dart';
+import '../../../services/storage/catalog_database.dart';
 
 /// Clean Spotify-style vertical list tile for an Artist
 class SearchArtistTile extends StatelessWidget {

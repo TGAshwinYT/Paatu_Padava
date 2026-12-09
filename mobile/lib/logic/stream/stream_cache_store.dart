@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:hive/hive.dart';
 import '../../core/dsa/lru_cache.dart';
-import '../../services/app_logger.dart';
+import '../../services/platform/app_logger.dart';
 import '../../services/youtube_client.dart';
 
 /// Representation of an in-memory cached stream URL with a strict Time-To-Live (TTL).

@@ -1,8 +1,8 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../../domain/models/lyrics_state.dart';
-import '../../../services/player_handler.dart';
+import '../../../services/audio/player_handler.dart';
 
 class LyricsTopBar extends StatelessWidget {
   final Song? song;

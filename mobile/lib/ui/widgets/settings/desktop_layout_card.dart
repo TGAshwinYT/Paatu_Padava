@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../platform/desktop_bootstrap.dart';
-import '../../../services/settings_manager.dart';
+import '../../../services/storage/settings_manager.dart';
 import '../../theme/app_theme.dart';
 
 /// Desktop-only layout density selector (`Auto` / `Compact` / `Expanded`)

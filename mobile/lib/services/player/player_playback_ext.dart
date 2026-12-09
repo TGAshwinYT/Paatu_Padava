@@ -1,4 +1,4 @@
-part of '../player_handler.dart';
+part of '../audio/player_handler.dart';
 
 extension PlayerPlaybackExt on PaatuAudioHandler {
   Future<void> _loadTrackImpl(TrackEntity track, {bool autoPlay = true}) async {

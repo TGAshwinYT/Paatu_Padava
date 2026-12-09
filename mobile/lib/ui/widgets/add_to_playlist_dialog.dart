@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/song.dart';
-import '../../services/playlist_manager.dart';
+import '../../domain/models/song.dart';
+import '../../services/storage/playlist_manager.dart';
 
 class AddToPlaylistDialog extends StatefulWidget {
   final Song song;

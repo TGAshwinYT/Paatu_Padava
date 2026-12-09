@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../../models/song.dart';
-import '../../../services/device_connect_coordinator.dart';
-import '../../../services/settings_manager.dart';
-import '../../../services/sleep_timer_service.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/device_connect_coordinator.dart';
+import '../../../services/storage/settings_manager.dart';
+import '../../../services/audio/sleep_timer_service.dart';
 import '../../theme/app_theme.dart';
 import '../add_to_playlist_dialog.dart';
 import '../cover_art_image.dart';

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../../../logic/mood_playlist_generator.dart';
-import '../../../models/song.dart';
-import '../../../services/player_handler.dart';
-import '../../../services/playlist_manager.dart';
+import '../../../domain/models/song.dart';
+import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/playlist_manager.dart';
 import '../../theme/app_theme.dart';
 
 /// Modal bottom sheet to create dynamic discovery playlists from natural language mood prompts.

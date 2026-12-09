@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../../../services/recap_service.dart';
+import '../../../services/platform/recap_service.dart';
 
 class RecapMinutesSlide extends StatelessWidget {
   final ListeningRecap recap;

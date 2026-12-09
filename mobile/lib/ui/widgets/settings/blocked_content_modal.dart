@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../services/blacklist_manager.dart';
+import '../../../services/storage/blacklist_manager.dart';
 
 /// Modal bottom sheet for viewing and unblocking blacklisted tracks & artists
 class BlockedContentModal {

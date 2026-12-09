@@ -3,10 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
 import 'package:paatu_padava_mobile/domain/models/catalog_entry.dart';
-import 'package:paatu_padava_mobile/services/fuzzy_search_service.dart';
-import 'package:paatu_padava_mobile/services/semantic_search_service.dart';
-import 'package:paatu_padava_mobile/services/sync_manager.dart';
-import 'package:paatu_padava_mobile/services/dynamic_scraper_config_service.dart';
+import 'package:paatu_padava_mobile/services/search/fuzzy_search_service.dart';
+import 'package:paatu_padava_mobile/services/search/semantic_search_service.dart';
+import 'package:paatu_padava_mobile/services/storage/sync_manager.dart';
+import 'package:paatu_padava_mobile/services/network/dynamic_scraper_config_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

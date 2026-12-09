@@ -2,9 +2,9 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/settings_manager.dart';
-import 'package:paatu_padava_mobile/services/equalizer_service.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
+import 'package:paatu_padava_mobile/services/audio/equalizer_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

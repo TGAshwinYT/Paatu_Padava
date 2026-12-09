@@ -1,5 +1,5 @@
-import '../../models/song.dart';
-import '../../services/settings_manager.dart';
+import '../../domain/models/song.dart';
+import '../../services/storage/settings_manager.dart';
 
 /// Audio Digital Signal Processing (DSP) & Volume Calibration helper.
 /// Implements EBU R128 / ReplayGain volume matching across diverse audio sources

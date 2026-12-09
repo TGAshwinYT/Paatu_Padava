@@ -7,8 +7,8 @@ import 'package:paatu_padava_mobile/core/dsa/bloom_filter.dart';
 import 'package:paatu_padava_mobile/core/dsa/reversible_shuffle.dart';
 import 'package:paatu_padava_mobile/logic/crossfade_engine.dart';
 import 'package:paatu_padava_mobile/logic/markov_cosine_radio_strategy.dart';
-import 'package:paatu_padava_mobile/models/song.dart';
-import 'package:paatu_padava_mobile/services/fuzzy_search_service.dart';
+import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/search/fuzzy_search_service.dart';
 
 void main() {
   group('LruCache O(1) Performance & Eviction Tests', () {

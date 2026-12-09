@@ -2,16 +2,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../services/auth_manager.dart';
-import '../../services/supabase_service.dart';
+import '../../services/auth/auth_manager.dart';
+import '../../services/auth/supabase_service.dart';
 import '../../data/repositories/song_repository.dart';
 import '../../data/catalog_artists_seed.dart';
-import '../../services/artist_sanitizer.dart';
-import '../../services/error_handler.dart';
-import '../../services/settings_manager.dart';
+import '../../services/platform/artist_sanitizer.dart';
+import '../../services/platform/error_handler.dart';
+import '../../services/storage/settings_manager.dart';
 import '../theme/app_theme.dart';
 
-import 'package:paatu_padava_mobile/services/app_logger.dart';
+import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 class OnboardingArtistsScreen extends StatefulWidget {
   final VoidCallback? onCompleted;

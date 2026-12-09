@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import '../../../models/song.dart';
+import '../../../domain/models/song.dart';
 import '../../theme/app_theme.dart';
-import '../../screens/remote_playlist_screen.dart';
+import '../../screens/library/remote_playlist_screen.dart';
 
 class SearchPlaylistsGrid extends StatelessWidget {
   final List<Map<String, dynamic>> playlists;

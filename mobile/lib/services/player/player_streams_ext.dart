@@ -1,4 +1,4 @@
-part of '../player_handler.dart';
+part of '../audio/player_handler.dart';
 
 extension PlayerStreamsExt on PaatuAudioHandler {
   void _broadcastStateImpl({bool downgradeNotification = false}) {

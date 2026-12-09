@@ -98,7 +98,6 @@ bool _verifyIncomingPacketImpl(
 
   final event = json['event']?.toString() ?? '';
   if (event.isEmpty) return false;
-  if (event == 'host_beacon') return true;
 
   if (expectedRoomToken == null || expectedRoomToken.isEmpty) return false;
 
@@ -149,14 +148,12 @@ void _handleIncomingDatagramImpl(Datagram datagram) {
       return;
     }
 
-    final event = json['event']?.toString() ?? '';
-    if (event != 'host_beacon') {
-      final sig = json['sig']?.toString();
-      if (sig == null || PartyLanAccelerator.isReplaySignature(sig)) {
-        return;
-      }
+    final sig = json['sig']?.toString();
+    if (sig == null || PartyLanAccelerator.isReplaySignature(sig)) {
+      return;
     }
 
+    final event = json['event']?.toString() ?? '';
     final payload = Map<String, dynamic>.from(json['payload'] as Map);
 
     if (event == 'host_beacon' && !PartyLanAccelerator._isHost) {

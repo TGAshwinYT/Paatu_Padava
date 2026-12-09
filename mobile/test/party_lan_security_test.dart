@@ -137,7 +137,7 @@ void main() {
         isFalse,
       );
 
-      // 6. Discovery host_beacon remains exempt
+      // 6. Unsigned host_beacon is rejected under strict HMAC enforcement
       expect(
         PartyLanAccelerator.verifyIncomingPacket(
           {'partyCode': partyCode, 'event': 'host_beacon', 'payload': {'code': partyCode, 'port': 45454}},
@@ -145,7 +145,7 @@ void main() {
           expectedRoomToken: roomToken,
           nowEpochMs: nowMs,
         ),
-        isTrue,
+        isFalse,
       );
     });
   });

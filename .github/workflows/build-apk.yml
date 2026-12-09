@@ -1,4 +1,4 @@
-name: Build Release (Android & iOS)
+name: Build Release (Android, iOS & Windows)
 
 on:
   workflow_dispatch:
@@ -323,9 +323,79 @@ jobs:
           path: mobile/build/ios/iphonesimulator/Runner.zip
           retention-days: 30
 
+  build-windows:
+    name: Build Flutter Windows Desktop (.zip)
+    runs-on: windows-latest
+    env:
+      PUB_CACHE: ${{ github.workspace }}\.pub-cache
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Ensure unzip is available for flutter-action on Windows
+        shell: pwsh
+        run: |
+          if (-not (Get-Command unzip -ErrorAction SilentlyContinue)) {
+            choco install unzip -y --no-progress
+          }
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Ensure FRB bindings exist
+        uses: ./.github/actions/ensure-frb-codegen
+
+      - name: Build Rust Core DLL
+        working-directory: rust_core
+        run: cargo build --release
+
+      - name: Get Flutter Dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build Windows Release Bundle
+        working-directory: mobile
+        shell: pwsh
+        run: |
+          $gitSha = "${{ github.sha }}".Substring(0, 7)
+          $buildTime = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd_HH:mm_UTC")
+          $cleanUrl = ("${{ secrets.SUPABASE_URL }}" -replace '[\r\n"'']', '').TrimEnd('/')
+          $cleanKey = ("${{ secrets.SUPABASE_ANON_KEY }}" -replace '[\r\n"'']', '')
+          $spotifyId = ("${{ secrets.SPOTIFY_CLIENT_ID }}" -replace '[\r\n"'']', '')
+          $googleId = ("${{ secrets.GOOGLE_WEB_CLIENT_ID }}" -replace '[\r\n"'']', '')
+
+          flutter build windows --release -t lib/main.dart `
+            --obfuscate `
+            --split-debug-info=build/windows/symbols `
+            --build-number=${{ github.run_number }} `
+            "--dart-define=SUPABASE_URL=$cleanUrl" `
+            "--dart-define=SUPABASE_ANON_KEY=$cleanKey" `
+            "--dart-define=SPOTIFY_CLIENT_ID=$spotifyId" `
+            "--dart-define=GOOGLE_WEB_CLIENT_ID=$googleId" `
+            "--dart-define=GIT_COMMIT=$gitSha" `
+            "--dart-define=BUILD_TIME=$buildTime"
+
+          $out = "build/windows/x64/runner/Release"
+          if (-not (Test-Path "$out/paatu_padava_mobile.exe")) { throw "Missing paatu_padava_mobile.exe" }
+          if (-not (Test-Path "$out/rust_core.dll")) { throw "Missing rust_core.dll" }
+          Compress-Archive -Path "$out/*" -DestinationPath "build/windows/PaatuPadava-Windows-x64.zip" -Force
+
+      - name: Upload Windows Release Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: paatu-padava-windows-release
+          path: mobile/build/windows/PaatuPadava-Windows-x64.zip
+          retention-days: 30
+
   publish-release:
     name: Publish Official GitHub Release
-    needs: [build-android, build-ios]
+    needs: [build-android, build-ios, build-windows]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -350,6 +420,12 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           name: appetize-ios-simulator-build
+          path: release-assets
+
+      - name: Download Windows Desktop Release Artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: paatu-padava-windows-release
           path: release-assets
 
       - name: Prepare Release Binary Names

@@ -101,12 +101,14 @@ extension PlayerPlaybackExt on PaatuAudioHandler {
       );
     }
     final reqId = ++_playSongRequestId;
-    try {
-      await ensureAudioSessionConfigured();
-      final session = await AudioSession.instance;
-      await session.setActive(true);
-    } catch (e) {
-      AppLogger.debug('PaatuAudioHandler', 'AudioSession setActive(true) error on playSong: $e');
+    if (DesktopAudioAdapter.supportsAudioSession) {
+      try {
+        await ensureAudioSessionConfigured();
+        final session = await AudioSession.instance;
+        await session.setActive(true);
+      } catch (e) {
+        AppLogger.debug('PaatuAudioHandler', 'AudioSession setActive(true) error on playSong: $e');
+      }
     }
     if (reqId != _playSongRequestId) return;
     _isForegroundDowngraded = false;

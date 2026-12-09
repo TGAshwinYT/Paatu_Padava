@@ -19,7 +19,8 @@ import '../widgets/search/search_header_bar.dart';
 import '../widgets/search/search_body_content.dart';
 
 class SearchScreen extends StatefulWidget {
-  const SearchScreen({super.key});
+  final ValueNotifier<String>? externalQueryNotifier;
+  const SearchScreen({super.key, this.externalQueryNotifier});
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -58,14 +59,11 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchFocusNode.addListener(() {
       if (_searchFocusNode.hasFocus && !_isSearchActiveNotifier.value) { _isSearchActiveNotifier.value = true; _updateCanPop(); }
     });
+    widget.externalQueryNotifier?.addListener(_onExternalQuery);
+    if ((widget.externalQueryNotifier?.value ?? '').isNotEmpty) { WidgetsBinding.instance.addPostFrameCallback((_) => _onExternalQuery()); }
   }
-
-  void _scheduleLibrarySync() {
-    _libraryDebounceTimer?.cancel();
-    _libraryDebounceTimer = Timer(const Duration(milliseconds: 300), () {
-      if (mounted) Future.microtask(() => _updateTrieWithLibrary());
-    });
-  }
+  void _onExternalQuery() => _triggerCategorySearch(widget.externalQueryNotifier?.value ?? '');
+  void _scheduleLibrarySync() { _libraryDebounceTimer?.cancel(); _libraryDebounceTimer = Timer(const Duration(milliseconds: 300), () { if (mounted) Future.microtask(() => _updateTrieWithLibrary()); }); }
 
   void _initTrie() {
     FuzzySearchService.registerCandidates(SearchConstants.trendingArtists);
@@ -120,6 +118,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   void dispose() {
+    widget.externalQueryNotifier?.removeListener(_onExternalQuery);
     _searchFocusNode.dispose();
     _isSearchActiveNotifier.dispose();
     _canPopNotifier.dispose();

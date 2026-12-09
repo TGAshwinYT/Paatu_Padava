@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../services/settings_manager.dart';
 import '../widgets/mini_player.dart';
+import '../widgets/settings/desktop_layout_card.dart';
 
 class AppearanceSettingsScreen extends StatelessWidget {
   const AppearanceSettingsScreen({Key? key}) : super(key: key);
@@ -35,6 +36,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
               _buildKeepAwakeSection(),
               const SizedBox(height: 20),
               _buildLyricsLanguageSection(),
+              const SizedBox(height: 20),
+              const DesktopLayoutCard(),
             ],
           ),
           const Positioned(

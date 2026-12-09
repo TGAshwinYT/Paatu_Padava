@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../services/settings_manager.dart';
 import '../widgets/mini_player.dart';
@@ -31,14 +33,16 @@ class EqualizerSettingsScreen extends StatelessWidget {
               _buildSectionHeader('AUDIO CROSSFADE', Icons.linear_scale_rounded),
               const SizedBox(height: 10),
               _buildCrossfadeCard(context),
-              const SizedBox(height: 20),
-              _buildSectionHeader('5-BAND HARDWARE EQUALIZER & DSP', Icons.tune_rounded),
-              const SizedBox(height: 10),
-              const EqualizerSettingsCard(),
-              const SizedBox(height: 20),
-              _buildSectionHeader('EARBUD STEREO BALANCE', Icons.headphones_rounded),
-              const SizedBox(height: 10),
-              const StereoBalanceCard(),
+              if (!kIsWeb && Platform.isAndroid) ...[
+                const SizedBox(height: 20),
+                _buildSectionHeader('5-BAND HARDWARE EQUALIZER & DSP', Icons.tune_rounded),
+                const SizedBox(height: 10),
+                const EqualizerSettingsCard(),
+                const SizedBox(height: 20),
+                _buildSectionHeader('EARBUD STEREO BALANCE', Icons.headphones_rounded),
+                const SizedBox(height: 10),
+                const StereoBalanceCard(),
+              ],
             ],
           ),
           const Positioned(

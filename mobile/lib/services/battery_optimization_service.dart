@@ -131,6 +131,7 @@ class BatteryOptimizationService {
 
   /// Explicitly releases native CPU WakeLocks by deactivating audio session
   static Future<void> releaseWakeLock() async {
+    if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) return;
     try {
       final session = await AudioSession.instance;
       await session.setActive(false);
@@ -142,6 +143,7 @@ class BatteryOptimizationService {
 
   /// Re-acquires native CPU WakeLocks upon explicit play or resume
   static Future<void> acquireWakeLock() async {
+    if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) return;
     try {
       final session = await AudioSession.instance;
       await session.setActive(true);

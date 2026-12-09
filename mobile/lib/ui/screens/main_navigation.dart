@@ -4,9 +4,13 @@ import 'package:google_fonts/google_fonts.dart';
 import 'home_screen.dart';
 import 'search_screen.dart';
 import 'library_screen.dart';
+import '../theme/app_dimensions.dart';
+import '../widgets/desktop/desktop_nav_controller.dart';
+import '../widgets/desktop/desktop_shell.dart';
 import '../widgets/mini_player.dart';
 import '../../services/player_handler.dart';
 import '../../services/connectivity_service.dart';
+import '../../services/settings_manager.dart';
 import '../../services/sync_manager.dart';
 import '../../services/cache_manager.dart';
 import '../../domain/models/app_error.dart';
@@ -21,6 +25,7 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObserver {
   int _currentIndex = 0;
   Timer? _errorFadeTimer;
+  final DesktopNavController _desktopNavController = DesktopNavController();
 
   final List<Widget> _screens = const [
     HomeScreen(),
@@ -39,6 +44,7 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
   @override
   void dispose() {
     _errorFadeTimer?.cancel();
+    _desktopNavController.dispose();
     audioHandler.playbackErrorNotifier.removeListener(_onPlaybackError);
     ConnectivityService.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -48,6 +54,8 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
   void _onPlaybackError() {
     final err = audioHandler.playbackErrorNotifier.value;
     if (err == null || !mounted) return;
+    final isDesktop =
+        AppDimensions.desktopTier(context) != DesktopLayoutTier.mobile;
     final hasActiveMiniPlayer = audioHandler.currentSong != null;
 
     _errorFadeTimer?.cancel();
@@ -59,7 +67,7 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
           16,
           0,
           16,
-          hasActiveMiniPlayer ? 88 : 16,
+          isDesktop ? 96 : (hasActiveMiniPlayer ? 88 : 16),
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         content: Row(
@@ -111,7 +119,7 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     }
   }
 
-  Widget _buildOfflineBanner() {
+  Widget _buildOfflineBanner({bool isDesktop = false}) {
     return ValueListenableBuilder<bool>(
       valueListenable: ConnectivityService.isOnline,
       builder: (context, isOnline, _) {
@@ -120,7 +128,11 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
           color: const Color(0xFFDC2626),
           child: InkWell(
             onTap: () {
-              setState(() => _currentIndex = 2); // Switch to Library / Downloads tab
+              if (isDesktop) {
+                _desktopNavController.selectTab('downloads');
+              } else {
+                setState(() => _currentIndex = 2); // Switch to Library / Downloads tab
+              }
             },
             child: SafeArea(
               bottom: false,
@@ -149,7 +161,30 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
+    return ValueListenableBuilder<DesktopLayoutPreference>(
+      valueListenable: SettingsManager.desktopLayoutPreferenceNotifier,
+      builder: (context, pref, _) {
+        final tier = AppDimensions.desktopTier(context, preference: pref);
+        if (tier != DesktopLayoutTier.mobile) {
+          return ValueListenableBuilder<bool>(
+            valueListenable: _desktopNavController.canGoBack,
+            builder: (context, canGoBack, _) {
+              return PopScope(
+                canPop: !canGoBack,
+                onPopInvokedWithResult: (didPop, result) {
+                  if (!didPop && canGoBack) _desktopNavController.goBack();
+                },
+                child: DesktopShell(
+                  tier: tier,
+                  navController: _desktopNavController,
+                  offlineBanner: _buildOfflineBanner(isDesktop: true),
+                ),
+              );
+            },
+          );
+        }
+
+        return PopScope(
       canPop: _currentIndex == 0,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
@@ -221,6 +256,8 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
           ),
         ),
       ),
+        );
+      },
     );
   }
 }

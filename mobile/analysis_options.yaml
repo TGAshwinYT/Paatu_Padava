@@ -21,6 +21,7 @@ analyzer:
     - scratch_*.dart
     - "**/scratch_*.dart"
     - third_party/**
+    - windows/**
 
 linter:
   rules:

@@ -1,0 +1,70 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
+import '../app_logger.dart';
+import '../equalizer_service.dart';
+
+/// Platform adapter isolating desktop (`just_audio_media_kit`) player setup
+/// and Android-only `AudioSession` / `EqualizerService` boundaries so
+/// `player_handler.dart` remains modular and desktop-safe.
+class DesktopAudioAdapter {
+  DesktopAudioAdapter._();
+
+  static bool get isDesktop =>
+      !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// `audio_session` is only implemented on Android, iOS, and macOS.
+  static bool get supportsAudioSession =>
+      !kIsWeb && (Platform.isAndroid || Platform.isIOS || Platform.isMacOS);
+
+  /// Constructs an [AudioPlayer] with Android load-control tuning on mobile
+  /// and clean `media_kit` defaults on desktop.
+  static AudioPlayer createPlayer() {
+    if (isDesktop) {
+      return AudioPlayer();
+    }
+    return AudioPlayer(
+      audioLoadConfiguration: const AudioLoadConfiguration(
+        androidLoadControl: AndroidLoadControl(
+          minBufferDuration: Duration(seconds: 20),
+          maxBufferDuration: Duration(seconds: 50),
+          bufferForPlaybackDuration: Duration(milliseconds: 1000),
+          bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
+          backBufferDuration: Duration(seconds: 10),
+        ),
+      ),
+      androidApplyAudioAttributes: true,
+    );
+  }
+
+  /// Binds Android's hardware 5-band equalizer only on mobile platforms.
+  static void bindEqualizer(AudioPlayer player) {
+    if (isDesktop) return;
+    int? initialSessionId;
+    try {
+      initialSessionId = player.androidAudioSessionId;
+    } catch (e) {
+      AppLogger.debug(
+        'PaatuAudioHandler',
+        'Android audio session ID not available: $e',
+      );
+    }
+    EqualizerService.bindToPlayerSession(
+      player.androidAudioSessionIdStream,
+      initialSessionId: initialSessionId,
+    );
+  }
+
+  /// Direct-URI fallback source when stream-byte sources are unsupported.
+  static AudioSource buildFallbackUriSource(
+    String streamUrl, {
+    Map<String, String>? headers,
+    Object? tag,
+  }) {
+    return AudioSource.uri(
+      Uri.parse(streamUrl),
+      headers: headers,
+      tag: tag,
+    );
+  }
+}

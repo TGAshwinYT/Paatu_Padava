@@ -8,6 +8,7 @@ import '../../services/party_sync_coordinator.dart';
 import '../screens/full_player_screen.dart';
 import 'artist_picker_sheet.dart';
 import 'cover_art_image.dart';
+import 'desktop/desktop_shell_scope.dart';
 import '../theme/app_theme.dart';
 
 class MiniPlayer extends StatelessWidget {
@@ -17,7 +18,7 @@ class MiniPlayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!isAudioHandlerInitialized) {
+    if (!isAudioHandlerInitialized || DesktopShellScope.maybeOf(context) != null) {
       return const SizedBox.shrink();
     }
 
@@ -40,7 +41,7 @@ class MiniPlayer extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(12.0, 6.0, 12.0, bottomPadding),
           child: GestureDetector(
             onTap: () {
-              Navigator.of(context).push(
+              Navigator.of(context, rootNavigator: true).push(
                 PageRouteBuilder(
                   pageBuilder: (context, anim1, anim2) => const FullPlayerScreen(),
                   transitionsBuilder: (context, anim1, anim2, child) {

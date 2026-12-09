@@ -12,6 +12,12 @@ enum NextTrackStrategyMode {
   markovCosineRadio,
 }
 
+enum DesktopLayoutPreference {
+  auto,
+  compact,
+  expanded,
+}
+
 class SettingsManager {
   static const String boxName = 'settings_box';
 
@@ -52,6 +58,8 @@ class SettingsManager {
   static final ValueNotifier<int> smartDownloadsCapNotifier = ValueNotifier<int>(50);
   static final ValueNotifier<bool> sameLanguageLockNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<String> preferredTunerModeNotifier = ValueNotifier<String>('mix');
+  static final ValueNotifier<DesktopLayoutPreference> desktopLayoutPreferenceNotifier =
+      ValueNotifier<DesktopLayoutPreference>(DesktopLayoutPreference.auto);
 
   static String get streamingQuality => streamingQualityNotifier.value;
   /// Returns the resolved bitrate string ('320kbps', '160kbps', '96kbps').
@@ -96,6 +104,8 @@ class SettingsManager {
   static int get smartDownloadsCap => smartDownloadsCapNotifier.value;
   static bool get sameLanguageLock => sameLanguageLockNotifier.value;
   static String get preferredTunerMode => preferredTunerModeNotifier.value;
+  static DesktopLayoutPreference get desktopLayoutPreference =>
+      desktopLayoutPreferenceNotifier.value;
 
   /// Single coordinated preferred languages accessor:
   /// Uses AuthManager profile preferences as the source of truth,
@@ -169,6 +179,19 @@ class SettingsManager {
         _box.get('same_language_lock', defaultValue: true) as bool;
     preferredTunerModeNotifier.value =
         _box.get('preferred_tuner_mode', defaultValue: 'mix') as String;
+    final savedLayoutStr =
+        _box.get('desktop_layout_preference', defaultValue: 'auto') as String;
+    desktopLayoutPreferenceNotifier.value = DesktopLayoutPreference.values.firstWhere(
+      (p) => p.name == savedLayoutStr,
+      orElse: () => DesktopLayoutPreference.auto,
+    );
+  }
+
+  static Future<void> setDesktopLayoutPreference(DesktopLayoutPreference pref) async {
+    desktopLayoutPreferenceNotifier.value = pref;
+    if (Hive.isBoxOpen(boxName)) {
+      await _box.put('desktop_layout_preference', pref.name);
+    }
   }
 
   static Future<void> setSameLanguageLock(bool enabled) async {

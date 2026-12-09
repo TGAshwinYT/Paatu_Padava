@@ -21,10 +21,12 @@ import 'playlist_screen.dart';
 import 'album_screen.dart';
 import 'remote_playlist_screen.dart';
 import 'liked_songs_screen.dart';
+import '../widgets/desktop/desktop_nav_controller.dart';
 import '../theme/app_theme.dart';
 
 class FullPlayerScreen extends StatefulWidget {
-  const FullPlayerScreen({Key? key}) : super(key: key);
+  final DesktopNavController? desktopNavController;
+  const FullPlayerScreen({Key? key, this.desktopNavController}) : super(key: key);
 
   @override
   State<FullPlayerScreen> createState() => _FullPlayerScreenState();
@@ -111,17 +113,25 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
     SleepTimerSheet.show(context);
   }
 
+  void _openDestination(BuildContext context, WidgetBuilder builder) {
+    final nav = widget.desktopNavController;
+    if (nav != null) {
+      Navigator.of(context).pop();
+      nav.pushRoute(builder);
+      return;
+    }
+    Navigator.push(context, MaterialPageRoute(builder: builder));
+  }
+
   void _navigateToCurrentContext(BuildContext context, PlaybackContext? ctx, Song song) {
     if (ctx == null) {
       if (song.album.isNotEmpty && !song.album.toLowerCase().contains('unknown')) {
-        Navigator.push(
+        _openDestination(
           context,
-          MaterialPageRoute(
-            builder: (_) => AlbumScreen(
-              albumId: '',
-              albumTitle: song.album,
-              imageUrl: song.coverUrl,
-            ),
+          (_) => AlbumScreen(
+            albumId: '',
+            albumTitle: song.album,
+            imageUrl: song.coverUrl,
           ),
         );
       }
@@ -132,38 +142,28 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
       final plList = PlaylistManager.playlistsNotifier.value;
       final found = plList.where((p) => p.id == ctx.id);
       if (found.isNotEmpty) {
-        Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => PlaylistScreen(playlistId: ctx.id)),
-        );
+        _openDestination(context, (_) => PlaylistScreen(playlistId: ctx.id));
       } else {
-        Navigator.push(
+        _openDestination(
           context,
-          MaterialPageRoute(
-            builder: (_) => RemotePlaylistScreen(
-              playlistId: ctx.id,
-              playlistTitle: ctx.title,
-              imageUrl: ctx.coverUrl ?? song.coverUrl,
-            ),
+          (_) => RemotePlaylistScreen(
+            playlistId: ctx.id,
+            playlistTitle: ctx.title,
+            imageUrl: ctx.coverUrl ?? song.coverUrl,
           ),
         );
       }
     } else if (ctx.type == 'album') {
-      Navigator.push(
+      _openDestination(
         context,
-        MaterialPageRoute(
-          builder: (_) => AlbumScreen(
-            albumId: ctx.id,
-            albumTitle: ctx.title,
-            imageUrl: ctx.coverUrl ?? song.coverUrl,
-          ),
+        (_) => AlbumScreen(
+          albumId: ctx.id,
+          albumTitle: ctx.title,
+          imageUrl: ctx.coverUrl ?? song.coverUrl,
         ),
       );
     } else if (ctx.type == 'liked') {
-      Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const LikedSongsScreen()),
-      );
+      _openDestination(context, (_) => const LikedSongsScreen());
     } else if (ctx.type == 'mix') {
       Navigator.pop(context);
     }

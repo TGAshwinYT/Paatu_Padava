@@ -1,6 +1,11 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../services/settings_manager.dart';
+import '../widgets/desktop/desktop_shell_scope.dart';
 
 enum DeviceTier { compact, standard, tablet }
+enum DesktopLayoutTier { mobile, compactRail, standardDesktop, wideDesktop }
 enum TextScaleTier { dense, card, flow }
 
 /// Centralized Responsive Layout & DPI Adaptation Engine for Paatu Padava.
@@ -30,6 +35,37 @@ class AppDimensions {
     if (w < 340) return DeviceTier.compact;
     if (w >= 600) return DeviceTier.tablet;
     return DeviceTier.standard;
+  }
+
+  /// Resolves custom DPI-aware desktop layout tiers, honoring [DesktopShellScope]
+  /// inside the center pane and [SettingsManager.desktopLayoutPreference].
+  static DesktopLayoutTier desktopTier(
+    BuildContext context, {
+    DesktopLayoutPreference? preference,
+  }) {
+    final scoped = DesktopShellScope.maybeOf(context)?.tier;
+    if (scoped != null) return scoped;
+
+    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+      return DesktopLayoutTier.mobile;
+    }
+
+    final w = MediaQuery.sizeOf(context).width;
+    if (w < 680) return DesktopLayoutTier.mobile;
+
+    final pref = preference ?? SettingsManager.desktopLayoutPreference;
+    switch (pref) {
+      case DesktopLayoutPreference.compact:
+        return DesktopLayoutTier.compactRail;
+      case DesktopLayoutPreference.expanded:
+        return w >= 1320
+            ? DesktopLayoutTier.wideDesktop
+            : DesktopLayoutTier.standardDesktop;
+      case DesktopLayoutPreference.auto:
+        if (w < 1024) return DesktopLayoutTier.compactRail;
+        if (w < 1320) return DesktopLayoutTier.standardDesktop;
+        return DesktopLayoutTier.wideDesktop;
+    }
   }
 
   /// Dynamic horizontal screen padding that adapts to screen density:
@@ -155,6 +191,9 @@ class AppDimensions {
     bool isInsideBottomNavTab = true,
     bool extendBody = false,
   }) {
+    if (desktopTier(context) != DesktopLayoutTier.mobile) {
+      return 16.0;
+    }
     const miniPlayerHeight = 78.0;
     const spacing = 12.0;
     final bottomInset = MediaQuery.paddingOf(context).bottom;

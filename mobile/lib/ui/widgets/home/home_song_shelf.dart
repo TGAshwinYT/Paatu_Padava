@@ -4,6 +4,7 @@ import '../../../models/song.dart';
 import '../../../services/player_handler.dart';
 import '../../theme/app_theme.dart';
 import 'home_song_card.dart';
+import '../desktop/desktop_carousel_wrapper.dart';
 
 /// Reusable, highly responsive horizontal song carousel shelf for HomeScreen.
 /// Standardizes title typography, card sizing, horizontal snap physics,
@@ -174,12 +175,14 @@ class HomeSongShelf extends StatelessWidget {
         // Horizontal Carousel with RepaintBoundary
         SizedBox(
           height: carouselHeight,
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            cacheExtent: 280.0,
-            itemCount: songs.length,
+          child: DesktopCarouselWrapper(
+            builder: (scrollController) => ListView.builder(
+              controller: scrollController,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              cacheExtent: 280.0,
+              itemCount: songs.length,
             itemBuilder: (context, index) {
               final song = songs[index];
               return RepaintBoundary(
@@ -191,6 +194,7 @@ class HomeSongShelf extends StatelessWidget {
                 ),
               );
             },
+          ),
           ),
         ),
       ],

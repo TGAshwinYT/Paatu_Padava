@@ -2,12 +2,14 @@ part of '../player_handler.dart';
 
 extension PlayerControlsExt on PaatuAudioHandler {
   Future<void> _playImpl() async {
-    try {
-      await ensureAudioSessionConfigured();
-      final session = await AudioSession.instance;
-      await session.setActive(true);
-    } catch (e) {
-      AppLogger.debug('PaatuAudioHandler', 'AudioSession setActive(true) error on playSong: $e');
+    if (DesktopAudioAdapter.supportsAudioSession) {
+      try {
+        await ensureAudioSessionConfigured();
+        final session = await AudioSession.instance;
+        await session.setActive(true);
+      } catch (e) {
+        AppLogger.debug('PaatuAudioHandler', 'AudioSession setActive(true) error on playSong: $e');
+      }
     }
     _isForegroundDowngraded = false;
     _queueHandler.cancelIdleTimer();
@@ -64,11 +66,13 @@ extension PlayerControlsExt on PaatuAudioHandler {
   Future<void> _stopImpl() async {
     _queueHandler.cancelIdleTimer();
     YouTubeClient.closeIdleClient();
-    try {
-      final session = await AudioSession.instance;
-      await session.setActive(false);
-    } catch (e) {
-      AppLogger.debug('PaatuAudioHandler', 'AudioSession setActive(false) notice on stop: $e');
+    if (DesktopAudioAdapter.supportsAudioSession) {
+      try {
+        final session = await AudioSession.instance;
+        await session.setActive(false);
+      } catch (e) {
+        AppLogger.debug('PaatuAudioHandler', 'AudioSession setActive(false) notice on stop: $e');
+      }
     }
     await _player.stop();
     _broadcastState();

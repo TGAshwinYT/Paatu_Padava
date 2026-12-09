@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../models/song.dart';
 import '../../theme/app_theme.dart';
 import '../../screens/album_screen.dart';
+import '../desktop/desktop_carousel_wrapper.dart';
 
 /// Horizontal carousel displaying featured studio albums on HomeScreen.
 class HomeFeaturedAlbums extends StatelessWidget {
@@ -34,11 +35,13 @@ class HomeFeaturedAlbums extends StatelessWidget {
         ),
         SizedBox(
           height: carouselHeight,
-          child: ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: albums.length,
+          child: DesktopCarouselWrapper(
+            builder: (scrollController) => ListView.builder(
+              controller: scrollController,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: albums.length,
             itemBuilder: (context, index) {
               final album = albums[index];
               final id = album['id']?.toString() ?? '';
@@ -98,6 +101,7 @@ class HomeFeaturedAlbums extends StatelessWidget {
                 ),
               );
             },
+          ),
           ),
         ),
       ],

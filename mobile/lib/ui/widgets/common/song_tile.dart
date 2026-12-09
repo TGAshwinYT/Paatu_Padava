@@ -172,9 +172,19 @@ class SongTile extends StatelessWidget {
       },
     );
 
-    if (!enableSwipe) return tile;
+    if (!enableSwipe) {
+      return RepaintBoundary(
+        child: GestureDetector(
+          onSecondaryTapUp: (d) => _showDesktopContextMenu(context, d.globalPosition),
+          child: tile,
+        ),
+      );
+    }
 
-    return Dismissible(
+    return RepaintBoundary(
+      child: GestureDetector(
+        onSecondaryTapUp: (d) => _showDesktopContextMenu(context, d.globalPosition),
+        child: Dismissible(
       key: ValueKey('song_tile_swipe_${song.id}_${index ?? 0}'),
       direction: DismissDirection.horizontal,
       background: Container(
@@ -253,7 +263,33 @@ class SongTile extends StatelessWidget {
         return false;
       },
       child: tile,
+        ),
+      ),
     );
+  }
+
+  Future<void> _showDesktopContextMenu(BuildContext context, Offset globalPos) async {
+    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox?;
+    if (overlay == null) return;
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromRect(
+        globalPos & const Size(40, 40),
+        Offset.zero & overlay.size,
+      ),
+      items: const [
+        PopupMenuItem(value: 'next', child: Text('Play Next')),
+        PopupMenuItem(value: 'queue', child: Text('Add to Queue')),
+        PopupMenuItem(value: 'like', child: Text('Toggle Liked')),
+      ],
+    );
+    if (selected == 'next') {
+      audioHandler.insertNext(song);
+    } else if (selected == 'queue') {
+      audioHandler.addToQueue(song);
+    } else if (selected == 'like') {
+      FavoritesManager.toggleFavorite(song);
+    }
   }
 
   Widget _buildTrailing(BuildContext context, String cleanTitle) {

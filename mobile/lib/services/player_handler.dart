@@ -22,6 +22,7 @@ import 'api_client.dart';
 import 'history_manager.dart';
 import 'queue_cooldown_manager.dart';
 import 'equalizer_service.dart';
+import 'player/desktop_audio_adapter.dart';
 import 'radio_engine.dart';
 import 'saavn_client.dart';
 import 'youtube_client.dart';
@@ -272,19 +273,7 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   ];
 
   PaatuAudioHandler({AudioPlayer? player})
-      : _player = player ??
-            AudioPlayer(
-              audioLoadConfiguration: const AudioLoadConfiguration(
-                androidLoadControl: AndroidLoadControl(
-                  minBufferDuration: Duration(seconds: 20),
-                  maxBufferDuration: Duration(seconds: 50),
-                  bufferForPlaybackDuration: Duration(milliseconds: 1000),
-                  bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
-                  backBufferDuration: Duration(seconds: 10),
-                ),
-              ),
-              androidApplyAudioAttributes: true,
-            ) {
+      : _player = player ?? DesktopAudioAdapter.createPlayer() {
     _queueHandler = AudioQueueHandler(
       player: _player,
       onSongChanged: (song) => _onActiveTrackChanged(song),
@@ -329,17 +318,8 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
     BlacklistManager.blacklistedSongsNotifier.addListener(checkBlacklistOnActive);
     BlacklistManager.blacklistedArtistsNotifier.addListener(checkBlacklistOnActive);
 
-    // Connect 5-band equalizer directly to native audio session ID
-    int? initialSessionId;
-    try {
-      initialSessionId = _player.androidAudioSessionId;
-    } catch (e) {
-      AppLogger.debug('PaatuAudioHandler', 'Android audio session ID not available: $e');
-    }
-    EqualizerService.bindToPlayerSession(
-      _player.androidAudioSessionIdStream,
-      initialSessionId: initialSessionId,
-    );
+    // Connect 5-band equalizer directly to native audio session ID (Android-only)
+    DesktopAudioAdapter.bindEqualizer(_player);
 
     try {
       WidgetsBinding.instance.addObserver(this);

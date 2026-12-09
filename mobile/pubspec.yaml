@@ -48,7 +48,18 @@ dependencies:
   google_fonts: ^6.1.0
   uuid: ^4.6.0
   sqflite: ^2.4.5
+  sqflite_common_ffi: 2.3.4+4
+  sqlite3_flutter_libs: ^0.5.28
   flutter_rust_bridge: 2.13.0
+
+  # Windows / Desktop Support
+  just_audio_media_kit: ^2.0.0
+  media_kit_libs_windows_audio: ^1.0.9
+  smtc_windows: ^1.1.0
+  window_manager: ^0.4.3
+  tray_manager: ^0.2.4
+  windows_single_instance: ^1.1.0
+  url_launcher: ^6.3.1
 
 dev_dependencies:
   flutter_test:
@@ -68,9 +79,11 @@ flutter:
   uses-material-design: true
   assets:
     - assets/logo.png
+    - assets/app_icon.ico
     - assets/innertube_clients.json
     - assets/scraper_config.json
 
 dependency_overrides:
   just_audio:
     path: third_party/just_audio
+  sqlite3: ^2.9.4

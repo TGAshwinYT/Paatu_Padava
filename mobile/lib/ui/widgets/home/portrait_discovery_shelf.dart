@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import '../desktop/desktop_carousel_wrapper.dart';
 import '../../../logic/home/discovery_seed_selector.dart';
 import '../../../models/song.dart';
 import '../../../services/auth_manager.dart';
@@ -87,11 +88,13 @@ class _PortraitDiscoveryShelfState extends State<PortraitDiscoveryShelf> {
         ),
         SizedBox(
           height: cardHeight,
-          child: ListView.separated(
-            padding: EdgeInsets.symmetric(horizontal: padding),
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            itemCount: seeds.length,
+          child: DesktopCarouselWrapper(
+            builder: (scrollController) => ListView.separated(
+              controller: scrollController,
+              padding: EdgeInsets.symmetric(horizontal: padding),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: seeds.length,
             separatorBuilder: (_, __) => const SizedBox(width: 12),
             itemBuilder: (context, index) {
               final item = seeds[index];
@@ -229,6 +232,7 @@ class _PortraitDiscoveryShelfState extends State<PortraitDiscoveryShelf> {
                 ),
               );
             },
+          ),
           ),
         ),
       ],

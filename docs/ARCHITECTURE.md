@@ -37,73 +37,9 @@ pinned: false
 
 ## 🏛️ System Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────────────────────────────┐
-│                                 PRESENTATION LAYER (UI)                                 │
-│  Home Feed  │  Fuzzy Search  │  Lyrics (Offset/Sync)  │  Queue Sheet  │  Recap Stories  │
-│  CoverArtImage (5-Tier)  │  Party Mode Sheet (LAN/Cloud)  │  Dynamic Bitrate Badge      │
-│  Fluid Mesh Gradients  │  Swipeable Song Tiles  │  Storage Breakdown & Download Manager │
-│  Glassmorphic Sleep Timer  │  Up Next Floating Bottom Bar  │  Responsive Zero-Overflow  │
-│  Modular Components: ui/widgets/{home, player, search, settings, library, lyrics, recap}│
-└────────────────────────────────────────────┬────────────────────────────────────────────┘
-                                             │ Binds via Streams / ValueNotifiers
-┌────────────────────────────────────────────▼────────────────────────────────────────────┐
-│                                APPLICATION & DOMAIN LAYER                               │
-│ ┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────┐ ┌──────────────┐ │
-│ │  AudioQueueHandler   │ │PartySyncCoordinator  │ │   SyncManager    │ │CoverArtResolv│ │
-│ │  (3-Tier Queue, Stall│ │(Host Ref Clock, Hold-│ │ (Bidirectional   │ │(5-Tier Cascad│ │
-│ │   Rescue, Autoplay)  │ │ Before-Start, Barrier│ │  Supabase Sync)  │ │ Safegrd Hive)│ │
-│ └──────────────────────┘ └──────────────────────┘ └──────────────────┘ └──────────────┘ │
-│ ┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────┐ ┌──────────────┐ │
-│ │PartyLanAccelerator   │ │ SmartShuffleController│ │QueueCooldownMgr  │ │ RadioEngine  │ │
-│ │(Direct UDP Unicast,  │ │ (3-State Markov,     │ │(Unicode Normaliz,│ │ (Adaptive 50-│ │
-│ │ Peer Registry, Ping) │ │  Feedback & Diversity│ │ Rolling Cooldown)│ │  Track Radio)│ │
-│ └──────────────────────┘ └──────────────────────┘ └──────────────────┘ └──────────────┘ │
-│ ┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────┐ ┌──────────────┐ │
-│ │ CollaborativeService │ │  AndroidAutoService  │ │ConnectivityServic│ │ SleepTimer   │ │
-│ │ (Supabase Realtime)  │ │ (MediaBrowserService)│ │ (ABR & Latency)  │ │ (Countdown)  │ │
-│ └──────────────────────┘ └──────────────────────┘ └──────────────────┘ └──────────────┘ │
-│ ┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────┐ ┌──────────────┐ │
-│ │ InnerTubeConfigServ  │ │  SaavnBitrateHelper  │ │  RecapService    │ │ Downloader   │ │
-│ │ (Remote JSON Clients)│ │ (Progressive Step-D) │ │  (Story Stats)   │ │ (Batch Task) │ │
-│ └──────────────────────┘ └──────────────────────┘ └──────────────────┘ └──────────────┘ │
-└────────────────────────────────────────────┬────────────────────────────────────────────┘
-                                             │ Coordinates
-┌────────────────────────────────────────────▼────────────────────────────────────────────┐
-│                    HIGH-PERFORMANCE DSA & AUDIO ENGINE SUBSYSTEMS                       │
-│ ┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────┐ ┌──────────────┐ │
-│ │  PartySyncEngine     │ │ EqualPowerCrossfade  │ │ SmartGaplessPrec │ │ MarkovCosine │ │
-│ │  (NTP Outlier Filter,│ │ (Cos/Sin 0dB Drop)   │ │ (512KB Range Chk)│ │ (Dynamic MC +│ │
-│ │  Gentle Drift ±0.5%) │ │                      │ │                  │ │  Vector Cos) │ │
-│ └──────────────────────┘ └──────────────────────┘ └──────────────────┘ └──────────────┘ │
-│ ┌──────────────────────┐ ┌──────────────────────┐ ┌──────────────────┐ ┌──────────────┐ │
-│ │  Levenshtein BK-Tree │ │ Keystroke PrefixTrie │ │ BloomFilter Gate │ │ReversibleShuf│ │
-│ │ (O(log N) Typo Search│ │ (O(K) Fast Complete) │ │ (O(1) Disk Guard)│ │(1/N! Unbiased│ │
-│ └──────────────────────┘ └──────────────────────┘ └──────────────────┘ └──────────────┘ │
-└────────────────────────────────────────────┬────────────────────────────────────────────┘
-                                             │ Queries / Commands
-┌────────────────────────────────────────────▼────────────────────────────────────────────┐
-│                                   DATA REPOSITORY LAYER                                 │
-│  ┌──────────────────────┐ ┌──────────────────────────────────────────────────────────┐  │
-│  │  UnifiedHttpClient   │ │                    SongRepository                        │  │
-│  │  (Retries, Backoff)  │ │   (Multi-Source Aggregator, Deduplication, Script Prior) │  │
-│  └──────────┬───────────┘ └────────────────────────────┬─────────────────────────────┘  │
-└─────────────┼──────────────────────────────────────────┼────────────────────────────────┘
-              │                                          │
-    ┌─────────┴─────────┐                      ┌─────────┴─────────┐
-    │                   │                      │                   │
-┌───▼───────────┐ ┌─────▼────────┐        ┌────▼────────────┐ ┌────▼───────────┐
-│ JioSaavn CDN  │ │ YouTube Ext. │        │ Supabase Cloud  │ │ Device Storage │
-│ (Direct 320k, │ │ (InnerTube & │        │ (Auth, Realtime,│ │ (Hive Boxes,   │
-│  160k, 96k)   │ │  YTExplode)  │        │  Postgres RLS)  │ │ Scoped Storage)│
-└───┬───────────┘ └──────────────┘        └─────────────────┘ └────────────────┘
-    │                   │
-┌───▼───────────┐ ┌─────▼────────┐
-│ iTunes API    │ │  Deezer API  │
-│ (1000x1000    │ │ (cover_xl    │
-│  Studio Art)  │ │  1000x1000)  │
-└───────────────┘ └──────────────┘
-```
+![Paatu Padava System Architecture](images/system_architecture.svg)
+
+![120 Hz Audio, Stream Resolution and DSA Pipeline](images/audio_dsa_pipeline.svg)
 
 ---
 

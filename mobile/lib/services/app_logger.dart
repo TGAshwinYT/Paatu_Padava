@@ -12,6 +12,7 @@ class AppLogger {
   static const int _maxFileSizeBytes = 512 * 1024; // 512 KB cap
 
   static File? _logFile;
+  static Directory? _baseDir;
   static IOSink? _sink;
   static int _approxBytesWritten = 0;
   static Timer? _flushTimer;
@@ -27,11 +28,22 @@ class AppLogger {
   }
   static final List<String> _preInitBuffer = [];
 
+  static Future<Directory> _resolveBaseDir() async {
+    if (_baseDir != null) return _baseDir!;
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      _baseDir = await getApplicationSupportDirectory();
+    } else {
+      _baseDir = await getApplicationDocumentsDirectory();
+    }
+    return _baseDir!;
+  }
+
   /// Initialize file sink and background sequential processor
-  static Future<void> init() async {
+  static Future<void> init({Directory? baseDir}) async {
+    if (baseDir != null) _baseDir ??= baseDir;
     if (_initialized) return;
     try {
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = await _resolveBaseDir();
       _logFile = File('${dir.path}/$_logFileName');
       if (!await _logFile!.exists()) {
         await _logFile!.create(recursive: true);
@@ -124,7 +136,7 @@ class AppLogger {
   static Future<String> getLogContent() async {
     try {
       if (_logFile == null) {
-        final dir = await getApplicationDocumentsDirectory();
+        final dir = await _resolveBaseDir();
         _logFile = File('${dir.path}/$_logFileName');
       }
       if (await _logFile!.exists()) {

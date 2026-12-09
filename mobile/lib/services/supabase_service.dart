@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import '../models/song.dart';
 import 'app_logger.dart';
+import 'desktop_oauth_helper.dart';
 import 'secure_storage_service.dart';
 import 'package:hive/hive.dart';
 
@@ -92,6 +93,7 @@ class SupabaseService {
         anonKey: supabaseAnonKey,
         authOptions: FlutterAuthClientOptions(
           localStorage: SecureSupabaseLocalStorage(),
+          authFlowType: AuthFlowType.pkce,
         ),
         debug: kDebugMode,
       );
@@ -192,10 +194,13 @@ class SupabaseService {
     defaultValue: '',
   );
 
-  /// Native Google Sign-In with Supabase OAuth Token Exchange
+  /// Native Google Sign-In (or PKCE Loopback OAuth on Desktop)
   static Future<AuthResponse?> signInWithGoogle() async {
     ensureReady();
     final c = client!;
+    if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
+      return DesktopOAuthHelper.signInWithGoogle(c);
+    }
 
     try {
       final googleSignIn = GoogleSignIn(
@@ -243,9 +248,11 @@ class SupabaseService {
           scope: global ? SignOutScope.global : SignOutScope.local,
         );
       }
-      final googleSignIn = GoogleSignIn();
-      if (await googleSignIn.isSignedIn()) {
-        await googleSignIn.signOut();
+      if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
+        final googleSignIn = GoogleSignIn();
+        if (await googleSignIn.isSignedIn()) {
+          await googleSignIn.signOut();
+        }
       }
     } catch (e, stack) {
       AppLogger.recordError(e, stack, context: 'SupabaseService.signOut');

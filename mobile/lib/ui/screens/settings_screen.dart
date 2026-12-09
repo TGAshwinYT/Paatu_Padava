@@ -1,3 +1,5 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import '../../services/cache_manager.dart';
@@ -133,24 +135,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       );
                     },
                   ),
-                  const Divider(color: Colors.white10, height: 1),
-                  ValueListenableBuilder<String>(
-                    valueListenable: SettingsManager.eqPresetNotifier,
-                    builder: (context, preset, _) {
-                      return SettingsNavigationTile(
-                        icon: Icons.tune_rounded,
-                        iconColor: const Color(0xFFA855F7),
-                        title: '5-Band Hardware Equalizer',
-                        subtitle: 'Preset: ${preset.toUpperCase()} • Frequency acoustic tuning',
-                        onTap: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (_) => const EqualizerSettingsScreen()),
-                          );
-                        },
-                      );
-                    },
-                  ),
+                  if (!kIsWeb && Platform.isAndroid) ...[
+                    const Divider(color: Colors.white10, height: 1),
+                    ValueListenableBuilder<String>(
+                      valueListenable: SettingsManager.eqPresetNotifier,
+                      builder: (context, preset, _) {
+                        return SettingsNavigationTile(
+                          icon: Icons.tune_rounded,
+                          iconColor: const Color(0xFFA855F7),
+                          title: '5-Band Hardware Equalizer',
+                          subtitle: 'Preset: ${preset.toUpperCase()} • Frequency acoustic tuning',
+                          onTap: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(builder: (_) => const EqualizerSettingsScreen()),
+                            );
+                          },
+                        );
+                      },
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 24),

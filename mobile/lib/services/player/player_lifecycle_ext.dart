@@ -76,6 +76,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
   }
 
   Future<void> _initAudioSessionImpl() async {
+    if (!DesktopAudioAdapter.supportsAudioSession) return;
     try {
       final session = await AudioSession.instance;
       await session.configure(

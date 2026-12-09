@@ -2,6 +2,7 @@ part of '../audio_queue_handler.dart';
 
 extension AudioVolumeAndIdleExt on AudioQueueHandler {
   Future<void> _ensureAudioSessionActive() async {
+    if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) return;
     try {
       if (isAudioHandlerInitialized) {
         await audioHandler.ensureAudioSessionConfigured();

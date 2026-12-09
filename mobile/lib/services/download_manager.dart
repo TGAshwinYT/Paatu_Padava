@@ -88,7 +88,9 @@ class DownloadManager {
 
   static Future<void> init() async {
     try {
-      final dir = await getApplicationDocumentsDirectory();
+      final dir = (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+          ? await getApplicationSupportDirectory()
+          : await getApplicationDocumentsDirectory();
       _documentsDirPath = dir.path;
     } catch (e) {
       AppLogger.debug('DownloadManager', 'Handled exception: $e');

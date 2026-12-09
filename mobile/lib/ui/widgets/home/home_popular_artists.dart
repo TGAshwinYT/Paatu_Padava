@@ -4,6 +4,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../models/song.dart';
 import '../../theme/app_theme.dart';
 import '../../screens/artist_screen.dart';
+import '../desktop/desktop_carousel_wrapper.dart';
 
 /// Horizontal carousel displaying verified popular artists on HomeScreen.
 class HomePopularArtists extends StatelessWidget {
@@ -32,11 +33,13 @@ class HomePopularArtists extends StatelessWidget {
           final totalHeight = avatarSize + 8.0 + (18.0 * textScale) + 6.0;
           return SizedBox(
             height: totalHeight,
-            child: ListView.separated(
-              padding: EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding(context)),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              itemCount: artists.length,
+            child: DesktopCarouselWrapper(
+              builder: (scrollController) => ListView.separated(
+                controller: scrollController,
+                padding: EdgeInsets.symmetric(horizontal: AppDimensions.screenPadding(context)),
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                itemCount: artists.length,
               separatorBuilder: (_, __) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
                 final art = artists[index];
@@ -112,6 +115,7 @@ class HomePopularArtists extends StatelessWidget {
                   ),
                 );
               },
+            ),
             ),
           );
         }(),

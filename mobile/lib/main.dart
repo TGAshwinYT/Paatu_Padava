@@ -16,6 +16,7 @@ import 'services/player_handler.dart';
 import 'services/history_manager.dart';
 import 'services/supabase_service.dart';
 import 'services/cache_manager.dart';
+import 'services/desktop_media_controls.dart';
 import 'services/battery_optimization_service.dart';
 import 'services/blacklist_manager.dart';
 import 'services/catalog_database.dart';
@@ -26,6 +27,7 @@ import 'services/sync_manager.dart';
 import 'services/party_sync_coordinator.dart';
 import 'services/recent_containers_manager.dart';
 import 'logic/stream_resolver.dart';
+import 'platform/desktop_bootstrap.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/screens/main_navigation.dart';
 
@@ -80,27 +82,42 @@ Future<void> _bootstrapApp({bool isTest = false}) async {
 
 
     // 4. Ultra-fast cold start: only await local Hive engine, user settings, and audio service
-    try {
+    if (DesktopBootstrap.isDesktop && !isTest) {
+      try {
+        await DesktopBootstrap.initBeforeAudio(isTest: isTest);
+      } catch (e, stack) {
+        AppLogger.recordError(e, stack, context: 'DesktopBootstrap.initBeforeAudio');
+        await Hive.initFlutter();
+      }
+    } else {
       await Hive.initFlutter();
+    }
+    try {
       await SettingsManager.init();
     } catch (e, stack) {
       AppLogger.recordError(e, stack, context: 'SettingsManager.init');
     }
 
-    // 5. Initialize background AudioService engine
+    // 5. Initialize background AudioService engine (or direct PaatuAudioHandler on desktop)
     Object? audioInitError;
     try {
-      audioHandler = await AudioService.init(
-        builder: () => PaatuAudioHandler(),
-        config: const AudioServiceConfig(
-          androidNotificationChannelId: 'com.paatupaadava.music.channel.audio',
-          androidNotificationChannelName: 'Paatu Padava Playback',
-          androidNotificationOngoing: false,
-          androidStopForegroundOnPause: false,
-          androidNotificationIcon: 'drawable/ic_notification',
-        ),
-      );
-      AppLogger.log('Main', 'AudioService initialized successfully.');
+      if (DesktopBootstrap.isDesktop) {
+        audioHandler = PaatuAudioHandler();
+        if (!isTest) unawaited(DesktopMediaControls.init(audioHandler));
+        AppLogger.log('Main', 'PaatuAudioHandler initialized directly for desktop.');
+      } else {
+        audioHandler = await AudioService.init(
+          builder: () => PaatuAudioHandler(),
+          config: const AudioServiceConfig(
+            androidNotificationChannelId: 'com.paatupaadava.music.channel.audio',
+            androidNotificationChannelName: 'Paatu Padava Playback',
+            androidNotificationOngoing: false,
+            androidStopForegroundOnPause: false,
+            androidNotificationIcon: 'drawable/ic_notification',
+          ),
+        );
+        AppLogger.log('Main', 'AudioService initialized successfully.');
+      }
     } catch (e, stack) {
       audioInitError = e;
       AppLogger.recordError(e, stack, context: 'AudioService.init');
@@ -116,6 +133,17 @@ Future<void> _bootstrapApp({bool isTest = false}) async {
 
     // 7. Defer local databases, catalog indices, and cloud sync to post-first-frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (DesktopBootstrap.isDesktop && !isTest) {
+        unawaited(
+          DesktopBootstrap.initWindowAndTray(
+            onQuit: () async {
+              await DesktopMediaControls.dispose();
+              await audioHandler.stop();
+            },
+            isTest: isTest,
+          ),
+        );
+      }
       unawaited(_initDeferredServices());
     });
 }

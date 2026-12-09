@@ -19,6 +19,13 @@ Future<List<Song>> _getMadeForYouImpl({required String language}) async {
     AppLogger.log('SongRepository', 'Favorite artists fetch notice: $e');
   }
 
+  // Fallback to local/onboarding favoriteArtists for guest or offline users
+  final localFavArtists = AuthManager.currentUser?.favoriteArtists ?? const [];
+  for (final faName in localFavArtists) {
+    final norm = SongRepository.normalizeArtist(faName);
+    if (norm.isNotEmpty && topArtistsSet.add(norm)) topArtists.add(norm);
+  }
+
   final history = HistoryManager.getHistory();
   if (history.isNotEmpty) {
     final Map<String, int> artistCounts = {};

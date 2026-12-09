@@ -249,6 +249,9 @@ class _HomeScreenState extends State<HomeScreen> {
                             seedSongs: feedState.madeForYou.isNotEmpty
                                 ? feedState.madeForYou
                                 : feedState.trendingMerged,
+                            recentHistory: feedState.recentHistory,
+                            trendingMerged: feedState.trendingMerged,
+                            newReleases: feedState.newReleases,
                           ),
                         ),
                       ),

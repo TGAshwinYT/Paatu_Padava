@@ -4,6 +4,7 @@ import '../../models/song.dart';
 import '../../services/saavn_client.dart';
 import '../../services/settings_manager.dart';
 import '../../services/api_client.dart';
+import '../../services/auth_manager.dart';
 import '../../services/history_manager.dart';
 import '../../services/supabase_service.dart';
 import '../../services/app_logger.dart';

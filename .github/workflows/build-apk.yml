@@ -382,7 +382,7 @@ jobs:
             "--dart-define=BUILD_TIME=$buildTime"
 
           $out = "build/windows/x64/runner/Release"
-          if (-not (Test-Path "$out/paatu_padava_mobile.exe")) { throw "Missing paatu_padava_mobile.exe" }
+          if (-not (Test-Path "$out/PaatuPadava.exe")) { throw "Missing PaatuPadava.exe" }
           if (-not (Test-Path "$out/rust_core.dll")) { throw "Missing rust_core.dll" }
           Compress-Archive -Path "$out/*" -DestinationPath "build/windows/PaatuPadava-Windows-x64.zip" -Force
 

@@ -102,10 +102,13 @@ class HomeSongCard extends StatelessWidget {
     final cleanArtist = song.artist;
     final cardWidth = width ?? AppDimensions.homeCardWidth(context);
 
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: () => showHomeSongContextMenu(context, song),
-      child: Container(
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      child: GestureDetector(
+        onTap: onTap,
+        onLongPress: () => showHomeSongContextMenu(context, song),
+        onSecondaryTapUp: (_) => showHomeSongContextMenu(context, song),
+        child: Container(
         width: cardWidth,
         margin: const EdgeInsets.symmetric(horizontal: 6),
         child: Column(
@@ -157,6 +160,7 @@ class HomeSongCard extends StatelessWidget {
               style: GoogleFonts.outfit(color: AppColors.textSecondary, fontSize: 11),
             ),
           ],
+        ),
         ),
       ),
     );

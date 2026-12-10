@@ -15,8 +15,8 @@ import 'desktop_shell_scope.dart';
 import 'desktop_sidebar.dart';
 
 /// Adaptive Spotify-grade desktop shell with DPI-aware 4-tier layout,
-/// nested `Navigator`, persistent left sidebar, collapsible Queue/Lyrics panel,
-/// keyboard shortcuts, and 84px bottom `DesktopPlayerBar`.
+/// nested `Navigator`, persistent left sidebar, resizable Queue/Lyrics panel,
+/// global keyboard shortcuts, and 84px bottom `DesktopPlayerBar`.
 class DesktopShell extends StatefulWidget {
   final DesktopLayoutTier tier;
   final DesktopNavController navController;
@@ -37,12 +37,13 @@ class _DesktopShellState extends State<DesktopShell> {
   final TextEditingController _topSearchController = TextEditingController();
   final FocusNode _topSearchFocus = FocusNode();
   String? _activeRightPanel;
-  bool _isMuted = false;
+  double _rightPanelWidth = 320.0;
 
   @override
   void initState() {
     super.initState();
     _activeRightPanel = widget.tier == DesktopLayoutTier.wideDesktop ? 'queue' : null;
+    HardwareKeyboard.instance.addHandler(_handleGlobalKey);
   }
 
   @override
@@ -57,6 +58,7 @@ class _DesktopShellState extends State<DesktopShell> {
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
     _topSearchController.dispose();
     _topSearchFocus.dispose();
     super.dispose();
@@ -67,6 +69,76 @@ class _DesktopShellState extends State<DesktopShell> {
     if (focusContext == null) return false;
     if (focusContext.widget is EditableText) return true;
     return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
+  }
+
+  bool _handleGlobalKey(KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
+    final key = event.logicalKey;
+    final isCtrl = HardwareKeyboard.instance.isControlPressed ||
+        HardwareKeyboard.instance.isMetaPressed;
+
+    if (event is KeyDownEvent &&
+        ((isCtrl && key == LogicalKeyboardKey.keyK) ||
+            (!_isEditingText() && key == LogicalKeyboardKey.slash))) {
+      _topSearchFocus.requestFocus();
+      return true;
+    }
+
+    if (_isEditingText()) return false;
+
+    if (event is KeyDownEvent && key == LogicalKeyboardKey.keyM) {
+      widget.navController.toggleMute();
+      return true;
+    }
+
+    if (event is KeyDownEvent && key == LogicalKeyboardKey.space) {
+      final focusWidget = FocusManager.instance.primaryFocus?.context?.widget;
+      if (focusWidget is InkWell || focusWidget is ElevatedButton || focusWidget is TextButton) {
+        return false;
+      }
+      if (isAudioHandlerInitialized) {
+        if (audioHandler.player.playing) {
+          audioHandler.pause();
+        } else {
+          audioHandler.play();
+        }
+        return true;
+      }
+      return false;
+    }
+
+    if (key == LogicalKeyboardKey.arrowUp) {
+      widget.navController.adjustVolume(0.05);
+      return true;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      widget.navController.adjustVolume(-0.05);
+      return true;
+    }
+
+    if (!isAudioHandlerInitialized) return false;
+
+    if (isCtrl && event is KeyDownEvent && key == LogicalKeyboardKey.arrowLeft) {
+      audioHandler.skipToPrevious();
+      return true;
+    }
+    if (isCtrl && event is KeyDownEvent && key == LogicalKeyboardKey.arrowRight) {
+      audioHandler.skipToNext();
+      return true;
+    }
+    if (!isCtrl && key == LogicalKeyboardKey.arrowLeft) {
+      final target = audioHandler.player.position - const Duration(seconds: 5);
+      audioHandler.seek(target < Duration.zero ? Duration.zero : target);
+      return true;
+    }
+    if (!isCtrl && key == LogicalKeyboardKey.arrowRight) {
+      final dur = audioHandler.player.duration ?? Duration.zero;
+      final target = audioHandler.player.position + const Duration(seconds: 5);
+      audioHandler.seek(dur > Duration.zero && target > dur ? dur : target);
+      return true;
+    }
+
+    return false;
   }
 
   void _toggleRightPanel(String panel) {
@@ -96,89 +168,60 @@ class _DesktopShellState extends State<DesktopShell> {
     final isCompactRail = widget.tier == DesktopLayoutTier.compactRail;
     final showRightPanel = _activeRightPanel != null;
 
-    return CallbackShortcuts(
-      bindings: <ShortcutActivator, VoidCallback>{
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
-          _topSearchFocus.requestFocus();
-        },
-        const SingleActivator(LogicalKeyboardKey.arrowLeft, control: true): () {
-          if (isAudioHandlerInitialized) audioHandler.skipToPrevious();
-        },
-        const SingleActivator(LogicalKeyboardKey.arrowRight, control: true): () {
-          if (isAudioHandlerInitialized) audioHandler.skipToNext();
-        },
-        const SingleActivator(LogicalKeyboardKey.keyM): () {
-          if (_isEditingText() || !isAudioHandlerInitialized) return;
-          _isMuted = !_isMuted;
-          audioHandler.player.setVolume(_isMuted ? 0.0 : 1.0);
-        },
-        const SingleActivator(LogicalKeyboardKey.space): () {
-          if (_isEditingText() || !isAudioHandlerInitialized) return;
-          if (audioHandler.player.playing) {
-            audioHandler.pause();
-          } else {
-            audioHandler.play();
-          }
-        },
-      },
-      child: Focus(
-        autofocus: false,
-        child: Scaffold(
-          backgroundColor: AppColors.bgDark,
-          body: DesktopShellScope(
-            tier: widget.tier,
-            navController: widget.navController,
-            child: Column(
-              children: [
-                if (widget.offlineBanner != null) widget.offlineBanner!,
-                Expanded(
-                  child: Row(
-                    children: [
-                      DesktopSidebar(
-                        navController: widget.navController,
-                        isCompact: isCompactRail,
-                      ),
-                      Expanded(
-                        child: Column(
-                          children: [
-                            _buildTopBar(),
-                            Expanded(
-                              child: LayoutBuilder(
-                                builder: (context, constraints) {
-                                  final parentMq = MediaQuery.of(context);
-                                  return MediaQuery(
-                                    data: parentMq.copyWith(
-                                      size: Size(constraints.maxWidth, constraints.maxHeight),
-                                      padding: parentMq.padding.copyWith(bottom: 0),
-                                    ),
-                                    child: Navigator(
-                                      key: widget.navController.navigatorKey,
-                                      onGenerateRoute: (_) => MaterialPageRoute(
-                                        builder: (_) => ValueListenableBuilder<String>(
-                                          valueListenable: widget.navController.activeTabNotifier,
-                                          builder: (context, tabId, _) => _buildTabRoot(tabId),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (showRightPanel) _buildRightPanel(_activeRightPanel!),
-                    ],
+    return Scaffold(
+      backgroundColor: AppColors.bgDark,
+      body: DesktopShellScope(
+        tier: widget.tier,
+        navController: widget.navController,
+        child: Column(
+          children: [
+            if (widget.offlineBanner != null) widget.offlineBanner!,
+            Expanded(
+              child: Row(
+                children: [
+                  DesktopSidebar(
+                    navController: widget.navController,
+                    isCompact: isCompactRail,
                   ),
-                ),
-                DesktopPlayerBar(
-                  navController: widget.navController,
-                  activeRightPanel: _activeRightPanel,
-                  onToggleRightPanel: _toggleRightPanel,
-                ),
-              ],
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _buildTopBar(),
+                        Expanded(
+                          child: LayoutBuilder(
+                            builder: (context, constraints) {
+                              final parentMq = MediaQuery.of(context);
+                              return MediaQuery(
+                                data: parentMq.copyWith(
+                                  size: Size(constraints.maxWidth, constraints.maxHeight),
+                                  padding: parentMq.padding.copyWith(bottom: 0),
+                                ),
+                                child: Navigator(
+                                  key: widget.navController.navigatorKey,
+                                  onGenerateRoute: (_) => MaterialPageRoute(
+                                    builder: (_) => ValueListenableBuilder<String>(
+                                      valueListenable: widget.navController.activeTabNotifier,
+                                      builder: (context, tabId, _) => _buildTabRoot(tabId),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (showRightPanel) _buildResizableRightPanel(_activeRightPanel!),
+                ],
+              ),
             ),
-          ),
+            DesktopPlayerBar(
+              navController: widget.navController,
+              activeRightPanel: _activeRightPanel,
+              onToggleRightPanel: _toggleRightPanel,
+            ),
+          ],
         ),
       ),
     );
@@ -254,53 +297,71 @@ class _DesktopShellState extends State<DesktopShell> {
     );
   }
 
-  Widget _buildRightPanel(String panel) {
+  Widget _buildResizableRightPanel(String panel) {
     return RepaintBoundary(
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        width: 310,
-        decoration: BoxDecoration(
-          color: AppColors.surfaceDark,
-          border: Border(
-            left: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
-          ),
-        ),
-        child: Column(
-          children: [
-            Container(
-              height: 48,
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
-                ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          MouseRegion(
+            cursor: SystemMouseCursors.resizeColumn,
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onHorizontalDragUpdate: (details) {
+                setState(() {
+                  _rightPanelWidth = (_rightPanelWidth - details.delta.dx).clamp(260.0, 420.0);
+                });
+              },
+              child: Container(
+                width: 5,
+                color: Colors.transparent,
               ),
-              child: Row(
-                children: [
-                  Text(
-                    panel == 'lyrics' ? 'Lyrics' : 'Queue',
-                    style: const TextStyle(
-                      color: AppColors.textWhite,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+            ),
+          ),
+          Container(
+            width: _rightPanelWidth,
+            decoration: BoxDecoration(
+              color: AppColors.surfaceDark,
+              border: Border(
+                left: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
+              ),
+            ),
+            child: Column(
+              children: [
+                Container(
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
                     ),
                   ),
-                  const Spacer(),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textSecondary),
-                    onPressed: () => setState(() => _activeRightPanel = null),
+                  child: Row(
+                    children: [
+                      Text(
+                        panel == 'lyrics' ? 'Synced Lyrics' : 'Queue',
+                        style: const TextStyle(
+                          color: AppColors.textWhite,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const Spacer(),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded, size: 18, color: AppColors.textSecondary),
+                        onPressed: () => setState(() => _activeRightPanel = null),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                Expanded(
+                  child: panel == 'lyrics'
+                      ? const DesktopLyricsPanel()
+                      : const DesktopQueuePanel(),
+                ),
+              ],
             ),
-            Expanded(
-              child: panel == 'lyrics'
-                  ? const DesktopLyricsPanel()
-                  : const DesktopQueuePanel(),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

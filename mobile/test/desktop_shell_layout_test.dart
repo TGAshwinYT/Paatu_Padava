@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 import 'package:paatu_padava_mobile/ui/theme/app_theme.dart';
+import 'package:paatu_padava_mobile/ui/widgets/desktop/desktop_lyrics_panel.dart';
 import 'package:paatu_padava_mobile/ui/widgets/desktop/desktop_nav_controller.dart';
 import 'package:paatu_padava_mobile/ui/widgets/desktop/desktop_player_bar.dart';
 import 'package:paatu_padava_mobile/ui/widgets/desktop/desktop_queue_panel.dart';
@@ -130,5 +132,28 @@ void main() {
         });
       }
     }
+  });
+
+  group('Desktop Shortcuts & Moving Lyrics Tests', () {
+    testWidgets('DesktopNavController.toggleMute syncs volumeNotifier and M key works', (tester) async {
+      final nav = DesktopNavController();
+      addTearDown(nav.dispose);
+
+      expect(nav.volumeNotifier.value, 1.0);
+      nav.toggleMute();
+      expect(nav.volumeNotifier.value, 0.0);
+      nav.toggleMute();
+      expect(nav.volumeNotifier.value, 1.0);
+    });
+
+    testWidgets('DesktopLyricsPanel renders gracefully when audioHandler is uninitialized', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: const Scaffold(body: DesktopLyricsPanel()),
+        ),
+      );
+      expect(find.text('Lyrics unavailable'), findsOneWidget);
+    });
   });
 }

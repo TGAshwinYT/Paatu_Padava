@@ -29,8 +29,6 @@ class DesktopPlayerBar extends StatefulWidget {
 }
 
 class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
-  double _volume = 1.0;
-  double _lastNonZeroVolume = 1.0;
   double? _draggingScrubMs;
 
   void _openFullPlayer() {
@@ -334,46 +332,43 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
           ),
           onPressed: () => widget.onToggleRightPanel('queue'),
         ),
-        IconButton(
-          tooltip: _volume == 0 ? 'Unmute (M)' : 'Mute (M)',
-          icon: Icon(
-            _volume == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-            size: 20,
-            color: AppColors.textSecondary,
-          ),
-          onPressed: () {
-            setState(() {
-              if (_volume > 0) {
-                _lastNonZeroVolume = _volume;
-                _volume = 0;
-              } else {
-                _volume = _lastNonZeroVolume > 0 ? _lastNonZeroVolume : 1.0;
-              }
-            });
-            audioHandler.player.setVolume(_volume);
+        ValueListenableBuilder<double>(
+          valueListenable: widget.navController.volumeNotifier,
+          builder: (context, vol, _) {
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: vol == 0 ? 'Unmute (M)' : 'Mute (M)',
+                  icon: Icon(
+                    vol == 0 ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+                  onPressed: widget.navController.toggleMute,
+                ),
+                SizedBox(
+                  width: 96,
+                  child: SliderTheme(
+                    data: SliderTheme.of(context).copyWith(
+                      trackHeight: 3,
+                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                      overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+                      activeTrackColor: AppColors.neonViolet,
+                      inactiveTrackColor: Colors.white12,
+                      thumbColor: Colors.white,
+                    ),
+                    child: Slider(
+                      value: vol,
+                      min: 0.0,
+                      max: 1.0,
+                      onChanged: widget.navController.setVolume,
+                    ),
+                  ),
+                ),
+              ],
+            );
           },
-        ),
-        SizedBox(
-          width: 96,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-              activeTrackColor: AppColors.neonViolet,
-              inactiveTrackColor: Colors.white12,
-              thumbColor: Colors.white,
-            ),
-            child: Slider(
-              value: _volume,
-              min: 0.0,
-              max: 1.0,
-              onChanged: (v) {
-                setState(() => _volume = v);
-                audioHandler.player.setVolume(v);
-              },
-            ),
-          ),
         ),
         IconButton(
           tooltip: 'Full Player',

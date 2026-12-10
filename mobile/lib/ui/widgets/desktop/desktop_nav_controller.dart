@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../../../services/audio/player_handler.dart';
 
 class _NavHistoryEntry {
   final String tabId;
@@ -15,6 +16,30 @@ class DesktopNavController {
   final ValueNotifier<bool> canGoBackNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> canGoForwardNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<String> searchQueryNotifier = ValueNotifier<String>('');
+  final ValueNotifier<double> volumeNotifier = ValueNotifier<double>(1.0);
+  double _lastNonZeroVolume = 1.0;
+
+  void setVolume(double v) {
+    final clamped = v.clamp(0.0, 1.0);
+    if (clamped > 0) _lastNonZeroVolume = clamped;
+    volumeNotifier.value = clamped;
+    if (isAudioHandlerInitialized) {
+      audioHandler.player.setVolume(clamped);
+    }
+  }
+
+  void toggleMute() {
+    if (volumeNotifier.value > 0) {
+      _lastNonZeroVolume = volumeNotifier.value;
+      setVolume(0.0);
+    } else {
+      setVolume(_lastNonZeroVolume > 0 ? _lastNonZeroVolume : 1.0);
+    }
+  }
+
+  void adjustVolume(double delta) {
+    setVolume(volumeNotifier.value + delta);
+  }
 
   final List<_NavHistoryEntry> _backStack = [_NavHistoryEntry('home')];
   int _cursor = 0;
@@ -119,5 +144,6 @@ class DesktopNavController {
     canGoBackNotifier.dispose();
     canGoForwardNotifier.dispose();
     searchQueryNotifier.dispose();
+    volumeNotifier.dispose();
   }
 }

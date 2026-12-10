@@ -183,6 +183,9 @@ class _DesktopShellState extends State<DesktopShell> {
                   DesktopSidebar(
                     navController: widget.navController,
                     isCompact: isCompactRail,
+                    onToggleCollapse: () => setState(() {
+                      _sidebarCompactOverride = !isCompactRail;
+                    }),
                   ),
                   Expanded(
                     child: Column(
@@ -191,9 +194,6 @@ class _DesktopShellState extends State<DesktopShell> {
                           navController: widget.navController,
                           searchController: _topSearchController,
                           searchFocusNode: _topSearchFocus,
-                          onToggleSidebar: () => setState(() {
-                            _sidebarCompactOverride = !isCompactRail;
-                          }),
                         ),
                         Expanded(
                           child: LayoutBuilder(

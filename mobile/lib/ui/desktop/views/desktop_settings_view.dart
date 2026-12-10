@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
 import '../../../services/auth/auth_manager.dart';
 import '../../../services/auth/supabase_service.dart';
-import '../../../services/storage/settings_manager.dart';
+import '../../screens/settings/appearance_settings_screen.dart';
+import '../../screens/settings/audio_quality_settings_screen.dart';
+import '../../screens/settings/downloads_settings_screen.dart';
+import '../../screens/settings/home_settings_screen.dart';
+import '../../screens/settings/party_sync_settings_screen.dart';
+import '../../screens/settings/storage_settings_screen.dart';
 import '../../theme/app_theme.dart';
-import '../../widgets/settings/desktop_download_path_card.dart';
-import '../../widgets/settings/desktop_layout_card.dart';
-import 'desktop_auth_dialog.dart';
+import '../../widgets/auth_dialog.dart';
 
-/// 2-column BloomeeTunes-style Desktop Settings view.
+/// 2-column BloomeeTunes-style Desktop Settings view embedding all mobile settings
+/// sub-screens and full Email/Password + Google PKCE authentication.
 class DesktopSettingsView extends StatefulWidget {
   const DesktopSettingsView({super.key});
 
@@ -20,8 +24,11 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
 
   static const _categories = [
     (Icons.palette_outlined, 'Appearance & Layout'),
-    (Icons.graphic_eq_rounded, 'Audio & Playback'),
-    (Icons.download_done_rounded, 'Downloads & Storage'),
+    (Icons.graphic_eq_rounded, 'Audio & Streaming'),
+    (Icons.download_done_rounded, 'Downloads & Offline'),
+    (Icons.storage_rounded, 'Storage & Cache'),
+    (Icons.home_outlined, 'Home Feed'),
+    (Icons.speaker_group_rounded, 'Party Sync & Latency'),
     (Icons.person_outline_rounded, 'Account & Sync'),
   ];
 
@@ -32,7 +39,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
       body: Row(
         children: [
           Container(
-            width: 220,
+            width: 230,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               border: Border(right: BorderSide(color: Colors.white.withValues(alpha: 0.06))),
@@ -68,15 +75,7 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
               ],
             ),
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(28),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 680),
-                child: _buildCategoryBody(),
-              ),
-            ),
-          ),
+          Expanded(child: _buildCategoryBody()),
         ],
       ),
     );
@@ -85,113 +84,69 @@ class _DesktopSettingsViewState extends State<DesktopSettingsView> {
   Widget _buildCategoryBody() {
     switch (_selectedCategory) {
       case 0:
-        return const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            DesktopLayoutCard(),
-          ],
-        );
+        return const AppearanceSettingsScreen();
       case 1:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ValueListenableBuilder<String>(
-              valueListenable: SettingsManager.streamingQualityNotifier,
-              builder: (_, q, __) => ListTile(
-                title: const Text('Streaming Quality', style: TextStyle(color: AppColors.textWhite)),
-                subtitle: Text('Current: $q', style: const TextStyle(color: AppColors.textSecondary)),
-                trailing: DropdownButton<String>(
-                  value: q,
-                  dropdownColor: AppColors.surfaceElevated,
-                  style: const TextStyle(color: AppColors.textWhite),
-                  items: const [
-                    DropdownMenuItem(value: '320kbps', child: Text('320 kbps')),
-                    DropdownMenuItem(value: '160kbps', child: Text('160 kbps')),
-                    DropdownMenuItem(value: '96kbps', child: Text('96 kbps')),
-                    DropdownMenuItem(value: 'auto', child: Text('Auto')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) SettingsManager.setStreamingQuality(v);
-                  },
-                ),
-              ),
-            ),
-            ValueListenableBuilder<bool>(
-              valueListenable: SettingsManager.autoplayNotifier,
-              builder: (_, val, __) => SwitchListTile(
-                title: const Text('Autoplay Similar Tracks', style: TextStyle(color: AppColors.textWhite)),
-                value: val,
-                onChanged: SettingsManager.setAutoplay,
-              ),
-            ),
-            ValueListenableBuilder<bool>(
-              valueListenable: SettingsManager.volumeNormalizationNotifier,
-              builder: (_, val, __) => SwitchListTile(
-                title: const Text('Volume Normalization', style: TextStyle(color: AppColors.textWhite)),
-                value: val,
-                onChanged: SettingsManager.setVolumeNormalization,
-              ),
-            ),
-          ],
-        );
+        return const AudioQualitySettingsScreen();
       case 2:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const DesktopDownloadPathCard(),
-            const SizedBox(height: 16),
-            ValueListenableBuilder<bool>(
-              valueListenable: SettingsManager.downloadWifiOnlyNotifier,
-              builder: (_, val, __) => SwitchListTile(
-                title: const Text('Download over Wi-Fi Only', style: TextStyle(color: AppColors.textWhite)),
-                value: val,
-                onChanged: SettingsManager.setDownloadWifiOnly,
-              ),
-            ),
-          ],
-        );
+        return const DownloadsSettingsScreen();
       case 3:
+        return const StorageSettingsScreen();
+      case 4:
+        return const HomeSettingsScreen();
+      case 5:
+        return const PartySyncSettingsScreen();
+      case 6:
       default:
         final user = AuthManager.currentUser;
-        return Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceDark,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.account_circle_rounded, size: 42, color: AppColors.neonViolet),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+        return Padding(
+          padding: const EdgeInsets.all(28),
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceDark,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+                ),
+                child: Row(
                   children: [
-                    Text(
-                      user?.username ?? 'Guest Mode',
-                      style: const TextStyle(color: AppColors.textWhite, fontSize: 16, fontWeight: FontWeight.bold),
+                    const Icon(Icons.account_circle_rounded, size: 42, color: AppColors.neonViolet),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            user?.username ?? 'Guest Mode',
+                            style: const TextStyle(color: AppColors.textWhite, fontSize: 16, fontWeight: FontWeight.bold),
+                          ),
+                          Text(
+                            user?.email ?? 'Sign in with Email or Google to sync playlists and liked songs',
+                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                          ),
+                        ],
+                      ),
                     ),
-                    Text(
-                      user?.email ?? 'Sign in to sync playlists and liked songs',
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+                    ElevatedButton(
+                      onPressed: () async {
+                        if (user != null) {
+                          await SupabaseService.signOut();
+                          if (mounted) setState(() {});
+                        } else {
+                          await AuthDialog.show(context);
+                          if (mounted) setState(() {});
+                        }
+                      },
+                      child: Text(user != null ? 'Sign Out' : 'Sign In'),
                     ),
                   ],
                 ),
               ),
-              ElevatedButton(
-                onPressed: () async {
-                  if (user != null) {
-                    await SupabaseService.signOut();
-                    if (mounted) setState(() {});
-                  } else {
-                    await DesktopAuthDialog.show(context);
-                    if (mounted) setState(() {});
-                  }
-                },
-                child: Text(user != null ? 'Sign Out' : 'Sign In'),
-              ),
-            ],
+            ),
           ),
         );
     }

@@ -9,11 +9,13 @@ import 'desktop_nav_controller.dart';
 class DesktopSidebar extends StatelessWidget {
   final DesktopNavController navController;
   final bool isCompact;
+  final VoidCallback? onToggleCollapse;
 
   const DesktopSidebar({
     super.key,
     required this.navController,
     required this.isCompact,
+    this.onToggleCollapse,
   });
 
   @override
@@ -166,38 +168,45 @@ class DesktopSidebar extends StatelessWidget {
   }
 
   Widget _buildBrandHeader() {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(isCompact ? 12 : 16, 16, 12, 8),
-      child: Row(
-        mainAxisAlignment:
-            isCompact ? MainAxisAlignment.center : MainAxisAlignment.start,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: Image.asset(
-              'assets/logo.png',
-              width: 34,
-              height: 34,
-              fit: BoxFit.cover,
-            ),
-          ),
-          if (!isCompact) ...[
-            const SizedBox(width: 10),
-            const Expanded(
-              child: Text(
-                'Paatu Padava',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: AppColors.textWhite,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
+    return Tooltip(
+      message: isCompact ? 'Expand Sidebar' : 'Collapse Sidebar',
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        onTap: onToggleCollapse,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(isCompact ? 12 : 16, 16, 12, 8),
+          child: Row(
+            mainAxisAlignment:
+                isCompact ? MainAxisAlignment.center : MainAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  'assets/logo.png',
+                  width: 34,
+                  height: 34,
+                  fit: BoxFit.cover,
                 ),
               ),
-            ),
-          ],
-        ],
+              if (!isCompact) ...[
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'Paatu Padava',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: AppColors.textWhite,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
       ),
     );
   }

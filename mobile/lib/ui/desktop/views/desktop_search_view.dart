@@ -46,10 +46,10 @@ class _DesktopSearchViewState extends State<DesktopSearchView> {
       _lastQuery = q;
     });
     try {
-      final results = await SearchService.searchSongsTab(q, limit: 25);
+      final results = await SearchService.searchUnified(q);
       if (mounted && _lastQuery == q) {
         setState(() {
-          _songs = results;
+          _songs = results.songs;
           _loading = false;
         });
       }

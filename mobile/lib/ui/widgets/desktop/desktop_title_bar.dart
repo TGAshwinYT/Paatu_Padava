@@ -10,14 +10,12 @@ class DesktopTitleBar extends StatelessWidget {
   final DesktopNavController navController;
   final TextEditingController searchController;
   final FocusNode searchFocusNode;
-  final VoidCallback? onToggleSidebar;
 
   const DesktopTitleBar({
     super.key,
     required this.navController,
     required this.searchController,
     required this.searchFocusNode,
-    this.onToggleSidebar,
   });
 
   @override
@@ -34,12 +32,6 @@ class DesktopTitleBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            if (onToggleSidebar != null)
-              IconButton(
-                tooltip: 'Toggle Sidebar',
-                icon: const Icon(Icons.menu_rounded, size: 19, color: AppColors.textWhite),
-                onPressed: onToggleSidebar,
-              ),
             ValueListenableBuilder<bool>(
               valueListenable: navController.canGoBack,
               builder: (_, canBack, __) => IconButton(

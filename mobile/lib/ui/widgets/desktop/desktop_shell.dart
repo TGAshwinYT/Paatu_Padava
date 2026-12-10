@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../services/audio/player_handler.dart';
-import '../../desktop/views/desktop_home_view.dart';
-import '../../desktop/views/desktop_library_view.dart';
-import '../../desktop/views/desktop_search_view.dart';
+import '../../screens/home_screen.dart';
+import '../../screens/library/library_screen.dart';
+import '../../screens/library/liked_songs_screen.dart';
+import '../../screens/library/offline_screen.dart';
+import '../../screens/search_screen.dart';
+import '../../screens/settings/settings_screen.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_lyrics_panel.dart';
 import 'desktop_nav_controller.dart';
@@ -80,6 +83,7 @@ class _DesktopShellState extends State<DesktopShell> {
     if (event is KeyDownEvent &&
         ((isCtrl && key == LogicalKeyboardKey.keyK) ||
             (!_isEditingText() && key == LogicalKeyboardKey.slash))) {
+      widget.navController.selectTab('search');
       _topSearchFocus.requestFocus();
       return true;
     }
@@ -147,20 +151,33 @@ class _DesktopShellState extends State<DesktopShell> {
     });
   }
 
+  static const List<String> _tabOrder = [
+    'home',
+    'search',
+    'library',
+    'liked',
+    'downloads',
+    'settings',
+  ];
+
   Widget _buildTabRoot(String tabId) {
-    switch (tabId) {
-      case 'search':
-        return DesktopSearchView(queryNotifier: widget.navController.searchQueryNotifier);
-      case 'library':
-        return const DesktopLibraryView(initialFilter: 'all');
-      case 'liked':
-        return const DesktopLibraryView(initialFilter: 'liked');
-      case 'downloads':
-        return const DesktopLibraryView(initialFilter: 'downloads');
-      case 'home':
-      default:
-        return const DesktopHomeView();
-    }
+    final idx = _tabOrder.indexOf(tabId);
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1120),
+        child: IndexedStack(
+          index: idx >= 0 ? idx : 0,
+          children: const [
+            HomeScreen(),
+            SearchScreen(),
+            LibraryScreen(),
+            LikedSongsScreen(),
+            OfflineScreen(),
+            SettingsScreen(),
+          ],
+        ),
+      ),
+    );
   }
 
   @override

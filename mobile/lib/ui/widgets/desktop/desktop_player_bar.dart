@@ -8,6 +8,8 @@ import '../../../logic/smart_shuffle_controller.dart';
 import '../../desktop/views/desktop_full_player_view.dart';
 import '../../theme/app_theme.dart';
 import '../cover_art_image.dart';
+import '../party_mode_sheet.dart';
+import '../player/player_equalizer_sheet.dart';
 import 'desktop_nav_controller.dart';
 
 /// 84px Spotify-grade bottom player bar wrapped in `RepaintBoundary` so
@@ -308,6 +310,29 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
+        IconButton(
+          tooltip: 'Equalizer & DSP',
+          icon: const Icon(
+            Icons.equalizer_rounded,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+          onPressed: () => PlayerEqualizerSheet.show(context),
+        ),
+        IconButton(
+          tooltip: 'PartySync',
+          icon: const Icon(
+            Icons.speaker_group_rounded,
+            size: 20,
+            color: AppColors.textSecondary,
+          ),
+          onPressed: () => showModalBottomSheet(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.transparent,
+            builder: (_) => const PartyModeSheet(),
+          ),
+        ),
         IconButton(
           tooltip: 'Lyrics',
           icon: Icon(

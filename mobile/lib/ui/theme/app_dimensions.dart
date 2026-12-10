@@ -1,5 +1,3 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../services/storage/settings_manager.dart';
 import '../widgets/desktop/desktop_shell_scope.dart';
@@ -46,12 +44,8 @@ class AppDimensions {
     final scoped = DesktopShellScope.maybeOf(context)?.tier;
     if (scoped != null) return scoped;
 
-    if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) {
-      return DesktopLayoutTier.mobile;
-    }
-
     final w = MediaQuery.sizeOf(context).width;
-    if (w < 680) return DesktopLayoutTier.mobile;
+    if (w < 800) return DesktopLayoutTier.mobile;
 
     final pref = preference ?? SettingsManager.desktopLayoutPreference;
     switch (pref) {

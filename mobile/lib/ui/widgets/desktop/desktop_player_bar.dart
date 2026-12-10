@@ -312,20 +312,12 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
       children: [
         IconButton(
           tooltip: 'Equalizer & DSP',
-          icon: const Icon(
-            Icons.equalizer_rounded,
-            size: 20,
-            color: AppColors.textSecondary,
-          ),
+          icon: const Icon(Icons.equalizer_rounded, size: 20, color: AppColors.textSecondary),
           onPressed: () => PlayerEqualizerSheet.show(context),
         ),
         IconButton(
           tooltip: 'PartySync',
-          icon: const Icon(
-            Icons.speaker_group_rounded,
-            size: 20,
-            color: AppColors.textSecondary,
-          ),
+          icon: const Icon(Icons.speaker_group_rounded, size: 20, color: AppColors.textSecondary),
           onPressed: () => showModalBottomSheet(
             context: context,
             isScrollControlled: true,

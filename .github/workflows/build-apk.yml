@@ -3,13 +3,12 @@ name: Build Release (Android, iOS & Windows)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
     tags:
       - 'v*'
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/build-apk.yml'
-      - 'RELEASE_NOTES.md'
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-android:

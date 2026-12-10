@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../services/storage/playlist_manager.dart';
+import '../../desktop/views/desktop_settings_view.dart';
 import '../../screens/library/playlist_screen.dart';
-import '../../screens/settings/settings_screen.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_nav_controller.dart';
 
@@ -156,7 +156,7 @@ class DesktopSidebar extends StatelessWidget {
               label: 'Settings',
               selected: false,
               isCompact: isCompact,
-              onTap: () => navController.pushRoute((_) => const SettingsScreen()),
+              onTap: () => navController.pushRoute((_) => const DesktopSettingsView()),
             ),
             const SizedBox(height: 8),
           ],

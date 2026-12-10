@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../services/audio/player_handler.dart';
+import '../../desktop/views/desktop_library_view.dart';
 import '../../screens/home_screen.dart';
-import '../../screens/library/library_screen.dart';
-import '../../screens/library/liked_songs_screen.dart';
-import '../../screens/library/offline_screen.dart';
 import '../../screens/search_screen.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_lyrics_panel.dart';
@@ -13,6 +11,7 @@ import 'desktop_player_bar.dart';
 import 'desktop_queue_panel.dart';
 import 'desktop_shell_scope.dart';
 import 'desktop_sidebar.dart';
+import 'desktop_title_bar.dart';
 
 /// Adaptive Spotify-grade desktop shell with DPI-aware 4-tier layout,
 /// nested `Navigator`, persistent left sidebar, resizable Queue/Lyrics panel,
@@ -152,11 +151,11 @@ class _DesktopShellState extends State<DesktopShell> {
       case 'search':
         return SearchScreen(externalQueryNotifier: widget.navController.searchQueryNotifier);
       case 'library':
-        return const LibraryScreen();
+        return const DesktopLibraryView(initialFilter: 'all');
       case 'liked':
-        return const LikedSongsScreen();
+        return const DesktopLibraryView(initialFilter: 'liked');
       case 'downloads':
-        return const OfflineScreen();
+        return const DesktopLibraryView(initialFilter: 'downloads');
       case 'home':
       default:
         return const HomeScreen();
@@ -186,7 +185,11 @@ class _DesktopShellState extends State<DesktopShell> {
                   Expanded(
                     child: Column(
                       children: [
-                        _buildTopBar(),
+                        DesktopTitleBar(
+                          navController: widget.navController,
+                          searchController: _topSearchController,
+                          searchFocusNode: _topSearchFocus,
+                        ),
                         Expanded(
                           child: LayoutBuilder(
                             builder: (context, constraints) {
@@ -223,76 +226,6 @@ class _DesktopShellState extends State<DesktopShell> {
             ),
           ],
         ),
-      ),
-    );
-  }
-
-  Widget _buildTopBar() {
-    return Container(
-      height: 56,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: BoxDecoration(
-        color: AppColors.bgDark,
-        border: Border(
-          bottom: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
-        ),
-      ),
-      child: Row(
-        children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: widget.navController.canGoBack,
-            builder: (_, canBack, __) => IconButton(
-              tooltip: 'Back',
-              icon: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: 17,
-                color: canBack ? AppColors.textWhite : AppColors.textMuted,
-              ),
-              onPressed: canBack ? widget.navController.goBack : null,
-            ),
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable: widget.navController.canGoForward,
-            builder: (_, canFwd, __) => IconButton(
-              tooltip: 'Forward',
-              icon: Icon(
-                Icons.arrow_forward_ios_rounded,
-                size: 17,
-                color: canFwd ? AppColors.textWhite : AppColors.textMuted,
-              ),
-              onPressed: canFwd ? widget.navController.goForward : null,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: SizedBox(
-                height: 36,
-                child: TextField(
-                  controller: _topSearchController,
-                  focusNode: _topSearchFocus,
-                  style: const TextStyle(color: AppColors.textWhite, fontSize: 13),
-                  textInputAction: TextInputAction.search,
-                  onSubmitted: widget.navController.submitSearch,
-                  decoration: InputDecoration(
-                    hintText: 'Search songs, artists, albums (Ctrl+K)',
-                    hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12.5),
-                    prefixIcon: const Icon(Icons.search_rounded, size: 18, color: AppColors.textMuted),
-                    filled: true,
-                    fillColor: AppColors.surfaceElevated,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      borderSide: BorderSide.none,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const Spacer(),
-        ],
       ),
     );
   }

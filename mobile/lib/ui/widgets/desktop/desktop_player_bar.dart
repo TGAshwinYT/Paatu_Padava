@@ -5,7 +5,7 @@ import '../../../domain/models/song.dart';
 import '../../../services/storage/favorites_manager.dart';
 import '../../../services/audio/player_handler.dart';
 import '../../../logic/smart_shuffle_controller.dart';
-import '../../screens/player/full_player_screen.dart';
+import '../../desktop/views/desktop_full_player_view.dart';
 import '../../theme/app_theme.dart';
 import '../cover_art_image.dart';
 import 'desktop_nav_controller.dart';
@@ -34,9 +34,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
   void _openFullPlayer() {
     Navigator.of(context, rootNavigator: true).push(
       PageRouteBuilder(
-        pageBuilder: (_, __, ___) => FullPlayerScreen(
-          desktopNavController: widget.navController,
-        ),
+        pageBuilder: (_, __, ___) => const DesktopFullPlayerView(),
         transitionDuration: const Duration(milliseconds: 220),
         reverseTransitionDuration: const Duration(milliseconds: 180),
         transitionsBuilder: (_, anim, __, child) => SlideTransition(

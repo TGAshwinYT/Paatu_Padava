@@ -97,6 +97,7 @@ class DesktopBootstrap with WindowListener, TrayListener {
         minimumSize: Size(680, 540),
         center: true,
         title: 'Paatu Padava',
+        titleBarStyle: TitleBarStyle.hidden,
         backgroundColor: Color(0xFF0A0812),
       );
       await windowManager.waitUntilReadyToShow(windowOptions, () async {

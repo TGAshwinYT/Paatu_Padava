@@ -48,7 +48,15 @@ class _DesktopLibraryViewState extends State<DesktopLibraryView> {
                     child: ChoiceChip(
                       label: Text(item.$2),
                       selected: _filter == item.$1,
-                      onSelected: (_) => setState(() => _filter = item.$1),
+                      onSelected: (_) {
+                        final nav = DesktopShellScope.maybeOf(context)?.navController;
+                        if (nav != null) {
+                          final tab = item.$1 == 'all' ? 'library' : item.$1;
+                          nav.selectTab(tab);
+                        } else {
+                          setState(() => _filter = item.$1);
+                        }
+                      },
                       selectedColor: AppColors.neonViolet.withValues(alpha: 0.25),
                       backgroundColor: AppColors.surfaceElevated,
                       labelStyle: TextStyle(

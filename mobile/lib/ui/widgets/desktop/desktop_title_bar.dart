@@ -141,32 +141,17 @@ class _WindowButton extends StatefulWidget {
 }
 
 class _WindowButtonState extends State<_WindowButton> {
-  bool _hovered = false;
-
   @override
   Widget build(BuildContext context) {
-    return Tooltip(
-      message: widget.tooltip,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onPressed,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            width: 34,
-            height: 28,
-            margin: const EdgeInsets.only(left: 4),
-            decoration: BoxDecoration(
-              color: _hovered
-                  ? (widget.hoverColor ?? Colors.white.withValues(alpha: 0.10))
-                  : Colors.transparent,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Icon(widget.icon, size: widget.iconSize, color: AppColors.textWhite),
-          ),
-        ),
+    return SizedBox(
+      width: 34,
+      height: 28,
+      child: IconButton(
+        padding: EdgeInsets.zero,
+        tooltip: widget.tooltip,
+        hoverColor: widget.hoverColor ?? Colors.white.withValues(alpha: 0.10),
+        icon: Icon(widget.icon, size: widget.iconSize, color: AppColors.textWhite),
+        onPressed: widget.onPressed,
       ),
     );
   }

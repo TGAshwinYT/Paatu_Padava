@@ -93,20 +93,25 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
         if (song == null) {
           return const Center(child: Text('Nothing playing', style: TextStyle(color: AppColors.textMuted)));
         }
-        return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Hero(
-                tag: 'desktop_active_cover_${song.id}',
-                child: CoverArtImage(
-                  song: song,
-                  width: 300,
-                  height: 300,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-              ),
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final artSize = (constraints.maxHeight - 230).clamp(140.0, 300.0);
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: (constraints.maxHeight - 32).clamp(0.0, double.infinity)),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Hero(
+                      tag: 'desktop_active_cover_${song.id}',
+                      child: CoverArtImage(
+                        song: song,
+                        width: artSize,
+                        height: artSize,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
               const SizedBox(height: 24),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 380),
@@ -244,8 +249,11 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                   ),
                 ],
               ),
-            ],
-          ),
+                ],
+              ),
+            ),
+          );
+          },
         );
       },
     );

@@ -244,7 +244,21 @@ jobs:
 
       - name: Build Windows Release Bundle
         working-directory: mobile
-        run: flutter build windows --release
+        shell: pwsh
+        run: |
+          $cleanUrl = ("${{ secrets.SUPABASE_URL }}" -replace '[\r\n"'']', '').TrimEnd('/')
+          $cleanKey = ("${{ secrets.SUPABASE_ANON_KEY }}" -replace '[\r\n"'']', '')
+          $spotifyId = ("${{ secrets.SPOTIFY_CLIENT_ID }}" -replace '[\r\n"'']', '')
+          $googleId = ("${{ secrets.GOOGLE_WEB_CLIENT_ID }}" -replace '[\r\n"'']', '')
+          if ($cleanUrl -and $cleanKey) {
+            flutter build windows --release `
+              "--dart-define=SUPABASE_URL=$cleanUrl" `
+              "--dart-define=SUPABASE_ANON_KEY=$cleanKey" `
+              "--dart-define=SPOTIFY_CLIENT_ID=$spotifyId" `
+              "--dart-define=GOOGLE_WEB_CLIENT_ID=$googleId"
+          } else {
+            flutter build windows --release
+          }
 
       - name: Verify Release DLLs and Executable
         shell: pwsh

@@ -33,7 +33,7 @@ import 'ui/screens/main_navigation.dart';
 
 Future<void> _initSupabase() async {
   try {
-    await SupabaseService.init().timeout(const Duration(seconds: 1));
+    await SupabaseService.init().timeout(const Duration(seconds: 5));
   } catch (e, stack) {
     AppLogger.recordError(e, stack, context: 'SupabaseService.init');
   }

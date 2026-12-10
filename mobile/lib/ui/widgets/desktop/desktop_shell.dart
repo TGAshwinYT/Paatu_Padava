@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../services/audio/player_handler.dart';
+import '../../desktop/views/desktop_home_view.dart';
 import '../../desktop/views/desktop_library_view.dart';
-import '../../screens/home_screen.dart';
-import '../../screens/search_screen.dart';
+import '../../desktop/views/desktop_search_view.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_lyrics_panel.dart';
 import 'desktop_nav_controller.dart';
@@ -37,6 +37,7 @@ class _DesktopShellState extends State<DesktopShell> {
   final FocusNode _topSearchFocus = FocusNode();
   String? _activeRightPanel;
   double _rightPanelWidth = 320.0;
+  bool? _sidebarCompactOverride;
 
   @override
   void initState() {
@@ -149,7 +150,7 @@ class _DesktopShellState extends State<DesktopShell> {
   Widget _buildTabRoot(String tabId) {
     switch (tabId) {
       case 'search':
-        return SearchScreen(externalQueryNotifier: widget.navController.searchQueryNotifier);
+        return DesktopSearchView(queryNotifier: widget.navController.searchQueryNotifier);
       case 'library':
         return const DesktopLibraryView(initialFilter: 'all');
       case 'liked':
@@ -158,13 +159,14 @@ class _DesktopShellState extends State<DesktopShell> {
         return const DesktopLibraryView(initialFilter: 'downloads');
       case 'home':
       default:
-        return const HomeScreen();
+        return const DesktopHomeView();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final isCompactRail = widget.tier == DesktopLayoutTier.compactRail;
+    final isCompactRail =
+        _sidebarCompactOverride ?? (widget.tier == DesktopLayoutTier.compactRail);
     final showRightPanel = _activeRightPanel != null;
 
     return Scaffold(
@@ -189,6 +191,9 @@ class _DesktopShellState extends State<DesktopShell> {
                           navController: widget.navController,
                           searchController: _topSearchController,
                           searchFocusNode: _topSearchFocus,
+                          onToggleSidebar: () => setState(() {
+                            _sidebarCompactOverride = !isCompactRail;
+                          }),
                         ),
                         Expanded(
                           child: LayoutBuilder(

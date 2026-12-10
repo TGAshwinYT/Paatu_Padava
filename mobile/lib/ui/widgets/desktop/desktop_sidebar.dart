@@ -172,16 +172,14 @@ class DesktopSidebar extends StatelessWidget {
         mainAxisAlignment:
             isCompact ? MainAxisAlignment.center : MainAxisAlignment.start,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppColors.neonViolet, AppColors.electricCyan],
-              ),
-              borderRadius: BorderRadius.circular(10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.asset(
+              'assets/logo.png',
+              width: 34,
+              height: 34,
+              fit: BoxFit.cover,
             ),
-            child: const Icon(Icons.music_note_rounded, color: Colors.white, size: 20),
           ),
           if (!isCompact) ...[
             const SizedBox(width: 10),

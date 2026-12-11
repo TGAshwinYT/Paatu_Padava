@@ -168,8 +168,20 @@ extension QueueLoaderExt on AudioQueueHandler {
           }
           return;
         }
-        if (autoPlay && hasNext) {
-          await skipToNext(isUserInitiated: false);
+        if (autoPlay) {
+          await player.pause();
+          final err = AppError(
+            category: AppErrorCategory.songUnavailable,
+            userMessage: 'Unable to play "${activeSong.title}".',
+            actionLabel: 'Dismiss',
+            actionType: AppActionType.none,
+            errorCode: 'ERR_SONG_UNAVAILABLE',
+          );
+          errorNotifier.value = err;
+          onError?.call(err);
+          if (isAudioHandlerInitialized) {
+            audioHandler.playbackErrorNotifier.value = err;
+          }
           return;
         }
       }

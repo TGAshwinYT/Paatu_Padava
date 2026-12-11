@@ -144,57 +144,60 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
 
         if (token != _sessionToken || _isDisposed) return;
 
-        // STEP 2B: Same-provider fresh re-resolution first, then cross-source fallback
-        AppLogger.log('AudioQueueHandler', 'Fresh re-resolve on ${isSaavnCdn ? 'saavn' : 'youtube'} for "${current.title}"');
-        current.streamUrl = null;
-        String? freshUrl;
-        try {
-          freshUrl = await streamResolver.resolve(
-            current,
-            forceYouTubeFallback: !isSaavnCdn,
-          );
-        } catch (e) {
-          AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve threw for "${current.title}": $e');
-        }
-        if (freshUrl == null || freshUrl.isEmpty || freshUrl == failingUrl) {
-          AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve failed/unchanged; trying cross-source fallback for "${current.title}"');
-          freshUrl = await streamResolver.resolve(
-            current,
-            forceSaavnFallback: !isSaavnCdn,
-            forceYouTubeFallback: isSaavnCdn,
-          );
-        }
-        if (token != _sessionToken || _isDisposed) return;
-        if (freshUrl != null && freshUrl.isNotEmpty) {
-          final resolvedSource = freshUrl.contains('saavncdn.com') ? 'saavn' : 'youtube';
-          current.streamUrl = freshUrl;
-          current.source = resolvedSource;
-          _updateTrackStreamUrl(current.id, freshUrl, source: resolvedSource);
-
-          final freshSource = await _buildAudioSource(current, allowNetworkResolve: false, preserveBitrate: true);
+        // STEP 2B: Same-provider fresh re-resolution first (up to 3 attempts), then cross-source fallback
+        for (int attempt = 1; attempt <= 3; attempt++) {
           if (token != _sessionToken || _isDisposed) return;
-          if (freshSource != null) {
-            try {
-              _playlistSource = ConcatenatingAudioSource(
-                children: [freshSource],
-                useLazyPreparation: true,
-              );
-              await player.setAudioSource(_playlistSource);
-              if (token != _sessionToken || _isDisposed) return;
-              await _ensureAudioSessionActive();
-              if (token != _sessionToken || _isDisposed) return;
-              player.play().catchError((e, st) => AppLogger.recordError(e, st, context: 'fallback recovery play'));
-              if (token != _sessionToken || _isDisposed) return;
-              final targetNorm = getEffectiveVolumeForSong(current);
-              await player.setVolume(targetNorm);
-              _startVolumeWatchdog(current);
-              _consecutivePlaybackErrors = 0;
-              preloadUpcomingTracks();
-              AppLogger.log('AudioQueueHandler', 'Fallback recovery successful: "${current.title}" now playing via $resolvedSource');
-              return;
-            } catch (recoveryErr, recoveryStack) {
-              final recDiag = await AudioQueueHandler.diagnosePlaybackError(current, recoveryErr, recoveryStack);
-              AppLogger.log('ExoPlayerDiagnostic', 'Fallback play failed for "${current.title}": $recDiag');
+          AppLogger.log('AudioQueueHandler', 'Recovery attempt $attempt/3 for "${current.title}"');
+          current.streamUrl = null;
+          String? freshUrl;
+          try {
+            freshUrl = await streamResolver.resolve(
+              current,
+              forceYouTubeFallback: !isSaavnCdn,
+            );
+          } catch (e) {
+            AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve threw for "${current.title}": $e');
+          }
+          if (freshUrl == null || freshUrl.isEmpty || freshUrl == failingUrl) {
+            AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve failed/unchanged; trying cross-source fallback for "${current.title}"');
+            freshUrl = await streamResolver.resolve(
+              current,
+              forceSaavnFallback: !isSaavnCdn,
+              forceYouTubeFallback: isSaavnCdn,
+            );
+          }
+          if (token != _sessionToken || _isDisposed) return;
+          if (freshUrl != null && freshUrl.isNotEmpty) {
+            final resolvedSource = freshUrl.contains('saavncdn.com') ? 'saavn' : 'youtube';
+            current.streamUrl = freshUrl;
+            current.source = resolvedSource;
+            _updateTrackStreamUrl(current.id, freshUrl, source: resolvedSource);
+
+            final freshSource = await _buildAudioSource(current, allowNetworkResolve: false, preserveBitrate: true);
+            if (token != _sessionToken || _isDisposed) return;
+            if (freshSource != null) {
+              try {
+                _playlistSource = ConcatenatingAudioSource(
+                  children: [freshSource],
+                  useLazyPreparation: true,
+                );
+                await player.setAudioSource(_playlistSource);
+                if (token != _sessionToken || _isDisposed) return;
+                await _ensureAudioSessionActive();
+                if (token != _sessionToken || _isDisposed) return;
+                player.play().catchError((e, st) => AppLogger.recordError(e, st, context: 'fallback recovery play'));
+                if (token != _sessionToken || _isDisposed) return;
+                final targetNorm = getEffectiveVolumeForSong(current);
+                await player.setVolume(targetNorm);
+                _startVolumeWatchdog(current);
+                _consecutivePlaybackErrors = 0;
+                preloadUpcomingTracks();
+                AppLogger.log('AudioQueueHandler', 'Fallback recovery successful on attempt $attempt/3: "${current.title}" now playing via $resolvedSource');
+                return;
+              } catch (recoveryErr, recoveryStack) {
+                final recDiag = await AudioQueueHandler.diagnosePlaybackError(current, recoveryErr, recoveryStack);
+                AppLogger.log('ExoPlayerDiagnostic', 'Fallback play attempt $attempt/3 failed for "${current.title}": $recDiag');
+              }
             }
           }
         }

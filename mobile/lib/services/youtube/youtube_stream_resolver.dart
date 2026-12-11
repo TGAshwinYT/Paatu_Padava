@@ -92,8 +92,8 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
         if (streamingData == null) return null;
 
         final hlsUrl = streamingData['hlsManifestUrl']?.toString();
-        if (hlsUrl != null && hlsUrl.isNotEmpty) {
-          AppLogger.log('YouTubeClient', 'Method A: Returned native HLS .m3u8 URL from ${config['name']} for $cleanId');
+        if (hlsUrl != null && hlsUrl.isNotEmpty && await _probeStreamUrlImpl(hlsUrl)) {
+          AppLogger.log('YouTubeClient', 'Method A: Returned verified HLS .m3u8 URL from ${config['name']} for $cleanId');
           return hlsUrl;
         }
 

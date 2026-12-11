@@ -155,9 +155,9 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(queueHandler.queue.length, equals(5));
-      expect(queueHandler.currentIndex, equals(0));
+      expect(queueHandler.currentIndex, equals(2));
       expect(queueHandler.currentSong?.id, equals('song_2'));
-      expect(queueHandler.currentIndexNotifier.value, equals(0));
+      expect(queueHandler.currentIndexNotifier.value, equals(2));
       expect(queueHandler.currentSongNotifier.value?.id, equals('song_2'));
       expect(queueHandler.playedTracks.isEmpty, isTrue);
     });

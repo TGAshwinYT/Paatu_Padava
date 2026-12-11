@@ -315,14 +315,25 @@ class PlaylistManager {
         (AuthManager.isLoggedIn ? PlaylistScope.account : PlaylistScope.guest);
     if (effectiveScope == PlaylistScope.guest) {
       final cleanTitle = title.trim().isEmpty ? 'My Playlist' : title.trim();
-      final existing = getGuestPlaylists().where(
-        (p) => p.title.toLowerCase() == cleanTitle.toLowerCase(),
-      ).firstOrNull;
-      if (existing != null) return existing;
+      final existingTitles = getGuestPlaylists()
+          .map((p) => p.title.trim().toLowerCase())
+          .toSet();
+      if (initialTracks == null || initialTracks.isEmpty) {
+        final existing = getGuestPlaylists()
+            .where((p) => p.title.toLowerCase() == cleanTitle.toLowerCase())
+            .firstOrNull;
+        if (existing != null) return existing;
+      }
+      var uniqueTitle = cleanTitle;
+      var suffix = 2;
+      while (existingTitles.contains(uniqueTitle.toLowerCase())) {
+        uniqueTitle = '$cleanTitle ($suffix)';
+        suffix++;
+      }
 
       final playlist = UserPlaylist(
         id: const Uuid().v4(),
-        title: cleanTitle,
+        title: uniqueTitle,
         createdAt: DateTime.now().millisecondsSinceEpoch,
         tracks: initialTracks ?? [],
       );

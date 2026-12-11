@@ -18,6 +18,17 @@ extension QueueLoaderExt on AudioQueueHandler {
       ..addAll(entities);
     _contextShuffleIndices.clear();
     _isShuffleEnabled = shuffleEnabled;
+    if (shuffleEnabled) {
+      _contextShuffleIndices.addAll(List.generate(entities.length, (i) => i));
+    }
+    final loopMode = switch (repeatMode) {
+      'one' => LoopMode.one,
+      'all' => LoopMode.all,
+      _ => LoopMode.off,
+    };
+    try {
+      player.setLoopMode(loopMode);
+    } catch (_) {}
     _userQueue.clear();
     _playbackHistory.clear();
     _actuallyPlayedInSession.clear();

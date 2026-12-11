@@ -358,6 +358,7 @@ class AudioQueueHandler {
 
     _currentTrackController.add(_currentTrack);
     _nextTrackController.add(nextTrack);
+    persistCurrentSession();
     _queueStreamController.add(merged);
   }
 

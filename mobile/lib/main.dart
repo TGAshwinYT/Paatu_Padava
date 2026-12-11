@@ -12,6 +12,7 @@ import 'services/storage/search_history_manager.dart';
 import 'services/search/search_service.dart';
 import 'services/storage/settings_manager.dart';
 import 'services/storage/playlist_manager.dart';
+import 'services/storage/playback_persistence_service.dart';
 import 'services/audio/player_handler.dart';
 import 'services/storage/history_manager.dart';
 import 'services/auth/supabase_service.dart';
@@ -117,6 +118,21 @@ Future<void> _bootstrapApp({bool isTest = false}) async {
           ),
         );
         AppLogger.log('Main', 'AudioService initialized successfully.');
+      }
+      if (!isTest) {
+        unawaited(() async {
+          final saved = await PlaybackPersistenceService.loadState();
+          if (saved != null && saved.queue.isNotEmpty && audioHandler.currentSong == null) {
+            await audioHandler.queueHandler.loadQueue(
+              saved.queue,
+              initialIndex: saved.index,
+              autoPlay: false,
+            );
+            if (saved.position > Duration.zero && audioHandler.currentSong?.id == saved.queue[saved.index].id) {
+              await audioHandler.seek(saved.position);
+            }
+          }
+        }());
       }
     } catch (e, stack) {
       audioInitError = e;

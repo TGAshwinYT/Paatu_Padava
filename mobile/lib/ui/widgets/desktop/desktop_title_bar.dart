@@ -4,18 +4,14 @@ import '../../../platform/desktop_bootstrap.dart';
 import '../../theme/app_theme.dart';
 import 'desktop_nav_controller.dart';
 
-/// 40px frameless BloomeeTunes-style desktop title bar with drag-to-move,
-/// Back/Forward history, centered `Ctrl+K` search pill, and window controls.
+/// 44px frameless BloomeeTunes-style desktop title bar with drag-to-move,
+/// Back/Forward history, and window controls.
 class DesktopTitleBar extends StatelessWidget {
   final DesktopNavController navController;
-  final TextEditingController searchController;
-  final FocusNode searchFocusNode;
 
   const DesktopTitleBar({
     super.key,
     required this.navController,
-    required this.searchController,
-    required this.searchFocusNode,
   });
 
   @override
@@ -57,37 +53,8 @@ class DesktopTitleBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Expanded(
-              child: DragToMoveArea(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 420),
-                    child: SizedBox(
-                      height: 32,
-                      child: TextField(
-                        controller: searchController,
-                        focusNode: searchFocusNode,
-                        style: const TextStyle(color: AppColors.textWhite, fontSize: 12.5),
-                        textInputAction: TextInputAction.search,
-                        onSubmitted: navController.submitSearch,
-                        decoration: InputDecoration(
-                          hintText: 'Search songs, artists, albums (Ctrl+K)',
-                          hintStyle: const TextStyle(color: AppColors.textMuted, fontSize: 12),
-                          prefixIcon: const Icon(Icons.search_rounded, size: 17, color: AppColors.textMuted),
-                          filled: true,
-                          fillColor: AppColors.surfaceElevated,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: BorderSide.none,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+            const Expanded(
+              child: DragToMoveArea(child: SizedBox.expand()),
             ),
             if (DesktopBootstrap.isDesktop) ...[
               _WindowButton(

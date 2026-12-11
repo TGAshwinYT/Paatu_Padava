@@ -60,6 +60,32 @@ class SpotifyImportLinks {
     }
   }
 
+  /// Updates any link pointing at [oldPlaylistId] to [newPlaylistId] (e.g. when
+  /// guest playlists are copied to an authenticated account with a new UUID).
+  static Future<void> relinkPlaylistId(String oldPlaylistId, String newPlaylistId) async {
+    try {
+      final box = await _box();
+      for (final key in box.keys) {
+        final data = box.get(key);
+        if (data is! Map) continue;
+        final link = SpotifyImportLink.fromMap(data);
+        if (link.playlistId == oldPlaylistId) {
+          await box.put(
+            key,
+            SpotifyImportLink(
+              spotifyKey: link.spotifyKey,
+              playlistId: newPlaylistId,
+              importedKeys: link.importedKeys,
+              updatedAt: DateTime.now().millisecondsSinceEpoch,
+            ).toMap(),
+          );
+        }
+      }
+    } catch (e) {
+      AppLogger.debug('SpotifyImportLinks', 'relinkPlaylistId notice: $e');
+    }
+  }
+
   static Future<void> remove(String spotifyKey) async {
     try {
       await (await _box()).delete(spotifyKey);

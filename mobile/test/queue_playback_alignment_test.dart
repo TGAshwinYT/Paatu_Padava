@@ -152,14 +152,14 @@ void main() {
           reason: 'Unplayed songs 0..3 must NOT show up in playedTracks when starting playlist at index 4');
       expect(handler.currentSong?.id, equals('q_4'),
           reason: 'Target track from initialIndex: 4 is playing');
-      expect(handler.currentIndex, equals(0),
-          reason: 'Active track is at context index 0 in rotated context queue');
+      expect(handler.currentIndex, equals(4),
+          reason: 'Active track is at context index 4 in unrotated context queue');
       expect(handler.queue.length, equals(10),
           reason: 'Total queue contains all 10 tracks');
 
       // Unplayed songs 0..3 are at the tail of Up Next (ordered: 4, 5, 6, 7, 8, 9, 0, 1, 2, 3)
       final queueIds = handler.queue.map((s) => s.id).toList();
-      expect(queueIds, equals(['q_4', 'q_5', 'q_6', 'q_7', 'q_8', 'q_9', 'q_0', 'q_1', 'q_2', 'q_3']));
+      expect(queueIds, equals(['q_0', 'q_1', 'q_2', 'q_3', 'q_4', 'q_5', 'q_6', 'q_7', 'q_8', 'q_9']));
 
       // 2. Tapping a song in Up Next (e.g. q_7) jumps in-place WITHOUT queue duplication
       final targetTrack = TrackEntity.fromSong(createTestSong(7));

@@ -15,11 +15,8 @@ extension QueueLoaderExt on AudioQueueHandler {
 
     final entities = tracks.map((t) => AudioQueueHandler._toEntity(t)).toList();
     final safeInitialIndex = (initialIndex >= 0 && initialIndex < entities.length) ? initialIndex : 0;
-    final orderedTracks = [
-      ...entities.sublist(safeInitialIndex),
-      ...entities.sublist(0, safeInitialIndex),
-    ];
-    final targetTrack = orderedTracks.first;
+    final orderedTracks = entities;
+    final targetTrack = orderedTracks[safeInitialIndex];
 
     if (_isLoading && _currentTrack?.id == targetTrack.id) {
       AppLogger.log('AudioQueueHandler', 'loadQueue: duplicate call for "${targetTrack.title}" ignored (already loading)');
@@ -59,8 +56,8 @@ extension QueueLoaderExt on AudioQueueHandler {
       _hasEnforcedInitialVolume = false;
       _resetTrackMilestones();
 
-      _contextIndex = 0;
-      _currentTrack = orderedTracks[0];
+      _contextIndex = safeInitialIndex;
+      _currentTrack = orderedTracks[safeInitialIndex];
       _lastCompletedSeedSong = _currentTrack?.toSong();
       _currentTrackIsFromUserQueue = false;
 

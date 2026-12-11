@@ -209,8 +209,6 @@ class _DesktopShellState extends State<DesktopShell> {
                       children: [
                         DesktopTitleBar(
                           navController: widget.navController,
-                          searchController: _topSearchController,
-                          searchFocusNode: _topSearchFocus,
                         ),
                         Expanded(
                           child: LayoutBuilder(

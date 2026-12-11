@@ -451,6 +451,34 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                                     onSelected: (val) {
                                       if (val == 'play_all' && trackCount > 0) {
                                         audioHandler.playSong(playlist.tracks.first, queue: playlist.tracks);
+                                      } else if (val == 'rename') {
+                                        final ctrl = TextEditingController(text: playlist.title);
+                                        showDialog<void>(
+                                          context: context,
+                                          builder: (ctx) => AlertDialog(
+                                            backgroundColor: const Color(0xFF1E293B),
+                                            title: const Text('Rename Playlist', style: TextStyle(color: Colors.white)),
+                                            content: TextField(
+                                              controller: ctrl,
+                                              autofocus: true,
+                                              style: const TextStyle(color: Colors.white),
+                                              decoration: const InputDecoration(hintText: 'Playlist name'),
+                                            ),
+                                            actions: [
+                                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                              TextButton(
+                                                onPressed: () async {
+                                                  final name = ctrl.text.trim();
+                                                  Navigator.pop(ctx);
+                                                  if (name.isNotEmpty) {
+                                                    await PlaylistManager.renamePlaylist(playlist.id, name);
+                                                  }
+                                                },
+                                                child: const Text('Save'),
+                                              ),
+                                            ],
+                                          ),
+                                        );
                                       } else if (val == 'add_to_queue' && trackCount > 0) {
                                         audioHandler.addAllToQueue(playlist.tracks);
                                         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -507,6 +535,16 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                                           ),
                                         ),
                                       ],
+                                      const PopupMenuItem(
+                                        value: 'rename',
+                                        child: Row(
+                                          children: [
+                                            Icon(Icons.edit_rounded, color: Colors.white70, size: 20),
+                                            SizedBox(width: 10),
+                                            Text('Rename Playlist', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                          ],
+                                        ),
+                                      ),
                                       const PopupMenuItem(
                                         value: 'delete',
                                         child: Row(

@@ -32,47 +32,61 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
   final configs = InnerTubeConfigService.healthyClientConfigs;
   if (configs.isEmpty) return null;
 
-  final futures = configs.map((config) async {
-    try {
-      final uri = Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
-      final payload = jsonEncode({
-        'context': {'client': config['client']},
-        'videoId': cleanId,
-      });
+  final completer = Completer<String?>();
+  int remaining = configs.length;
+  int removedOrPrivateVotes = 0;
 
-      final response = await http
-          .post(uri, headers: Map<String, String>.from(config['headers']), body: payload)
-          .timeout(const Duration(seconds: 3));
+  for (final config in configs) {
+    () async {
+      try {
+        final uri = Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
+        final payload = jsonEncode({
+          'context': {'client': config['client']},
+          'videoId': cleanId,
+        });
 
-      if (response.statusCode == 403 ||
-          response.body.contains('LOGIN_REQUIRED') ||
-          response.body.contains("Sign in to confirm you're not a bot")) {
-        final clientName = config['name']?.toString() ?? '';
-        if (clientName.isNotEmpty) {
-          final reason = response.statusCode == 403 ? 'HTTP 403 Forbidden' : 'Bot challenge / login required';
-          DynamicScraperConfigService.reportClientFailure(clientName, reason);
-        }
-        return null;
-      }
+        final response = await http
+            .post(uri, headers: Map<String, String>.from(config['headers']), body: payload)
+            .timeout(const Duration(seconds: 5));
 
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>?;
-        if (data == null) return null;
-
-        final playability = data['playabilityStatus'] as Map<String, dynamic>?;
-        final playStatus = playability?['status']?.toString() ?? '';
-        if (playStatus == 'LOGIN_REQUIRED' ||
-            playStatus == 'AGE_CHECK_REQUIRED' ||
-            playStatus == 'AGE_VERIFICATION_REQUIRED' ||
-            playStatus == 'UNPLAYABLE' ||
-            playStatus == 'VIDEO_UNAVAILABLE' ||
-            playStatus == 'ERROR') {
-          final reason = playability?['reason']?.toString() ?? playStatus;
-          YouTubeClient.markPermanentlyUnplayable(cleanId, reason);
-          AppLogger.log('YouTubeClient',
-              'InnerTube ${config['name']}: playabilityStatus=$playStatus ($reason) for $cleanId');
+        if (response.statusCode == 403 ||
+            response.statusCode == 429 ||
+            response.body.contains("Sign in to confirm you're not a bot")) {
+          final clientName = config['name']?.toString() ?? '';
+          if (clientName.isNotEmpty) {
+            final reason = response.statusCode == 403 || response.statusCode == 429
+                ? 'HTTP ${response.statusCode}'
+                : 'Bot challenge';
+            DynamicScraperConfigService.reportClientFailure(clientName, reason);
+          }
           return null;
         }
+
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body) as Map<String, dynamic>?;
+          if (data == null) return null;
+
+          final playability = data['playabilityStatus'] as Map<String, dynamic>?;
+          final playStatus = playability?['status']?.toString() ?? '';
+          if (playStatus == 'LOGIN_REQUIRED' ||
+              playStatus == 'AGE_CHECK_REQUIRED' ||
+              playStatus == 'AGE_VERIFICATION_REQUIRED' ||
+              playStatus == 'UNPLAYABLE' ||
+              playStatus == 'VIDEO_UNAVAILABLE' ||
+              playStatus == 'ERROR') {
+            final reason = playability?['reason']?.toString() ?? playStatus;
+            final lowerReason = reason.toLowerCase();
+            final isRemovedOrPrivate = playStatus == 'VIDEO_UNAVAILABLE' ||
+                lowerReason.contains('unavailable') ||
+                lowerReason.contains('removed') ||
+                lowerReason.contains('private');
+            if (isRemovedOrPrivate) {
+              removedOrPrivateVotes++;
+            }
+            AppLogger.log('YouTubeClient',
+                'InnerTube ${config['name']}: playabilityStatus=$playStatus ($reason) for $cleanId');
+            return null;
+          }
 
         final streamingData = data['streamingData'] as Map<String, dynamic>?;
         if (streamingData == null) return null;
@@ -126,21 +140,31 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
           }
         }
       }
-    } catch (e) {
-      AppLogger.log('YouTubeClient', 'InnerTube ${config['name']} direct resolution notice for $cleanId: $e');
-    }
-    return null;
-  });
+      } catch (e) {
+        AppLogger.log('YouTubeClient', 'InnerTube ${config['name']} direct resolution notice for $cleanId: $e');
+      }
+      return null;
+    }().then((url) {
+      if (url != null && url.isNotEmpty && !completer.isCompleted) {
+        completer.complete(url);
+      } else {
+        remaining--;
+        if (remaining <= 0 && !completer.isCompleted) {
+          if (removedOrPrivateVotes >= 2) {
+            YouTubeClient.markPermanentlyUnplayable(cleanId, 'Removed or private across $removedOrPrivateVotes clients');
+          }
+          completer.complete(null);
+        }
+      }
+    });
+  }
 
   try {
-    final results = await Future.wait(futures).timeout(const Duration(milliseconds: 2500));
-    for (final r in results) {
-      if (r != null && r.isNotEmpty) return r;
-    }
+    return await completer.future.timeout(const Duration(seconds: 10), onTimeout: () => null);
   } catch (e) {
     AppLogger.debug('YoutubeClient', 'Handled exception: $e');
+    return null;
   }
-  return null;
 }
 
 Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {

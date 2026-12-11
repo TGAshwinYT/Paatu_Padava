@@ -12,6 +12,7 @@ import '../../services/audio/player_handler.dart';
 import '../../services/network/connectivity_service.dart';
 import '../../services/storage/settings_manager.dart';
 import '../../services/storage/sync_manager.dart';
+import '../../services/storage/playback_persistence_service.dart';
 import '../../services/storage/cache_manager.dart';
 import '../../domain/models/app_error.dart';
 
@@ -116,6 +117,13 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
       CacheManager.autoEvictOldCache();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       ConnectivityService.pausePolling();
+      if (isAudioHandlerInitialized && audioHandler.queueHandler.queue.isNotEmpty) {
+        PlaybackPersistenceService.saveState(
+          queue: audioHandler.queueHandler.queue,
+          index: audioHandler.queueHandler.currentIndex,
+          positionMs: audioHandler.player.position.inMilliseconds,
+        );
+      }
     }
   }
 

@@ -87,8 +87,18 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
           current.source == 'jiosaavn' ||
           (failingUrl != null && failingUrl.contains('saavncdn.com'));
 
-      // Invalidate stream cache so stale/expired/403 URL is never reused
+      // Invalidate both resolver cache and YouTubeClient's 3h stream cache
       streamResolver.invalidate(current.id);
+      YouTubeClient.invalidateStream(current.id);
+      if (!isSaavnCdn && failingUrl != null) {
+        final failedClient = Uri.tryParse(failingUrl)?.queryParameters['c'];
+        if (failedClient != null && failedClient.isNotEmpty) {
+          DynamicScraperConfigService.reportClientFailure(
+            failedClient,
+            'Playback error: $diagnostic',
+          );
+        }
+      }
       current.streamUrl = null;
 
       // 2. Retry handling with Bitrate Fallback + Cross-Provider Fallback
@@ -133,14 +143,23 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
 
         if (token != _sessionToken || _isDisposed) return;
 
-        // STEP 2B: Cross-source resolution fallback
-        AppLogger.log('AudioQueueHandler', 'Single-pass fallback: resolving fallback stream for "${current.title}"');
+        // STEP 2B: Same-provider fresh re-resolution first, then cross-source fallback
+        AppLogger.log('AudioQueueHandler', 'Fresh re-resolve on ${isSaavnCdn ? 'saavn' : 'youtube'} for "${current.title}"');
         current.streamUrl = null;
-        final freshUrl = await streamResolver.resolve(
-          current,
-          forceSaavnFallback: !isSaavnCdn,
-          forceYouTubeFallback: isSaavnCdn,
-        );
+        String? freshUrl;
+        try {
+          freshUrl = await streamResolver.resolve(current);
+        } catch (e) {
+          AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve threw for "${current.title}": $e');
+        }
+        if (freshUrl == null || freshUrl.isEmpty || freshUrl == failingUrl) {
+          AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve failed/unchanged; trying cross-source fallback for "${current.title}"');
+          freshUrl = await streamResolver.resolve(
+            current,
+            forceSaavnFallback: !isSaavnCdn,
+            forceYouTubeFallback: isSaavnCdn,
+          );
+        }
         if (token != _sessionToken || _isDisposed) return;
         if (freshUrl != null && freshUrl.isNotEmpty) {
           final resolvedSource = freshUrl.contains('saavncdn.com') ? 'saavn' : 'youtube';

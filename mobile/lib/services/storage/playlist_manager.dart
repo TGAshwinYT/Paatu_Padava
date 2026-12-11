@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:uuid/uuid.dart';
+import '../spotify/spotify_import_links.dart';
 import '../../domain/models/song.dart';
 import '../../domain/models/user_playlist.dart';
 import '../auth/auth_manager.dart';
@@ -245,6 +246,7 @@ class PlaylistManager {
         ownerId: userId,
       );
       await savePlaylistDirectly(accountCopy, scope: PlaylistScope.account);
+      await SpotifyImportLinks.relinkPlaylistId(guest.id, accountCopy.id);
       imported.add(accountCopy);
     }
 

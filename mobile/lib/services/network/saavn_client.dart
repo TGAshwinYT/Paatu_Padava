@@ -138,28 +138,34 @@ class SaavnClient {
   static Future<Song?> getSongDetails(String songId) async {
     final cleanId = songId.trim();
     if (cleanId.isEmpty) return null;
-    try {
-      final uri = Uri.parse(baseUrl).replace(queryParameters: {
-        '__call': 'song.getDetails',
-        'pids': cleanId,
-        '_format': 'json',
-        '_marker': '0',
-        'ctx': 'android',
-      });
-      final response = await _client.get(uri, headers: getHeaders()).timeout(const Duration(milliseconds: 3000));
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body);
-        if (data is Map && data.containsKey(cleanId)) {
-          final item = data[cleanId];
-          if (item is Map<String, dynamic>) {
-            return _parseSongItem(item);
-          } else if (item is Map) {
-            return _parseSongItem(Map<String, dynamic>.from(item));
+    final uri = Uri.parse(baseUrl).replace(queryParameters: {
+      '__call': 'song.getDetails',
+      'pids': cleanId,
+      '_format': 'json',
+      '_marker': '0',
+      'ctx': 'android',
+    });
+    for (int attempt = 0; attempt < 2; attempt++) {
+      try {
+        final timeout = attempt == 0
+            ? const Duration(milliseconds: 4000)
+            : const Duration(milliseconds: 6000);
+        final response = await _client.get(uri, headers: getHeaders()).timeout(timeout);
+        if (response.statusCode == 200) {
+          final data = jsonDecode(response.body);
+          if (data is Map && data.containsKey(cleanId)) {
+            final item = data[cleanId];
+            if (item is Map<String, dynamic>) {
+              return _parseSongItem(item);
+            } else if (item is Map) {
+              return _parseSongItem(Map<String, dynamic>.from(item));
+            }
           }
+          return null;
         }
+      } catch (e) {
+        debugPrint('[SaavnClient] getSongDetails attempt ${attempt + 1} notice for $cleanId: $e');
       }
-    } catch (e) {
-      debugPrint('[SaavnClient] getSongDetails notice for $cleanId: $e');
     }
     return null;
   }

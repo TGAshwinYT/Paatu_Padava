@@ -234,8 +234,7 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
       final errStr = e.toString().toLowerCase();
       if (errStr.contains('videounavailable') ||
           errStr.contains('videorequirespurchase') ||
-          errStr.contains('videoprivated') ||
-          errStr.contains('unplayable')) {
+          errStr.contains('videoprivated')) {
         YouTubeClient.markPermanentlyUnplayable(cleanId, e.toString());
         break;
       }

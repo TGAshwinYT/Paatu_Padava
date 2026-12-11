@@ -13,6 +13,8 @@ class UserPlaylist {
   bool isBlend;
   String? blendPartnerName;
   int? tasteMatchScore;
+  String? externalSource;
+  String? externalSourceId;
 
   UserPlaylist({
     required this.id,
@@ -25,6 +27,8 @@ class UserPlaylist {
     this.isBlend = false,
     this.blendPartnerName,
     this.tasteMatchScore,
+    this.externalSource,
+    this.externalSourceId,
   });
 
   Map<String, dynamic> toMap() => {
@@ -38,6 +42,8 @@ class UserPlaylist {
     'is_blend': isBlend,
     'blend_partner_name': blendPartnerName,
     'taste_match_score': tasteMatchScore,
+    if (externalSource != null) 'external_source': externalSource,
+    if (externalSourceId != null) 'external_source_id': externalSourceId,
   };
 
   factory UserPlaylist.fromMap(Map<dynamic, dynamic> map) {
@@ -53,6 +59,8 @@ class UserPlaylist {
       isBlend: map['is_blend'] == true,
       blendPartnerName: map['blend_partner_name']?.toString(),
       tasteMatchScore: (map['taste_match_score'] as num?)?.toInt(),
+      externalSource: map['external_source']?.toString(),
+      externalSourceId: map['external_source_id']?.toString(),
     );
   }
 
@@ -67,6 +75,8 @@ class UserPlaylist {
     bool? isBlend,
     String? blendPartnerName,
     int? tasteMatchScore,
+    String? externalSource,
+    String? externalSourceId,
   }) {
     return UserPlaylist(
       id: id ?? this.id,
@@ -79,6 +89,8 @@ class UserPlaylist {
       isBlend: isBlend ?? this.isBlend,
       blendPartnerName: blendPartnerName ?? this.blendPartnerName,
       tasteMatchScore: tasteMatchScore ?? this.tasteMatchScore,
+      externalSource: externalSource ?? this.externalSource,
+      externalSourceId: externalSourceId ?? this.externalSourceId,
     );
   }
 

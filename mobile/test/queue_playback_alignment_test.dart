@@ -246,5 +246,26 @@ void main() {
       expect(timer.isActive, isFalse);
       expect(timer.stopAtEndOfTrack, isFalse);
     });
+
+    test('Playing index 4 of 10-track playlist preserves [0..9] order and skipToPrevious moves to index 3', () async {
+      final player = _MockPlayer();
+      final handler = AudioQueueHandler(player: player);
+      final songs = List.generate(10, createTestSong);
+
+      await handler.loadQueue(songs, initialIndex: 4, autoPlay: true);
+      await Future<void>.delayed(tick);
+
+      expect(handler.queue.map((s) => s.id).toList(),
+          equals(['q_0', 'q_1', 'q_2', 'q_3', 'q_4', 'q_5', 'q_6', 'q_7', 'q_8', 'q_9']));
+      expect(handler.currentIndex, equals(4));
+      expect(handler.currentSong?.id, equals('q_4'));
+
+      await handler.skipToPrevious();
+      await Future<void>.delayed(tick);
+
+      expect(handler.currentIndex, equals(3));
+      expect(handler.currentSong?.id, equals('q_3'));
+      handler.dispose();
+    });
   });
 }

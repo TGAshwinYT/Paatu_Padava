@@ -26,6 +26,7 @@ class MainNavigation extends StatefulWidget {
 class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObserver {
   int _currentIndex = 0;
   Timer? _errorFadeTimer;
+  Timer? _playbackSaveTimer;
   final DesktopNavController _desktopNavController = DesktopNavController();
 
   final List<Widget> _screens = const [
@@ -40,11 +41,24 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     ConnectivityService.init();
     audioHandler.playbackErrorNotifier.addListener(_onPlaybackError);
+    _playbackSaveTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (isAudioHandlerInitialized &&
+          audioHandler.player.playing &&
+          audioHandler.queueHandler.queue.isNotEmpty) {
+        PlaybackPersistenceService.saveState(
+          queue: audioHandler.queueHandler.queue,
+          index: audioHandler.queueHandler.currentIndex,
+          positionMs: audioHandler.player.position.inMilliseconds,
+          shuffleEnabled: audioHandler.queueHandler.isShuffleEnabled,
+        );
+      }
+    });
   }
 
   @override
   void dispose() {
     _errorFadeTimer?.cancel();
+    _playbackSaveTimer?.cancel();
     _desktopNavController.dispose();
     audioHandler.playbackErrorNotifier.removeListener(_onPlaybackError);
     ConnectivityService.dispose();
@@ -115,7 +129,9 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
       ConnectivityService.checkConnection();
       SyncManager.syncAll();
       CacheManager.autoEvictOldCache();
-    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
       ConnectivityService.pausePolling();
       if (isAudioHandlerInitialized && audioHandler.queueHandler.queue.isNotEmpty) {
         PlaybackPersistenceService.saveState(

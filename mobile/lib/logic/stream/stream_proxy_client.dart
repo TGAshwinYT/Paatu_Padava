@@ -97,9 +97,23 @@ class StreamProxyClient {
     if (res.statusCode != 200) return null;
     final data = jsonDecode(res.body);
     if (data is Map) {
+      final proxyUrl = data['proxy_url']?.toString();
+      if (proxyUrl != null && proxyUrl.isNotEmpty) {
+        if (proxyUrl.startsWith('/')) {
+          final base = AppConfig.backendUrl.replaceAll(RegExp(r'/+$'), '');
+          if (base.isNotEmpty) return '$base$proxyUrl';
+        } else {
+          return proxyUrl;
+        }
+      }
       final u = data['url'] ?? data['audio_url'] ?? data['stream_url'];
       if (u != null && u.toString().isNotEmpty) {
-        return u.toString();
+        final raw = u.toString();
+        if (raw.contains('googlevideo.com')) {
+          AppLogger.log('StreamResolver', 'Rejected raw backend googlevideo.com URL to prevent IP-mismatch 403');
+          return null;
+        }
+        return raw;
       }
     }
     return null;

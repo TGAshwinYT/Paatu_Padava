@@ -16,6 +16,8 @@ class PlaybackPersistenceService {
     required List<Song> queue,
     required int index,
     required int positionMs,
+    bool shuffleEnabled = false,
+    String repeatMode = 'off',
   }) async {
     if (queue.isEmpty) return;
     try {
@@ -34,13 +36,15 @@ class PlaybackPersistenceService {
         }).toList(),
         'index': adjustedIndex,
         'position_ms': positionMs < 0 ? 0 : positionMs,
+        'shuffle_enabled': shuffleEnabled,
+        'repeat_mode': repeatMode,
       });
     } catch (e) {
       AppLogger.debug('PlaybackPersistenceService', 'saveState notice: $e');
     }
   }
 
-  static Future<({List<Song> queue, int index, Duration position})?> loadState() async {
+  static Future<({List<Song> queue, int index, Duration position, bool shuffleEnabled, String repeatMode})?> loadState() async {
     try {
       final box = await _box();
       final data = box.get('last_session');
@@ -54,7 +58,15 @@ class PlaybackPersistenceService {
       if (queue.isEmpty) return null;
       final idx = ((data['index'] as num?)?.toInt() ?? 0).clamp(0, queue.length - 1);
       final posMs = (data['position_ms'] as num?)?.toInt() ?? 0;
-      return (queue: queue, index: idx, position: Duration(milliseconds: posMs));
+      final shuffleEnabled = data['shuffle_enabled'] == true;
+      final repeatMode = data['repeat_mode']?.toString() ?? 'off';
+      return (
+        queue: queue,
+        index: idx,
+        position: Duration(milliseconds: posMs),
+        shuffleEnabled: shuffleEnabled,
+        repeatMode: repeatMode,
+      );
     } catch (e) {
       AppLogger.debug('PlaybackPersistenceService', 'loadState notice: $e');
       return null;

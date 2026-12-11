@@ -2,7 +2,7 @@ part of '../audio_queue_handler.dart';
 
 extension QueueNavigationExt on AudioQueueHandler {
   Future<void> _skipToPreviousImpl() async {
-    if (player.position.inSeconds > 4) {
+    if (player.position.inSeconds > 3) {
       await player.seek(Duration.zero);
       return;
     }

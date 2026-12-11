@@ -377,6 +377,40 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                         tooltip: isCollab ? 'Collaboration Active' : 'Invite Collaborators',
                         onPressed: () => _showCollaborationSheet(context, playlist!),
                       ),
+                      if (playlist.isOwner)
+                        IconButton(
+                          icon: const Icon(Icons.edit_rounded, color: Colors.white70),
+                          tooltip: 'Rename Playlist',
+                          onPressed: () {
+                            final ctrl = TextEditingController(text: playlist!.title);
+                            showDialog<void>(
+                              context: context,
+                              builder: (ctx) => AlertDialog(
+                                backgroundColor: const Color(0xFF1E293B),
+                                title: const Text('Rename Playlist', style: TextStyle(color: Colors.white)),
+                                content: TextField(
+                                  controller: ctrl,
+                                  autofocus: true,
+                                  style: const TextStyle(color: Colors.white),
+                                  decoration: const InputDecoration(hintText: 'Playlist name'),
+                                ),
+                                actions: [
+                                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                  TextButton(
+                                    onPressed: () async {
+                                      final name = ctrl.text.trim();
+                                      Navigator.pop(ctx);
+                                      if (name.isNotEmpty) {
+                                        await PlaylistManager.renamePlaylist(playlist!.id, name);
+                                      }
+                                    },
+                                    child: const Text('Save'),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
                       IconButton(
                         icon: Icon(
                           playlist.isOwner ? Icons.delete_outline_rounded : Icons.logout_rounded,

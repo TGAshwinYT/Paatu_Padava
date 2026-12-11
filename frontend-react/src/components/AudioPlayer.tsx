@@ -70,6 +70,8 @@ export default function AudioPlayer({
     const ytPlayerRef = useRef<{
         playVideo?: () => void;
         pauseVideo?: () => void;
+        stopVideo?: () => void;
+        destroy?: () => void;
         seekTo?: (s: number, allowSeekAhead?: boolean) => void;
         setVolume?: (vol: number) => void;
         getDuration?: () => number;
@@ -127,7 +129,7 @@ export default function AudioPlayer({
                     const active = getActiveAudio();
                     if (active) active.currentTime = s;
                 } else {
-                    ytPlayerRef.current?.seekTo(s, allowSeekAhead);
+                    ytPlayerRef.current?.seekTo?.(s, allowSeekAhead);
                 }
             },
             setVolume: (vol: number) => {
@@ -135,7 +137,7 @@ export default function AudioPlayer({
                     const active = getActiveAudio();
                     if (active) active.volume = Math.max(0, Math.min(1, vol / 100));
                 } else {
-                    ytPlayerRef.current?.setVolume(vol);
+                    ytPlayerRef.current?.setVolume?.(vol);
                 }
             },
             getDuration: () => {
@@ -476,14 +478,14 @@ export default function AudioPlayer({
     // YouTube seek sync
     useEffect(() => {
         if (playbackEngine === 'youtube' && ytPlayerRef.current && seekToTime !== null) {
-            ytPlayerRef.current.seekTo(seekToTime, true);
+            ytPlayerRef.current.seekTo?.(seekToTime, true);
         }
     }, [seekToTime, playbackEngine]);
 
     // YouTube volume sync
     useEffect(() => {
         if (playbackEngine === 'youtube' && ytPlayerRef.current) {
-            ytPlayerRef.current.setVolume(volume * 100);
+            ytPlayerRef.current.setVolume?.(volume * 100);
         }
     }, [volume, playbackEngine]);
 
@@ -500,12 +502,12 @@ export default function AudioPlayer({
 
         navigator.mediaSession.setActionHandler('play', () => {
             if (playbackEngine === 'native') getActiveAudio()?.play().catch(() => {});
-            else ytPlayerRef.current?.playVideo();
+            else ytPlayerRef.current?.playVideo?.();
             setIsPlaying(true);
         });
         navigator.mediaSession.setActionHandler('pause', () => {
             if (playbackEngine === 'native') getActiveAudio()?.pause();
-            else ytPlayerRef.current?.pauseVideo();
+            else ytPlayerRef.current?.pauseVideo?.();
             setIsPlaying(false);
         });
         navigator.mediaSession.setActionHandler('nexttrack', playNext);

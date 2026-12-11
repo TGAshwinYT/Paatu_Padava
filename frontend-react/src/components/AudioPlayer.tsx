@@ -17,7 +17,7 @@ interface AudioPlayerProps {
     crossfadeDuration: number;
     connectEqualizer: (audioElement: HTMLAudioElement | null) => void;
     // ── Callbacks ────────────────────────────────────────────────────────────
-    onReady: (player: any) => void;
+    onReady: (player: unknown) => void;
     onEnd: () => void;
     playNext: () => void;
     playPrevious: () => void;
@@ -67,7 +67,15 @@ export default function AudioPlayer({
     const audioRefB = useRef<HTMLAudioElement>(null);
     const activeSlotRef = useRef<'A' | 'B'>('A'); // Which slot is currently the "active" player
     const keepaliveAudioRef = useRef<HTMLAudioElement>(null);
-    const ytPlayerRef = useRef<any>(null);
+    const ytPlayerRef = useRef<{
+        playVideo?: () => void;
+        pauseVideo?: () => void;
+        seekTo?: (s: number, allowSeekAhead?: boolean) => void;
+        setVolume?: (vol: number) => void;
+        getDuration?: () => number;
+        getCurrentTime?: () => number;
+        getIframe?: () => unknown;
+    } | null>(null);
     const loadedUrlRef = useRef<string | null>(null);
 
     // Crossfade state
@@ -102,17 +110,17 @@ export default function AudioPlayer({
         const bridge = {
             playVideo: () => {
                 if (playbackEngine === 'native') {
-                    try { ytPlayerRef.current?.pauseVideo?.(); } catch (e) {}
+                    try { ytPlayerRef.current?.pauseVideo?.(); } catch {}
                     getActiveAudio()?.play().catch(() => {});
                 } else {
-                    try { getActiveAudio()?.pause(); } catch (e) {}
+                    try { getActiveAudio()?.pause(); } catch {}
                     ytPlayerRef.current?.playVideo?.();
                 }
             },
             pauseVideo: () => {
-                try { getActiveAudio()?.pause(); } catch (e) {}
-                try { getStandbyAudio()?.pause(); } catch (e) {}
-                try { ytPlayerRef.current?.pauseVideo?.(); } catch (e) {}
+                try { getActiveAudio()?.pause(); } catch {}
+                try { getStandbyAudio()?.pause(); } catch {}
+                try { ytPlayerRef.current?.pauseVideo?.(); } catch {}
             },
             seekTo: (s: number, allowSeekAhead = true) => {
                 if (playbackEngine === 'native') {
@@ -149,12 +157,15 @@ export default function AudioPlayer({
 
     // ── Unmount / Cleanup Guard: Prevent audio leaks and cancel in-flight animations
     useEffect(() => {
+        const audioA = audioRefA.current;
+        const audioB = audioRefB.current;
+        const keepaliveAudio = keepaliveAudioRef.current;
         return () => {
             if (crossfadeRafRef.current) {
                 cancelAnimationFrame(crossfadeRafRef.current);
                 crossfadeRafRef.current = null;
             }
-            [audioRefA.current, audioRefB.current, keepaliveAudioRef.current].forEach(el => {
+            [audioA, audioB, keepaliveAudio].forEach(el => {
                 if (el) {
                     try {
                         el.pause();

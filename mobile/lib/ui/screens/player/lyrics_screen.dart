@@ -609,9 +609,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
   Widget _buildSyncAdjusterPill(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
+      child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
             color: const Color(0xFF0F172A).withValues(alpha: 0.90),
@@ -699,7 +697,6 @@ class _LyricsScreenState extends State<LyricsScreen> {
             },
           ),
         ),
-      ),
     );
   }
 

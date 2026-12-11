@@ -10,6 +10,7 @@ import '../../theme/app_theme.dart';
 import '../cover_art_image.dart';
 import '../party_mode_sheet.dart';
 import '../player/player_equalizer_sheet.dart';
+import '../add_to_playlist_dialog.dart';
 import 'desktop_nav_controller.dart';
 
 /// 84px Spotify-grade bottom player bar wrapped in `RepaintBoundary` so
@@ -278,11 +279,15 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
                         overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
                         activeTrackColor: AppColors.electricCyan,
+                        secondaryActiveTrackColor: Colors.white24,
                         inactiveTrackColor: Colors.white12,
                         thumbColor: Colors.white,
                       ),
                       child: Slider(
                         value: posMs,
+                        secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
+                            .toDouble()
+                            .clamp(0.0, totalMs),
                         min: 0.0,
                         max: totalMs,
                         onChanged: (v) => setState(() => _draggingScrubMs = v),
@@ -375,9 +380,12 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
           },
         ),
         IconButton(
-          tooltip: 'Full Player',
-          icon: const Icon(Icons.open_in_full_rounded, size: 18, color: AppColors.textSecondary),
-          onPressed: _openFullPlayer,
+          tooltip: 'Add to Playlist',
+          icon: const Icon(Icons.playlist_add_rounded, size: 20, color: AppColors.textSecondary),
+          onPressed: () {
+            final song = audioHandler.currentSong;
+            if (song != null) AddToPlaylistDialog.show(context, song);
+          },
         ),
       ],
     );

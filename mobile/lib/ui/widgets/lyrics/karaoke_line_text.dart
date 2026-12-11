@@ -165,10 +165,10 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
       shadows: [
         BoxShadow(
           color: widget.isKaraokeMode
-              ? const Color(0xFF06B6D4).withValues(alpha: 0.45)
-              : Colors.white.withValues(alpha: 0.35),
-          blurRadius: 10,
-          offset: const Offset(0, 1),
+              ? const Color(0xFF06B6D4).withValues(alpha: 0.30)
+              : Colors.white.withValues(alpha: 0.22),
+          blurRadius: 3,
+          offset: Offset.zero,
         ),
       ],
     );

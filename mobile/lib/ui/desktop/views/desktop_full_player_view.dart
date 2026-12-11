@@ -122,7 +122,13 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                 children: [
                   Expanded(flex: 5, child: _buildLeftStage(context)),
                   Container(width: 1, color: Colors.white.withValues(alpha: 0.06)),
-                  Expanded(flex: 5, child: _buildRightTabs()),
+                  Expanded(
+                    flex: 5,
+                    child: Container(
+                      color: Colors.black.withValues(alpha: 0.42),
+                      child: _buildRightTabs(),
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -216,9 +222,13 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                       children: [
                         Slider(
                           value: posMs,
+                          secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
+                              .toDouble()
+                              .clamp(0.0, totalMs),
                           min: 0.0,
                           max: totalMs,
                           activeColor: AppColors.electricCyan,
+                          secondaryActiveColor: Colors.white24,
                           inactiveColor: Colors.white12,
                           onChanged: (v) => setState(() => _draggingScrubMs = v),
                           onChangeEnd: (v) {

@@ -1,6 +1,33 @@
 part of '../audio_queue_handler.dart';
 
 extension QueueLoaderExt on AudioQueueHandler {
+  /// Hydrates a saved queue and active track in a paused state on startup
+  /// without touching the network or resolving expiring stream URLs.
+  void _restorePausedSessionImpl(
+    List<Song> tracks, {
+    int initialIndex = 0,
+    Duration initialPosition = Duration.zero,
+  }) {
+    if (tracks.isEmpty || _isDisposed) return;
+    final entities = tracks.map((t) => AudioQueueHandler._toEntity(t)).toList();
+    final safeIdx = (initialIndex >= 0 && initialIndex < entities.length) ? initialIndex : 0;
+    _contextQueue
+      ..clear()
+      ..addAll(entities);
+    _contextShuffleIndices.clear();
+    _isShuffleEnabled = false;
+    _userQueue.clear();
+    _playbackHistory.clear();
+    _actuallyPlayedInSession.clear();
+    _contextIndex = safeIdx;
+    _currentTrack = entities[safeIdx];
+    _currentTrackIsFromUserQueue = false;
+    _pendingRestorePosition = initialPosition > Duration.zero ? initialPosition : null;
+    _syncState();
+    final activeSong = _currentTrack!.toSong();
+    onSongChanged?.call(activeSong);
+  }
+
   Future<void> _loadQueueImpl(
     List<dynamic> tracks, {
     int initialIndex = 0,
@@ -68,6 +95,7 @@ extension QueueLoaderExt on AudioQueueHandler {
       final activeSong = _currentTrack!.toSong();
       if (!isPartyDrivenLoad) {
         onSongChanged?.call(activeSong);
+        persistCurrentSession();
       }
 
       final currentRequestId = ++_loadRequestId;

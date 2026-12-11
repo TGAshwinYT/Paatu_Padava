@@ -13,6 +13,21 @@ extension PlayerControlsExt on PaatuAudioHandler {
     }
     _isForegroundDowngraded = false;
     _queueHandler.cancelIdleTimer();
+    if (_player.processingState == ProcessingState.idle &&
+        _queueHandler.currentSong != null &&
+        _queueHandler.queue.isNotEmpty) {
+      final resumePos = _queueHandler.takePendingRestorePosition();
+      await _queueHandler.loadQueue(
+        _queueHandler.queue,
+        initialIndex: _queueHandler.currentIndex,
+        autoPlay: true,
+      );
+      if (resumePos != null && resumePos > Duration.zero) {
+        await _player.seek(resumePos);
+      }
+      _broadcastState();
+      return;
+    }
     _player.play().catchError((e) {
       AppLogger.debug('PaatuAudioHandler', 'Player play error: $e');
     });
@@ -25,6 +40,7 @@ extension PlayerControlsExt on PaatuAudioHandler {
 
   Future<void> _pauseImpl({bool isPartyDriven = false}) async {
     await _player.pause();
+    _queueHandler.persistCurrentSession();
     _queueHandler.startIdleTimer();
     _broadcastState();
     if (PartySyncCoordinator.isHost && !isPartyDriven) {

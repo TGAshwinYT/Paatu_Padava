@@ -123,14 +123,11 @@ Future<void> _bootstrapApp({bool isTest = false}) async {
         unawaited(() async {
           final saved = await PlaybackPersistenceService.loadState();
           if (saved != null && saved.queue.isNotEmpty && audioHandler.currentSong == null) {
-            await audioHandler.queueHandler.loadQueue(
+            audioHandler.queueHandler.restorePausedSession(
               saved.queue,
               initialIndex: saved.index,
-              autoPlay: false,
+              initialPosition: saved.position,
             );
-            if (saved.position > Duration.zero && audioHandler.currentSong?.id == saved.queue[saved.index].id) {
-              await audioHandler.seek(saved.position);
-            }
           }
         }());
       }

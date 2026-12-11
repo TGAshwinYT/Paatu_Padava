@@ -81,7 +81,7 @@ jobs:
         run: |
           GIT_SHA="${{ github.sha }}"
           SHORT_SHA="${GIT_SHA:0:7}"
-          BUILD_TIME=$(date -u +'%Y-%m-%d_%H:%M_UTC')
+          BUILD_TIME=$(TZ=Asia/Kolkata date +'%Y-%m-%d_%H:%M_IST')
 
           CLEAN_URL=$(printf '%s' "${{ secrets.SUPABASE_URL }}" | tr -d '\r\n "' | sed "s/'//g" | sed 's:/*$::')
           CLEAN_KEY=$(printf '%s' "${{ secrets.SUPABASE_ANON_KEY }}" | tr -d '\r\n "' | sed "s/'//g")
@@ -116,7 +116,7 @@ jobs:
         run: |
           GIT_SHA="${{ github.sha }}"
           SHORT_SHA="${GIT_SHA:0:7}"
-          BUILD_TIME=$(date -u +'%Y-%m-%d_%H:%M_UTC')
+          BUILD_TIME=$(TZ=Asia/Kolkata date +'%Y-%m-%d_%H:%M_IST')
 
           CLEAN_URL=$(printf '%s' "${{ secrets.SUPABASE_URL }}" | tr -d '\r\n "' | sed "s/'//g" | sed 's:/*$::')
           CLEAN_KEY=$(printf '%s' "${{ secrets.SUPABASE_ANON_KEY }}" | tr -d '\r\n "' | sed "s/'//g")

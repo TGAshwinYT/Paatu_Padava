@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:io';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:audio_service/audio_service.dart';
@@ -16,6 +17,7 @@ import '../services/storage/download_manager.dart';
 import '../services/storage/settings_manager.dart';
 import '../services/youtube_client.dart';
 import '../services/network/dynamic_scraper_config_service.dart';
+import '../services/storage/playback_persistence_service.dart';
 import '../services/platform/error_handler.dart';
 import '../services/audio/player_handler.dart';
 import '../services/platform/app_logger.dart';
@@ -153,6 +155,39 @@ class AudioQueueHandler {
   Timer? _bufferStallTimer;
   Timer? _volumeWatchdogTimer;
   bool _hasEnforcedInitialVolume = false;
+  Duration? _pendingRestorePosition;
+
+  void restorePausedSession(
+    List<Song> tracks, {
+    int initialIndex = 0,
+    Duration initialPosition = Duration.zero,
+  }) =>
+      _restorePausedSessionImpl(
+        tracks,
+        initialIndex: initialIndex,
+        initialPosition: initialPosition,
+      );
+
+  Duration? takePendingRestorePosition() {
+    final pos = _pendingRestorePosition;
+    _pendingRestorePosition = null;
+    return pos;
+  }
+
+  void persistCurrentSession() {
+    if (_isDisposed || queue.isEmpty) return;
+    if (!Hive.isBoxOpen('settings') && !Hive.isBoxOpen('playback_state')) return;
+    int posMs = 0;
+    try {
+      posMs = player.position.inMilliseconds;
+    } catch (_) {}
+    PlaybackPersistenceService.saveState(
+      queue: queue,
+      index: currentIndex,
+      positionMs: posMs,
+      shuffleEnabled: isShuffleEnabled,
+    );
+  }
   bool _isRecovering = false;
   bool _hasTriggered25PctRecs = false;
   bool _hasTriggered70PctPrecache = false;

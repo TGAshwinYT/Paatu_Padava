@@ -5,8 +5,10 @@ import '../../../domain/models/song.dart';
 import '../../../logic/smart_shuffle_controller.dart';
 import '../../../services/audio/player_handler.dart';
 import '../../../services/storage/favorites_manager.dart';
+import '../../../services/storage/settings_manager.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/cover_art_image.dart';
+import '../../widgets/fluid_mesh_gradient.dart';
 import '../../widgets/desktop/desktop_lyrics_panel.dart';
 import '../../widgets/desktop/desktop_queue_panel.dart';
 
@@ -40,19 +42,41 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: RadialGradient(
-            center: const Alignment(-0.45, -0.3),
-            radius: 1.1,
-            colors: [
-              AppColors.neonViolet.withValues(alpha: 0.18),
-              AppColors.electricCyan.withValues(alpha: 0.06),
-              AppColors.bgDark,
-            ],
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: ValueListenableBuilder<Song?>(
+                valueListenable: audioHandler.currentSongNotifier,
+                builder: (context, song, _) {
+                  return StreamBuilder<PlaybackState>(
+                    stream: audioHandler.playbackState,
+                    builder: (context, snap) {
+                      final playing = snap.data?.playing ?? false;
+                      return FluidMeshGradient(
+                        imageUrl: song?.coverUrl,
+                        animate: playing,
+                        child: const SizedBox.expand(),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
           ),
-        ),
-        child: Column(
+          Container(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                center: const Alignment(-0.45, -0.3),
+                radius: 1.1,
+                colors: [
+                  AppColors.neonViolet.withValues(alpha: 0.14),
+                  AppColors.electricCyan.withValues(alpha: 0.05),
+                  Colors.black.withValues(alpha: 0.55),
+                ],
+              ),
+            ),
+            child: Column(
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
@@ -68,6 +92,28 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                     'Now Playing',
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
                   ),
+                  const Spacer(),
+                  ValueListenableBuilder<bool>(
+                    valueListenable: SettingsManager.indicRomanizationNotifier,
+                    builder: (context, isRomanized, _) {
+                      return TextButton.icon(
+                        onPressed: () => SettingsManager.setIndicRomanization(!isRomanized),
+                        icon: Icon(
+                          Icons.translate_rounded,
+                          size: 16,
+                          color: isRomanized ? AppColors.electricCyan : AppColors.textSecondary,
+                        ),
+                        label: Text(
+                          isRomanized ? 'Romanized' : 'Original',
+                          style: TextStyle(
+                            color: isRomanized ? AppColors.electricCyan : AppColors.textSecondary,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),
@@ -82,6 +128,8 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
             ),
           ],
         ),
+      ),
+        ],
       ),
     );
   }

@@ -234,7 +234,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
               _buildLegendItem(const Color(0xFF06B6D4), 'App & Data', StorageBreakdown.formatBytes(appBytes)),
               _buildLegendItem(const Color(0xFF6366F1), 'Downloads', b.offlineAudioFormatted),
               _buildLegendItem(const Color(0xFFF59E0B), 'Cache', StorageBreakdown.formatBytes(cacheBytes)),
-              _buildLegendItem(const Color(0xFF334155), 'Free Space', StorageBreakdown.formatBytes(freeBytes)),
+              _buildLegendItem(const Color(0xFF334155), 'App Budget', StorageBreakdown.formatBytes(freeBytes)),
             ],
           ),
         ],

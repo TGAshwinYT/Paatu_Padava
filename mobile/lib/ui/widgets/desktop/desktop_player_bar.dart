@@ -326,17 +326,6 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
           ),
         ),
         IconButton(
-          tooltip: 'Lyrics',
-          icon: Icon(
-            Icons.lyrics_outlined,
-            size: 20,
-            color: widget.activeRightPanel == 'lyrics'
-                ? AppColors.electricCyan
-                : AppColors.textSecondary,
-          ),
-          onPressed: () => widget.onToggleRightPanel('lyrics'),
-        ),
-        IconButton(
           tooltip: 'Queue',
           icon: Icon(
             Icons.queue_music_rounded,

@@ -8,7 +8,6 @@ import '../../screens/library/offline_screen.dart';
 import '../../screens/search_screen.dart';
 import '../../screens/settings/settings_screen.dart';
 import '../../theme/app_theme.dart';
-import 'desktop_lyrics_panel.dart';
 import 'desktop_nav_controller.dart';
 import 'desktop_player_bar.dart';
 import 'desktop_queue_panel.dart';
@@ -291,7 +290,7 @@ class _DesktopShellState extends State<DesktopShell> {
                   child: Row(
                     children: [
                       Text(
-                        panel == 'lyrics' ? 'Synced Lyrics' : 'Queue',
+                        'Queue',
                         style: const TextStyle(
                           color: AppColors.textWhite,
                           fontSize: 14,
@@ -306,10 +305,8 @@ class _DesktopShellState extends State<DesktopShell> {
                     ],
                   ),
                 ),
-                Expanded(
-                  child: panel == 'lyrics'
-                      ? const DesktopLyricsPanel()
-                      : const DesktopQueuePanel(),
+                const Expanded(
+                  child: DesktopQueuePanel(),
                 ),
               ],
             ),

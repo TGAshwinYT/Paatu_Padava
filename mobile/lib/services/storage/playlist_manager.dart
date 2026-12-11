@@ -366,16 +366,27 @@ class PlaylistManager {
     await SyncManager.deletePlaylist(playlistId);
   }
 
-  /// Renames a playlist, keeping Guest renames strictly local
+  /// Renames a playlist, keeping Guest renames strictly local and avoiding duplicate titles.
   static Future<void> renamePlaylist(String playlistId, String newTitle) async {
+    final base = newTitle.trim().isEmpty ? 'Untitled Playlist' : newTitle.trim();
+    final existing = getPlaylists()
+        .where((p) => p.id != playlistId)
+        .map((p) => p.title.trim().toLowerCase())
+        .toSet();
+    var uniqueTitle = base;
+    var suffix = 2;
+    while (existing.contains(uniqueTitle.toLowerCase())) {
+      uniqueTitle = '$base ($suffix)';
+      suffix++;
+    }
     if (isGuestPlaylist(playlistId)) {
       final pl = getPlaylist(playlistId);
       if (pl == null) return;
-      pl.title = newTitle.trim().isEmpty ? 'Untitled Playlist' : newTitle.trim();
+      pl.title = uniqueTitle;
       await savePlaylistDirectly(pl, scope: PlaylistScope.guest);
       return;
     }
-    await SyncManager.renamePlaylist(playlistId, newTitle);
+    await SyncManager.renamePlaylist(playlistId, uniqueTitle);
   }
 
   /// Saves a temporary Daily Mix as a persistent user playlist (local for guests, synced for accounts).

@@ -408,7 +408,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                   ),
                                 ],
                               ),
-                            );
+                            ).then((_) => ctrl.dispose());
                           },
                         ),
                       IconButton(

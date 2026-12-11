@@ -127,6 +127,8 @@ Future<void> _bootstrapApp({bool isTest = false}) async {
               saved.queue,
               initialIndex: saved.index,
               initialPosition: saved.position,
+              shuffleEnabled: saved.shuffleEnabled,
+              repeatMode: saved.repeatMode,
             );
           }
         }());

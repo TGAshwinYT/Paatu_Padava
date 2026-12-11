@@ -27,9 +27,9 @@ class DynamicScraperConfigService {
   static const String defaultSaavnBaseUrl = 'https://www.jiosaavn.com/api.php';
 
   static const String vrUserAgent =
-      'com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12; en_US; Quest 2; Build/SQ3A.220605.009.A1) gzip';
+      'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 2; Build/SQ3A.220605.009.A1) gzip';
   static const String iosUserAgent =
-      'com.google.ios.youtube/19.45.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)';
+      'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)';
   static const String androidUserAgent =
       'com.google.android.youtube/19.29.37 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip';
 
@@ -39,7 +39,7 @@ class DynamicScraperConfigService {
       'name': 'IOS',
       'client': {
         'clientName': 'IOS',
-        'clientVersion': '19.45.4',
+        'clientVersion': '20.10.4',
         'deviceMake': 'Apple',
         'deviceModel': 'iPhone16,2',
         'osName': 'iPhone',
@@ -51,7 +51,7 @@ class DynamicScraperConfigService {
         'Content-Type': 'application/json',
         'User-Agent': iosUserAgent,
         'X-YouTube-Client-Name': '5',
-        'X-YouTube-Client-Version': '19.45.4',
+        'X-YouTube-Client-Version': '20.10.4',
         'Accept': '*/*',
       },
     },
@@ -80,7 +80,7 @@ class DynamicScraperConfigService {
       'name': 'ANDROID_VR',
       'client': {
         'clientName': 'ANDROID_VR',
-        'clientVersion': '1.56.21',
+        'clientVersion': '1.60.19',
         'androidSdkVersion': 32,
         'gl': 'IN',
         'hl': 'en',
@@ -89,7 +89,7 @@ class DynamicScraperConfigService {
         'Content-Type': 'application/json',
         'User-Agent': vrUserAgent,
         'X-YouTube-Client-Name': '28',
-        'X-YouTube-Client-Version': '1.56.21',
+        'X-YouTube-Client-Version': '1.60.19',
         'Accept': '*/*',
       },
     },

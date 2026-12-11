@@ -7,6 +7,8 @@ extension QueueLoaderExt on AudioQueueHandler {
     List<Song> tracks, {
     int initialIndex = 0,
     Duration initialPosition = Duration.zero,
+    bool shuffleEnabled = false,
+    String repeatMode = 'off',
   }) {
     if (tracks.isEmpty || _isDisposed) return;
     final entities = tracks.map((t) => AudioQueueHandler._toEntity(t)).toList();
@@ -15,7 +17,7 @@ extension QueueLoaderExt on AudioQueueHandler {
       ..clear()
       ..addAll(entities);
     _contextShuffleIndices.clear();
-    _isShuffleEnabled = false;
+    _isShuffleEnabled = shuffleEnabled;
     _userQueue.clear();
     _playbackHistory.clear();
     _actuallyPlayedInSession.clear();

@@ -89,7 +89,8 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
 
       // Invalidate both resolver cache and YouTubeClient's 3h stream cache
       streamResolver.invalidate(current.id);
-      YouTubeClient.invalidateStream(current.id);
+      final ytId = YouTubeClient.extractVideoId(current.id) ?? current.id;
+      YouTubeClient.invalidateStream(ytId);
       if (!isSaavnCdn && failingUrl != null) {
         final failedClient = Uri.tryParse(failingUrl)?.queryParameters['c'];
         if (failedClient != null && failedClient.isNotEmpty) {
@@ -148,7 +149,10 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
         current.streamUrl = null;
         String? freshUrl;
         try {
-          freshUrl = await streamResolver.resolve(current);
+          freshUrl = await streamResolver.resolve(
+            current,
+            forceYouTubeFallback: !isSaavnCdn,
+          );
         } catch (e) {
           AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve threw for "${current.title}": $e');
         }

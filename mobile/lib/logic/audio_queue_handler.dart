@@ -161,11 +161,15 @@ class AudioQueueHandler {
     List<Song> tracks, {
     int initialIndex = 0,
     Duration initialPosition = Duration.zero,
+    bool shuffleEnabled = false,
+    String repeatMode = 'off',
   }) =>
       _restorePausedSessionImpl(
         tracks,
         initialIndex: initialIndex,
         initialPosition: initialPosition,
+        shuffleEnabled: shuffleEnabled,
+        repeatMode: repeatMode,
       );
 
   Duration? takePendingRestorePosition() {

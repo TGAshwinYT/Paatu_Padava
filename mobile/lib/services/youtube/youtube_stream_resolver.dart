@@ -51,7 +51,7 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
 
         if (response.statusCode == 403 ||
             response.statusCode == 429 ||
-            response.body.contains("Sign in to confirm you're not a bot")) {
+            response.body.toLowerCase().contains('not a bot')) {
           final clientName = config['name']?.toString() ?? '';
           if (clientName.isNotEmpty) {
             final reason = response.statusCode == 403 || response.statusCode == 429
@@ -76,10 +76,10 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
               playStatus == 'ERROR') {
             final reason = playability?['reason']?.toString() ?? playStatus;
             final lowerReason = reason.toLowerCase();
-            final isRemovedOrPrivate = playStatus == 'VIDEO_UNAVAILABLE' ||
-                lowerReason.contains('unavailable') ||
-                lowerReason.contains('removed') ||
-                lowerReason.contains('private');
+            final isRemovedOrPrivate = lowerReason.contains('removed') ||
+                lowerReason.contains('private') ||
+                lowerReason.contains('terminated') ||
+                lowerReason.contains('copyright');
             if (isRemovedOrPrivate) {
               removedOrPrivateVotes++;
             }

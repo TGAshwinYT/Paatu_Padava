@@ -355,7 +355,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
         onTap: () => LyricsScreen.open(context, song: widget.song),
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E).withValues(alpha: 0.92),
+            color: Colors.transparent,
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -424,7 +424,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E).withValues(alpha: 0.92),
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),

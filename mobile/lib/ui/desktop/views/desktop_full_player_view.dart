@@ -122,13 +122,7 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                 children: [
                   Expanded(flex: 5, child: _buildLeftStage(context)),
                   Container(width: 1, color: Colors.white.withValues(alpha: 0.06)),
-                  Expanded(
-                    flex: 5,
-                    child: Container(
-                      color: Colors.black.withValues(alpha: 0.42),
-                      child: _buildRightTabs(),
-                    ),
-                  ),
+                  Expanded(flex: 5, child: _buildRightTabs()),
                 ],
               ),
             ),

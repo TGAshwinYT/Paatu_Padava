@@ -168,15 +168,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
       if (_isPlaying != isPlaying) {
         setState(() => _isPlaying = isPlaying);
       }
-      if (isPlaying) {
-        if (_posSub?.isPaused == true) {
-          _posSub?.resume();
-        }
-      } else {
-        if (_posSub != null && !_posSub!.isPaused) {
-          _posSub?.pause();
-        }
-      }
+      // Keep _posSub active while paused so seeking updates the highlighted line immediately.
     });
   }
 

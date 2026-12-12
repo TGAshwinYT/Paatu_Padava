@@ -65,7 +65,7 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
             ),
           ),
           Container(
-            color: Colors.black.withValues(alpha: 0.28),
+            color: Colors.black.withValues(alpha: 0.42),
             child: Column(
           children: [
             Padding(

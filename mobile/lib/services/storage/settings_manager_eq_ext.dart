@@ -4,19 +4,8 @@ List<double> _normalizeTo10Bands(List<double> raw) {
   if (raw.length == 10) return raw;
   if (raw.isEmpty) return List<double>.filled(10, 0.0);
   if (raw.length == 5) {
-    // Migrate legacy 5-band curve linearly onto 10 ISO bands.
-    return [
-      raw[0],
-      (raw[0] + raw[1]) * 0.5,
-      raw[1],
-      (raw[1] + raw[2]) * 0.5,
-      (raw[1] + raw[2] * 2) / 3,
-      raw[2],
-      (raw[2] + raw[3]) * 0.5,
-      raw[3],
-      (raw[3] + raw[4]) * 0.5,
-      raw[4],
-    ];
+    // Migrate legacy 5-band curve logarithmically onto 10 ISO bands.
+    return EqualizerService.interpolateBands(raw, 10);
   }
   return List<double>.generate(10, (i) => i < raw.length ? raw[i] : 0.0);
 }

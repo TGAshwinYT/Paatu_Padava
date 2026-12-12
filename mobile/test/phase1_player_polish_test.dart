@@ -99,7 +99,7 @@ void main() {
       expect(SettingsManager.virtualizer, equals(0.0));
     });
 
-    test('10-band Bass Boost, 3D Spatial, and 5-band hardware interpolation work accurately', () {
+    test('10-band Bass Boost, 3D Spatial, and 5-band hardware interpolation work accurately', () async {
       final flat10 = List.filled(10, 0.0);
       final bassApplied = EqualizerService.calculateEffectiveBands(
         baseBands: flat10,
@@ -119,6 +119,12 @@ void main() {
       final hw5 = EqualizerService.interpolateBands(bassApplied, 5);
       expect(hw5.length, equals(5));
       expect(hw5.first, greaterThan(2.0));
+
+      // Legacy 5-band custom preset migrates logarithmically to 10 bands
+      await SettingsManager.saveCustomEqPreset('Legacy5', [6.0, 3.0, 0.0, -2.0, 4.0]);
+      await SettingsManager.applyCustomEqPreset('Legacy5');
+      expect(SettingsManager.eqBands.length, equals(10));
+      expect(SettingsManager.eqBands[3], closeTo(EqualizerService.interpolateBands([6.0, 3.0, 0.0, -2.0, 4.0], 10)[3], 0.001));
     });
   });
 

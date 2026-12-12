@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import '../auth/auth_manager.dart';
+import '../audio/equalizer_service.dart';
 import '../network/connectivity_service.dart';
 
 part 'settings_manager_eq_ext.dart';

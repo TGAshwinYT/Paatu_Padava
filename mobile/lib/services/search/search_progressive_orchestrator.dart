@@ -104,6 +104,9 @@ class SearchProgressiveOrchestrator {
     List<Map<String, dynamic>> initialPlaylists = [];
 
     try {
+      final primarySaavnCompleter = Completer<List<Song>>();
+      bool saavnDone = false;
+
       final Future<List<Song>> saavnFuture = () async {
         try {
           if (autoCorrection != null) {
@@ -125,6 +128,7 @@ class SearchProgressiveOrchestrator {
             ]);
             final merged = [...parallelResults[0], ...parallelResults[1]];
             if (merged.isNotEmpty) saavnFailed = false;
+            if (!primarySaavnCompleter.isCompleted) primarySaavnCompleter.complete(merged);
             return merged;
           }
           final results = await PhoneticRemoteDispatcher.searchSaavnParallel(
@@ -132,15 +136,22 @@ class SearchProgressiveOrchestrator {
             limit: limit,
             language: effectiveLang,
             allowPhoneticExpansion: !forceExactQuery,
+            onPrimaryReady: (primary) {
+              if (!primarySaavnCompleter.isCompleted) {
+                primarySaavnCompleter.complete(primary);
+              }
+            },
           );
           saavnFailed = false;
+          if (!primarySaavnCompleter.isCompleted) primarySaavnCompleter.complete(results);
           return results;
         } catch (e) {
           saavnFailed = true;
           debugPrint('[SearchProgressiveOrchestrator] Upstream Saavn primary search fault isolated: $e');
+          if (!primarySaavnCompleter.isCompleted) primarySaavnCompleter.complete(const <Song>[]);
           return <Song>[];
         }
-      }();
+      }()..whenComplete(() => saavnDone = true);
 
       final Future<List<Song>> transliteratedSaavnFuture = () async {
         if (intent.transliteratedQuery == intent.cleanQuery) {
@@ -302,6 +313,64 @@ class SearchProgressiveOrchestrator {
         yield phase0Bundle;
       }
 
+      final queryAffinityCtx = UserAffinityContext.fromSongs();
+      final qClean = rankIntent.cleanQuery.toLowerCase();
+
+      List<MapEntry<double, Song>> rankSaavnBatch(List<Song> rawBatch) {
+        final grouped = SongRepository.groupCanonicalSongs(
+          rawBatch,
+          preferredLanguage: effectiveLang,
+          preferredLanguages: prefLangs,
+        );
+        final deduplicated = SongRepository.deduplicateSongs(grouped);
+        List<Song> candidates = intent.explicitLanguage != null
+            ? SongRepository.filterByLanguage(deduplicated, intent.explicitLanguage!)
+            : deduplicated;
+        bool bypassedExplicitLang = false;
+        if (candidates.isEmpty && deduplicated.isNotEmpty && intent.explicitLanguage != null) {
+          candidates = deduplicated;
+          bypassedExplicitLang = true;
+        }
+        final scored = candidates.map((s) {
+          final score = SearchResultRanker.calculateCompositeRelevance(
+            s,
+            bypassedExplicitLang ? rankIntent.copyWith(explicitLanguage: null) : rankIntent,
+            preferredLanguages: prefLangs,
+            affinityContext: queryAffinityCtx,
+          );
+          return MapEntry(score, s);
+        }).where((e) => e.key > 0.0).toList();
+        final arrival = {for (int i = 0; i < candidates.length; i++) candidates[i].id: i};
+        scored.sort((a, b) => SearchResultRanker.compareRankedEntries(
+          a,
+          b,
+          qClean,
+          arrivalOrder: arrival,
+          preferredLanguages: prefLangs,
+        ));
+        return scored;
+      }
+
+      // ── PHASE 1A: Primary Saavn Yield before phonetic fallback completes ──
+      final primarySaavn = await primarySaavnCompleter.future;
+      if (!saavnDone && primarySaavn.isNotEmpty) {
+        final rankedPrimary = rankSaavnBatch([...catalogSongs, ...primarySaavn]).map((e) => e.value).toList();
+        if (rankedPrimary.isNotEmpty) {
+          final primaryBundle = SearchResults(
+            songs: rankedPrimary,
+            saavnSongs: rankedPrimary,
+            albums: phase0Albums,
+            artists: catArtists,
+            playlists: phase0Playlists,
+            autoCorrectedFrom: autoCorrectedFrom,
+            autoCorrectedTo: autoCorrectedTo,
+            isFinal: false,
+          );
+          lastEmittedBundle = primaryBundle;
+          yield primaryBundle;
+        }
+      }
+
       // ── PHASE 1: JioSaavn Online Yield (~300ms) ──
       final saavnResults = await Future.wait([
         saavnFuture,
@@ -317,38 +386,10 @@ class SearchProgressiveOrchestrator {
       final artists = saavnResults[3] as List<Map<String, dynamic>>;
       final rawPlaylists = saavnResults[4] as List<Map<String, dynamic>>;
 
-      final List<Song> combinedSaavn = [...catalogSongs, ...rawSaavn, ...rawTransSaavn];
-      final groupedSaavn = SongRepository.groupCanonicalSongs(combinedSaavn, preferredLanguage: effectiveLang, preferredLanguages: prefLangs);
-      final deduplicatedSaavn = SongRepository.deduplicateSongs(groupedSaavn);
-
-      List<Song> candidateSaavn = intent.explicitLanguage != null
-          ? SongRepository.filterByLanguage(deduplicatedSaavn, intent.explicitLanguage!)
-          : deduplicatedSaavn;
-
-      bool bypassedExplicitLang = false;
-      if (candidateSaavn.isEmpty && deduplicatedSaavn.isNotEmpty && intent.explicitLanguage != null) {
-        candidateSaavn = deduplicatedSaavn;
-        bypassedExplicitLang = true;
-      }
-
-      final queryAffinityCtx = UserAffinityContext.fromSongs();
-      final scoredSaavn = candidateSaavn.map((s) {
-        final score = SearchResultRanker.calculateCompositeRelevance(
-          s,
-          bypassedExplicitLang ? rankIntent.copyWith(explicitLanguage: null) : rankIntent,
-          preferredLanguages: prefLangs,
-          affinityContext: queryAffinityCtx,
-        );
-        return MapEntry(score, s);
-      }).where((e) => e.key > 0.0).toList();
-
-      final qClean = rankIntent.cleanQuery.toLowerCase();
-      final qCore = rankIntent.effectiveCoreQuery.toLowerCase();
-      final Map<String, int> saavnArrival = {
-        for (int i = 0; i < candidateSaavn.length; i++) candidateSaavn[i].id: i
-      };
-      scoredSaavn.sort((a, b) => SearchResultRanker.compareRankedEntries(a, b, qClean, arrivalOrder: saavnArrival, preferredLanguages: prefLangs));
+      final combinedSaavn = [...catalogSongs, ...rawSaavn, ...rawTransSaavn];
+      final scoredSaavn = rankSaavnBatch(combinedSaavn);
       final rankedSaavn = scoredSaavn.map((e) => e.value).toList();
+      final qCore = rankIntent.effectiveCoreQuery.toLowerCase();
 
       final matchingAlbums = rawAlbums.where(
         (a) => QueryNormalizer.isAlbumOrMovieEntityMatch((a['title'] ?? a['name'] ?? '').toString(), qClean) ||

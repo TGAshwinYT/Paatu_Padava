@@ -191,7 +191,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
       } else if (_scrollController.hasClients && _scrollController.position.hasContentDimensions) {
         final viewportHeight = _scrollController.position.viewportDimension;
         final topPadding = viewportHeight * 0.22;
-        const estimatedLineHeight = 48.0;
+        const estimatedLineHeight = 64.0;
         final estimatedOffset = (topPadding + (idx * estimatedLineHeight)) - (viewportHeight * 0.45);
         final maxExtent = _scrollController.position.maxScrollExtent;
         final targetOffset = maxExtent > 0

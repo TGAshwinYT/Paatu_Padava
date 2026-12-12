@@ -115,7 +115,11 @@ class SoundKeyScorer {
   }) {
     final clickBoost = SearchClickFeedbackService.getClickBoost(query, song.id);
     final soundBoost = phoneticBoost(query, song);
-    final affinity = personalAffinityBoost(song, history: history, favorites: favorites);
+    // Gate extra affinity boost to phonetic rescues so SearchResultRanker's
+    // own gated userAffinity controls irrelevant literal misses.
+    final affinity = soundBoost > 0.0
+        ? personalAffinityBoost(song, history: history, favorites: favorites)
+        : 0.0;
     return (baseScore + clickBoost + soundBoost + affinity).clamp(0.0, 1.0);
   }
 

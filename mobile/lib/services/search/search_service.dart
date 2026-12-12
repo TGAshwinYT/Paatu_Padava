@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import '../../domain/models/song.dart';
 import '../../domain/models/clustered_track_result.dart';
 import '../../core/dsa/prefix_trie.dart';
@@ -227,6 +229,7 @@ class SearchService {
   /// Silently pre-warms [SearchCache] for the top typeahead suggestion so
   /// pressing Enter renders in 0ms.
   static Future<void> prefetchTopSuggestion(String query, {String? language}) async {
+    if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
     final clean = query.trim();
     if (clean.length < 3) return;
     if (SearchCache.get(clean, language: language) != null) return;

@@ -69,6 +69,15 @@ class _DesktopShellState extends State<DesktopShell> {
     return focusContext.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
+  bool _isInteractiveControlFocused() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    if (focusContext.widget is Slider || focusContext.widget is Scrollable) {
+      return true;
+    }
+    return focusContext.findAncestorWidgetOfExactType<Slider>() != null;
+  }
+
   bool _handleGlobalKey(KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) return false;
     final key = event.logicalKey;
@@ -104,6 +113,8 @@ class _DesktopShellState extends State<DesktopShell> {
       }
       return false;
     }
+
+    if (!isCtrl && _isInteractiveControlFocused()) return false;
 
     if (key == LogicalKeyboardKey.arrowUp) {
       widget.navController.adjustVolume(0.05);

@@ -95,12 +95,25 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
               ),
             ),
             Expanded(
-              child: Row(
-                children: [
-                  Expanded(flex: 5, child: _buildLeftStage(context)),
-                  Container(width: 1, color: Colors.white.withValues(alpha: 0.06)),
-                  Expanded(flex: 5, child: _buildRightTabs()),
-                ],
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth < 820) {
+                    return Column(
+                      children: [
+                        Expanded(flex: 5, child: _buildLeftStage(context)),
+                        Container(height: 1, color: Colors.white.withValues(alpha: 0.06)),
+                        Expanded(flex: 5, child: _buildRightTabs()),
+                      ],
+                    );
+                  }
+                  return Row(
+                    children: [
+                      Expanded(flex: 5, child: _buildLeftStage(context)),
+                      Container(width: 1, color: Colors.white.withValues(alpha: 0.06)),
+                      Expanded(flex: 5, child: _buildRightTabs()),
+                    ],
+                  );
+                },
               ),
             ),
           ],

@@ -35,8 +35,6 @@ class DesktopShell extends StatefulWidget {
 }
 
 class _DesktopShellState extends State<DesktopShell> {
-  final TextEditingController _topSearchController = TextEditingController();
-  final FocusNode _topSearchFocus = FocusNode();
   String? _activeRightPanel;
   double _rightPanelWidth = 320.0;
   bool? _sidebarCompactOverride;
@@ -61,8 +59,6 @@ class _DesktopShellState extends State<DesktopShell> {
   @override
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_handleGlobalKey);
-    _topSearchController.dispose();
-    _topSearchFocus.dispose();
     super.dispose();
   }
 
@@ -83,7 +79,6 @@ class _DesktopShellState extends State<DesktopShell> {
         ((isCtrl && key == LogicalKeyboardKey.keyK) ||
             (!_isEditingText() && key == LogicalKeyboardKey.slash))) {
       widget.navController.selectTab('search');
-      _topSearchFocus.requestFocus();
       return true;
     }
 

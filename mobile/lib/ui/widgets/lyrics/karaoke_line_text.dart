@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import '../../../domain/models/lyrics_state.dart';
@@ -12,6 +13,7 @@ class KaraokeLineText extends StatefulWidget {
   final LyricLine line;
   final Duration position;
   final bool isActive;
+  final bool isPlaying;
   final bool isKaraokeMode;
   final LyricsLanguage language;
   final double fontSize;
@@ -24,6 +26,7 @@ class KaraokeLineText extends StatefulWidget {
     required this.line,
     required this.position,
     required this.isActive,
+    this.isPlaying = true,
     required this.isKaraokeMode,
     required this.language,
     required this.fontSize,
@@ -34,6 +37,33 @@ class KaraokeLineText extends StatefulWidget {
 
   @override
   State<KaraokeLineText> createState() => _KaraokeLineTextState();
+  /// Computes [0.0, 1.0] progress for [line] at [currentPos], using true
+  /// per-word `<mm:ss.xx>` timestamps when available.
+  @visibleForTesting
+  static double computeLineProgress(LyricLine line, Duration currentPos) {
+    if (line.words.isNotEmpty) {
+      int totalChars = 0;
+      for (final w in line.words) {
+        totalChars += math.max(1, w.text.length);
+      }
+      if (totalChars > 0) {
+        double completedChars = 0.0;
+        for (final w in line.words) {
+          final weight = math.max(1, w.text.length).toDouble();
+          completedChars += weight * w.progressAt(currentPos);
+        }
+        return (completedChars / totalChars).clamp(0.0, 1.0);
+      }
+    }
+
+    final startMs = line.timestamp.inMilliseconds;
+    final endMs = (line.endTimestamp ?? (line.timestamp + const Duration(milliseconds: 3800))).inMilliseconds;
+    final totalDurationMs = endMs - startMs;
+    if (totalDurationMs <= 0) return 1.0;
+
+    final currentElapsedMs = currentPos.inMilliseconds - startMs;
+    return (currentElapsedMs / totalDurationMs).clamp(0.0, 1.0);
+  }
 }
 
 class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProviderStateMixin {
@@ -54,12 +84,13 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
   @override
   void didUpdateWidget(KaraokeLineText oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.position != widget.position) {
+    if (oldWidget.position != widget.position || oldWidget.line != widget.line) {
       _lastAudioPosition = widget.position;
       _lastPositionReceivedEpochMs = DateTime.now().millisecondsSinceEpoch;
+      _updateProgress(widget.position);
     }
 
-    if (widget.isActive) {
+    if (widget.isActive && widget.isPlaying) {
       _initTickerIfNeeded();
     } else {
       _stopTicker();
@@ -67,7 +98,7 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
   }
 
   void _initTickerIfNeeded() {
-    if (widget.isActive) {
+    if (widget.isActive && widget.isPlaying) {
       if (_ticker == null) {
         _ticker = createTicker(_onTick);
         _ticker!.start();
@@ -84,11 +115,14 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
   }
 
   void _onTick(Duration elapsed) {
-    if (!mounted || !widget.isActive) return;
+    if (!mounted || !widget.isActive || !widget.isPlaying) {
+      _stopTicker();
+      return;
+    }
 
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final elapsedSinceAudioTick = nowMs - _lastPositionReceivedEpochMs;
-    // Interpolate smoothly between audio stream packets without freezing at 350ms
+    // Cap interpolation at 250ms so buffering/stalled audio never drifts ahead.
+    final elapsedSinceAudioTick = math.min(250, math.max(0, nowMs - _lastPositionReceivedEpochMs));
     final interpolatedMs = _lastAudioPosition.inMilliseconds + elapsedSinceAudioTick;
     final interpolatedPos = Duration(milliseconds: interpolatedMs);
 
@@ -100,26 +134,8 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
     }
   }
 
-  double _calculateLineProgress(Duration currentPos) {
-    if (widget.line.words.isNotEmpty) {
-      final firstStart = widget.line.words.first.start;
-      final lastEnd = widget.line.words.last.end;
-      final totalDurationMs = (lastEnd - firstStart).inMilliseconds;
-      if (totalDurationMs <= 0) return 1.0;
-
-      final currentElapsedMs = (currentPos - firstStart).inMilliseconds;
-      return (currentElapsedMs / totalDurationMs).clamp(0.0, 1.0);
-    }
-
-    // Bloomee progressive sweeping fallback for standard LRC lines without word timestamps
-    final startMs = widget.line.timestamp.inMilliseconds;
-    final endMs = (widget.line.endTimestamp ?? (widget.line.timestamp + const Duration(milliseconds: 3800))).inMilliseconds;
-    final totalDurationMs = endMs - startMs;
-    if (totalDurationMs <= 0) return 1.0;
-
-    final currentElapsedMs = currentPos.inMilliseconds - startMs;
-    return (currentElapsedMs / totalDurationMs).clamp(0.0, 1.0);
-  }
+  double _calculateLineProgress(Duration currentPos) =>
+      KaraokeLineText.computeLineProgress(widget.line, currentPos);
 
   void _updateProgress(Duration pos) {
     _smoothProgress = _calculateLineProgress(pos);

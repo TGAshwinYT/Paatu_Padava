@@ -564,16 +564,23 @@ class _LyricsScreenState extends State<LyricsScreen> {
                                         return ValueListenableBuilder<Duration>(
                                           valueListenable: _activePositionNotifier,
                                           builder: (context, pos, _) {
-                                            return KaraokeLineText(
-                                              line: line,
-                                              position: pos,
-                                              isActive: true,
-                                              isKaraokeMode: isKaraoke,
-                                              language: lang,
-                                              fontSize: fontSize,
-                                              fontWeight: fontWeight,
-                                              baseColor: Colors.white,
-                                              activeColor: Colors.white,
+                                            return StreamBuilder<bool>(
+                                              stream: audioHandler.player.playingStream,
+                                              initialData: audioHandler.player.playing,
+                                              builder: (_, playSnap) {
+                                                return KaraokeLineText(
+                                                  line: line,
+                                                  position: pos,
+                                                  isActive: true,
+                                                  isPlaying: playSnap.data ?? false,
+                                                  isKaraokeMode: isKaraoke,
+                                                  language: lang,
+                                                  fontSize: fontSize,
+                                                  fontWeight: fontWeight,
+                                                  baseColor: Colors.white,
+                                                  activeColor: Colors.white,
+                                                );
+                                              },
                                             );
                                           },
                                         );

@@ -49,7 +49,9 @@ class SoundKeyScorer {
       final titleTokens = titleStrict.split(' ').where((t) => t.length >= 3).toList();
       int matched = 0;
       for (final qTok in qTokens) {
-        if (titleTokens.any((t) => t == qTok || IndicPhoneticKey.isNearSoundMatch(qTok, t))) {
+        if (titleTokens.any((t) =>
+            t == qTok ||
+            (qTok.length >= 6 && t.length >= 6 && IndicPhoneticKey.isNearSoundMatch(qTok, t)))) {
           matched++;
         }
       }
@@ -134,6 +136,8 @@ class SoundKeyScorer {
     final tStrict = _cachedStrictKey(t);
     return tStrict == qStrict ||
         tStrict.startsWith(qStrict) ||
-        IndicPhoneticKey.isNearSoundMatch(tStrict, qStrict);
+        (qStrict.length >= 6 &&
+            tStrict.length >= 6 &&
+            IndicPhoneticKey.isNearSoundMatch(tStrict, qStrict));
   }
 }

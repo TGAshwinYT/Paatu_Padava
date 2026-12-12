@@ -24,15 +24,27 @@ class PhoneticRemoteDispatcher {
   static bool _hasStrongMatch(String query, List<Song> songs) {
     if (songs.isEmpty) return false;
     final qLower = query.toLowerCase().trim();
-    final qStrict = IndicPhoneticKey.toStrictSoundKey(qLower);
+    final qCore = qLower
+        .replaceAll(RegExp(r'\b(songs?|hits?|ost|album|jukebox|tamil|telugu|hindi|malayalam|kannada)\b'), '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    final effectiveQ = qCore.isNotEmpty ? qCore : qLower;
+    final qStrict = IndicPhoneticKey.toStrictSoundKey(effectiveQ);
     for (final s in songs.take(5)) {
       final tLower = s.title.toLowerCase().trim();
-      if (tLower == qLower || tLower.startsWith(qLower) || tLower.contains(qLower)) {
+      final aLower = s.artist.toLowerCase().trim();
+      final albLower = s.album.toLowerCase().trim();
+      if (tLower.contains(effectiveQ) ||
+          aLower.contains(effectiveQ) ||
+          albLower.contains(effectiveQ)) {
         return true;
       }
       if (qStrict.length >= 3) {
         final tStrict = IndicPhoneticKey.toStrictSoundKey(tLower);
-        if (tStrict == qStrict || tStrict.startsWith(qStrict)) {
+        final aStrict = IndicPhoneticKey.toStrictSoundKey(aLower);
+        if (tStrict == qStrict ||
+            tStrict.startsWith(qStrict) ||
+            aStrict.contains(qStrict)) {
           return true;
         }
       }
@@ -46,6 +58,7 @@ class PhoneticRemoteDispatcher {
     int limit = 25,
     int page = 1,
     bool allowPhoneticExpansion = true,
+    void Function(List<Song> primary)? onPrimaryReady,
     Duration timeout = const Duration(seconds: 4),
   }) async {
     final clean = query.trim();
@@ -104,8 +117,11 @@ class PhoneticRemoteDispatcher {
       }
     }
 
-    // Weak-only fallback: query YouTube Suggest + 1 phonetic variant (+ 5-char prefix).
+    // Weak-only fallback: emit primary results immediately, then fetch fallback.
     if (allowPhoneticExpansion && page == 1 && (merged.length < 3 || !_hasStrongMatch(clean, merged))) {
+      if (merged.isNotEmpty) {
+        onPrimaryReady?.call(List<Song>.from(merged));
+      }
       final fallbackQueries = <String>[];
       String? ytSuggestion;
       try {

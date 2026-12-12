@@ -15,6 +15,9 @@ class PhoneticVariantGenerator {
     (from: 'j', to: 'ch'),
     (from: 'th', to: 'dh'),
     (from: 'dh', to: 'th'),
+    (from: 'aa', to: 'a'),
+    (from: 'ee', to: 'i'),
+    (from: 'oo', to: 'u'),
   ];
 
   /// Returns up to [maxVariants] distinct phonetic rewrites of [query].

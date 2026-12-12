@@ -32,6 +32,8 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
   StreamSubscription<bool>? _playingSub;
   int _activeIndex = -1;
   Duration _lastPosition = Duration.zero;
+  final ValueNotifier<Duration> _activePositionNotifier = ValueNotifier<Duration>(Duration.zero);
+  bool _isPlaying = false;
   bool _isUserScrolling = false;
   Timer? _userScrollResumeTimer;
   bool _isLrc = false;
@@ -93,6 +95,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
     if (!_isLrc || _lines.isEmpty) return;
 
     _lastPosition = pos;
+    _activePositionNotifier.value = pos;
     final offsetMs = audioHandler.lyricsOffsetMsNotifier.value;
     final effectivePosition = pos + Duration(milliseconds: 180 + offsetMs);
     final idx = _findActiveLineIndex(effectivePosition);
@@ -126,6 +129,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
     _posSub?.cancel();
     _userScrollResumeTimer?.cancel();
     _scrollController.dispose();
+    _activePositionNotifier.dispose();
     audioHandler.lyricsOffsetMsNotifier.removeListener(_onOffsetChanged);
     super.dispose();
   }
@@ -156,8 +160,12 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
     });
 
     _playingSub?.cancel();
+    _isPlaying = audioHandler.player.playing;
     _playingSub = audioHandler.player.playingStream.listen((isPlaying) {
       if (!mounted) return;
+      if (_isPlaying != isPlaying) {
+        setState(() => _isPlaying = isPlaying);
+      }
       if (isPlaying) {
         if (_posSub?.isPaused == true) {
           _posSub?.resume();
@@ -465,17 +473,34 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
                               scale: isActive ? 1.05 : 0.98,
                               duration: const Duration(milliseconds: 260),
                               curve: Curves.easeOutBack,
-                              child: KaraokeLineText(
-                                line: line,
-                                position: _lastPosition,
-                                isActive: isActive,
-                                isKaraokeMode: false,
-                                language: audioHandler.lyricsLanguageNotifier.value,
-                                fontSize: isActive ? 20 : 15,
-                                fontWeight: isActive ? FontWeight.w800 : FontWeight.w600,
-                                baseColor: Colors.white.withValues(alpha: 0.35),
-                                activeColor: Colors.white,
-                              ),
+                              child: isActive
+                                  ? ValueListenableBuilder<Duration>(
+                                      valueListenable: _activePositionNotifier,
+                                      builder: (_, pos, __) => KaraokeLineText(
+                                        line: line,
+                                        position: pos,
+                                        isActive: true,
+                                        isPlaying: _isPlaying,
+                                        isKaraokeMode: false,
+                                        language: audioHandler.lyricsLanguageNotifier.value,
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w800,
+                                        baseColor: Colors.white.withValues(alpha: 0.35),
+                                        activeColor: Colors.white,
+                                      ),
+                                    )
+                                  : KaraokeLineText(
+                                      line: line,
+                                      position: _lastPosition,
+                                      isActive: false,
+                                      isPlaying: _isPlaying,
+                                      isKaraokeMode: false,
+                                      language: audioHandler.lyricsLanguageNotifier.value,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                      baseColor: Colors.white.withValues(alpha: 0.35),
+                                      activeColor: Colors.white,
+                                    ),
                             ),
                     ),
                   ),

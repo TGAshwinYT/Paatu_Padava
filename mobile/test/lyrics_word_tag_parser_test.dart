@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/services/network/lyrics_client.dart';
+import 'package:paatu_padava_mobile/ui/widgets/lyrics/karaoke_line_text.dart';
 
 void main() {
   test('LyricsClient.parseLrc parses enhanced-LRC <mm:ss.xx> inline word tags', () {
@@ -19,5 +20,13 @@ void main() {
     expect(first.words[2].text, equals('minnal'));
     expect(first.words[2].start, equals(const Duration(milliseconds: 11600)));
     expect(first.words[2].end, equals(const Duration(milliseconds: 13000)));
+
+    // True per-word progress: at 10.80s (word 0 complete, word 1 & 2 not started),
+    // progress equals word 0's character share (8 / 22), not linear 0.8s/3.0s.
+    final pAt1080 = KaraokeLineText.computeLineProgress(
+      first,
+      const Duration(milliseconds: 10800),
+    );
+    expect(pAt1080, closeTo(8 / 22, 0.01));
   });
 }

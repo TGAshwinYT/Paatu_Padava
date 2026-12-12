@@ -3,6 +3,7 @@ import 'package:paatu_padava_mobile/core/dsa/indic_phonetic_key.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/services/search/query_normalizer.dart';
 import 'package:paatu_padava_mobile/services/search/search_result_ranker.dart';
+import 'package:paatu_padava_mobile/services/search/sound_key_scorer.dart';
 
 Song _track(
   String id,
@@ -58,6 +59,24 @@ void main() {
       final s1 = SearchResultRanker.calculateCompositeRelevance(kadhalSong, intent);
       final s2 = SearchResultRanker.calculateCompositeRelevance(kadalSong, intent);
       expect(s1, greaterThan(s2));
+    });
+
+    test('short distinct pairs (mari/maari, vali/vaali, bala/pala, sema/sama) get 0 phonetic boost', () {
+      for (final (q, other) in [
+        ('mari', 'Maari'),
+        ('vali', 'Vaali'),
+        ('bala', 'Pala'),
+        ('sema', 'Sama'),
+        ('kadal', 'Kathal'),
+        ('pan', 'Ban'),
+        ('tamil', 'Damil'),
+      ]) {
+        expect(
+          SoundKeyScorer.phoneticBoost(q, _track('t', other)),
+          equals(0.0),
+          reason: '$q must NOT receive phoneticBoost against $other',
+        );
+      }
     });
   });
 

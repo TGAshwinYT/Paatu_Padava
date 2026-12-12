@@ -214,20 +214,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   AnimatedBuilder(
                     animation: Listenable.merge([
-                      SettingsManager.homeHeroBannerModeNotifier,
-                      SettingsManager.homeTop10ChartLayoutNotifier,
                       SettingsManager.homeRememberFeelingNotifier,
+                      SettingsManager.homeShowQuickPicksNotifier,
                     ]),
                     builder: (context, _) {
-                      final heroMode = SettingsManager.homeHeroBannerMode;
-                      final chartLayout = SettingsManager.homeTop10ChartLayout;
-                      final heroText = heroMode == 'smart' ? 'Adaptive' : (heroMode == 'flagship' ? 'Top 50' : 'Time-of-Day');
-                      final chartText = chartLayout == 'vertical' ? 'Ranked #1-#10' : '3D Slider';
+                      final remember = SettingsManager.isHomeRememberFeelingEnabled;
+                      final quickPicks = SettingsManager.isHomeShowQuickPicksEnabled;
                       return SettingsNavigationTile(
                         icon: Icons.dashboard_customize_rounded,
                         iconColor: const Color(0xFF8B5CF6),
                         title: 'Home Feed & Experience',
-                        subtitle: '$heroText Hero • $chartText • Privacy Mood Guard',
+                        subtitle: 'Quick Picks ${quickPicks ? "On" : "Off"} • ${remember ? "Mood Saved" : "Privacy Mood Guard"}',
                         onTap: () {
                           Navigator.push(
                             context,

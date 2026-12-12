@@ -134,8 +134,20 @@ class EqualizerService {
   }
 
   static const List<double> referenceFrequencies = [60.0, 230.0, 910.0, 3600.0, 14000.0];
+  static const List<double> referenceFrequencies10 = [
+    31.0,
+    62.0,
+    125.0,
+    250.0,
+    500.0,
+    1000.0,
+    2000.0,
+    4000.0,
+    8000.0,
+    16000.0,
+  ];
 
-  /// Interpolates a source band gain curve (e.g. 5-band reference) onto N hardware bands
+  /// Interpolates a source band gain curve (e.g. 5-band or 10-band reference) onto N hardware bands
   /// using logarithmic frequency interpolation across the audio spectrum.
   static List<double> interpolateBands(List<double> sourceBands, int targetCount) {
     if (sourceBands.isEmpty) return List.filled(targetCount > 0 ? targetCount : 0, 0.0);
@@ -143,7 +155,8 @@ class EqualizerService {
     if (sourceBands.length == targetCount) return List<double>.from(sourceBands);
     if (sourceBands.length == 1) return List.filled(targetCount, sourceBands.first);
 
-    final logRef = referenceFrequencies.map((f) => math.log(f) / math.ln10).toList();
+    final refFreqs = sourceBands.length == 10 ? referenceFrequencies10 : referenceFrequencies;
+    final logRef = refFreqs.map((f) => math.log(f) / math.ln10).toList();
     final minLog = logRef.first;
     final maxLog = logRef.last;
 
@@ -183,7 +196,44 @@ class EqualizerService {
     double vocalAttenuation = 0.0,
   }) {
     final effectiveBands = List<double>.from(baseBands);
-    if (effectiveBands.length >= 5) {
+    if (effectiveBands.length == 10) {
+      // 1. Bass boost acoustic curve with anti-clipping headroom & mud cut
+      final b = bassBoost.clamp(0.0, 1.0);
+      if (b > 0.0) {
+        effectiveBands[0] = (effectiveBands[0] + (b * 5.5)).clamp(-10.0, 10.0); // 31 Hz sub-bass
+        effectiveBands[1] = (effectiveBands[1] + (b * 4.5)).clamp(-10.0, 10.0); // 62 Hz punch
+        effectiveBands[2] = (effectiveBands[2] + (b * 2.0)).clamp(-10.0, 10.0); // 125 Hz warmth
+        effectiveBands[3] = (effectiveBands[3] - (b * 1.5)).clamp(-10.0, 10.0); // 250 Hz mud cut
+        effectiveBands[4] = (effectiveBands[4] - (b * 1.0)).clamp(-10.0, 10.0); // 500 Hz boxiness cut
+        // Slight headroom attenuation on upper bands to prevent digital clipping
+        final headroom = b * 1.0;
+        for (int i = 5; i < 10; i++) {
+          effectiveBands[i] = (effectiveBands[i] - headroom).clamp(-10.0, 10.0);
+        }
+      }
+
+      // 2. 3D Spatial virtualizer headphone soundstage curve
+      final v = virtualizer.clamp(0.0, 1.0);
+      if (v > 0.0) {
+        effectiveBands[2] = (effectiveBands[2] + (v * 1.0)).clamp(-10.0, 10.0); // 125 Hz body
+        effectiveBands[6] = (effectiveBands[6] - (v * 1.2)).clamp(-10.0, 10.0); // 2 kHz ear-canal dip
+        effectiveBands[7] = (effectiveBands[7] + (v * 1.8)).clamp(-10.0, 10.0); // 4 kHz presence
+        effectiveBands[8] = (effectiveBands[8] + (v * 2.8)).clamp(-10.0, 10.0); // 8 kHz width
+        effectiveBands[9] = (effectiveBands[9] + (v * 3.5)).clamp(-10.0, 10.0); // 16 kHz air
+      }
+
+      // 3. Real-time vocal formant notch attenuation with dynamic loudness compensation
+      if (vocalAttenuation > 0.0) {
+        final clampedVocal = vocalAttenuation.clamp(0.0, 1.0);
+        effectiveBands[1] = (effectiveBands[1] + (clampedVocal * 3.5)).clamp(-10.0, 10.0); // 62 Hz kick
+        effectiveBands[3] = (effectiveBands[3] - (clampedVocal * 2.0)).clamp(-10.0, 10.0); // 250 Hz chest
+        effectiveBands[4] = (effectiveBands[4] - (clampedVocal * 5.0)).clamp(-10.0, 10.0); // 500 Hz formant
+        effectiveBands[5] = (effectiveBands[5] - (clampedVocal * 8.0)).clamp(-10.0, 10.0); // 1 kHz core vocal
+        effectiveBands[6] = (effectiveBands[6] - (clampedVocal * 7.0)).clamp(-10.0, 10.0); // 2 kHz upper vocal
+        effectiveBands[7] = (effectiveBands[7] - (clampedVocal * 4.5)).clamp(-10.0, 10.0); // 4 kHz sibilance
+        effectiveBands[9] = (effectiveBands[9] + (clampedVocal * 2.5)).clamp(-10.0, 10.0); // 16 kHz shimmer
+      }
+    } else if (effectiveBands.length >= 5) {
       // 1. Bass boost acoustic curve
       effectiveBands[0] = (effectiveBands[0] + (bassBoost * 5.0)).clamp(-10.0, 10.0);
       effectiveBands[1] = (effectiveBands[1] + (bassBoost * 3.0)).clamp(-10.0, 10.0);
@@ -338,17 +388,10 @@ class EqualizerService {
     await applyVirtualizer();
   }
 
-  /// Sets a single band gain
+  /// Sets a single band gain and re-interpolates the 10-band UI curve onto hardware bands.
   static Future<void> setBandLevel(int bandIndex, double gainDb) async {
     SettingsManager.setEqBand(bandIndex, gainDb);
-    if (defaultTargetPlatform != TargetPlatform.android) return;
-    if (_activeSessionId == null || _activeSessionId == 0) return;
-    try {
-      final millibels = (gainDb * 100).round();
-      await _channel.invokeMethod('setBandLevel', {'band': bandIndex, 'level': millibels});
-    } catch (e) {
-      debugPrint('[EqualizerService] setBandLevel error: $e');
-    }
+    await applyCurrentBands();
   }
 
   /// Sets a preset and applies all band levels to native DSP

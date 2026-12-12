@@ -319,12 +319,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.text('Home Feed & Experience'), findsOneWidget);
-      expect(find.text('Smart Adaptive (Recommended)'), findsOneWidget);
-      expect(find.text('Spotify Top 50 Chart'), findsOneWidget);
-      expect(find.text('Time-of-Day Vibe'), findsOneWidget);
-      expect(find.text('Ranked List'), findsOneWidget);
-      expect(find.text('3D Card Slider'), findsOneWidget);
       expect(find.text('Remember Last Mood / Feeling Filter'), findsOneWidget);
+      expect(find.text('YouTube Music Style Quick Picks'), findsOneWidget);
       expect(find.text('Zero-Permission Storage Architecture'), findsOneWidget);
     });
   });

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/audio/equalizer_service.dart';
 import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 import 'package:paatu_padava_mobile/services/storage/favorites_manager.dart';
 import 'package:paatu_padava_mobile/services/youtube_client.dart';
@@ -42,10 +43,12 @@ void main() {
       expect(SettingsManager.presets.containsKey('hip_hop'), isTrue);
       expect(SettingsManager.presets.containsKey('vocal_booster'), isTrue);
       expect(SettingsManager.presets.containsKey('deep'), isTrue);
+      expect(SettingsManager.presets.containsKey('3d_concert'), isTrue);
+      expect(SettingsManager.presets.containsKey('tamil_melody'), isTrue);
 
-      // Verify band count for each preset is 5
+      // Verify band count for each preset is 10
       for (final preset in SettingsManager.presets.values) {
-        expect(preset.length, equals(5));
+        expect(preset.length, equals(10));
       }
     });
 
@@ -60,7 +63,7 @@ void main() {
     });
 
     test('Saving, applying, and deleting custom EQ presets persists in Hive', () async {
-      final customBands = [4.0, 2.0, 0.0, 2.0, 4.0];
+      final customBands = [4.0, 3.0, 2.0, 0.0, -1.0, 0.0, 1.0, 2.0, 3.0, 4.0];
       await SettingsManager.saveCustomEqPreset('MyCustomCurve', customBands);
 
       expect(SettingsManager.customEqPresets.containsKey('MyCustomCurve'), isTrue);
@@ -94,6 +97,28 @@ void main() {
 
       await SettingsManager.setVirtualizer(-0.5);
       expect(SettingsManager.virtualizer, equals(0.0));
+    });
+
+    test('10-band Bass Boost, 3D Spatial, and 5-band hardware interpolation work accurately', () {
+      final flat10 = List.filled(10, 0.0);
+      final bassApplied = EqualizerService.calculateEffectiveBands(
+        baseBands: flat10,
+        bassBoost: 1.0,
+      );
+      expect(bassApplied[0], greaterThan(4.0)); // 31 Hz sub-bass boost
+      expect(bassApplied[3], lessThan(0.0)); // 250 Hz mud cut
+      expect(bassApplied[7], lessThan(0.0)); // anti-clipping headroom
+
+      final spatialApplied = EqualizerService.calculateEffectiveBands(
+        baseBands: flat10,
+        virtualizer: 1.0,
+      );
+      expect(spatialApplied[6], lessThan(0.0)); // 2 kHz dip
+      expect(spatialApplied[9], greaterThan(2.5)); // 16 kHz air
+
+      final hw5 = EqualizerService.interpolateBands(bassApplied, 5);
+      expect(hw5.length, equals(5));
+      expect(hw5.first, greaterThan(2.0));
     });
   });
 

@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../services/audio/equalizer_service.dart';
@@ -8,7 +9,7 @@ import 'stereo_balance_card.dart';
 
 class PlayerEqualizerSheet {
   static void show(BuildContext context) {
-    final bandLabels = ['60 Hz', '230 Hz', '910 Hz', '3.6 kHz', '14 kHz'];
+    final bandLabels = ['31', '62', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'];
 
     showModalBottomSheet(
       context: context,
@@ -100,6 +101,8 @@ class PlayerEqualizerSheet {
                                   children: [
                                     _buildEqChip('Flat', 'flat', currentPreset),
                                     _buildEqChip('Bass Boost', 'bass_boost', currentPreset),
+                                    _buildEqChip('3D Concert', '3d_concert', currentPreset),
+                                    _buildEqChip('Tamil Melody', 'tamil_melody', currentPreset),
                                     _buildEqChip('Bass & Treble', 'bass_treble', currentPreset),
                                     _buildEqChip('Vocal Booster', 'vocal_booster', currentPreset),
                                     _buildEqChip('Acoustic', 'acoustic', currentPreset),
@@ -133,7 +136,15 @@ class PlayerEqualizerSheet {
                       ),
                       const SizedBox(height: 14),
 
-                      // 5 Frequency Slider Sliders
+                      // 10 Frequency Sliders
+                      if (defaultTargetPlatform != TargetPlatform.android)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 10),
+                          child: Text(
+                            'Hardware EQ & Spatial DSP applies on Android devices; Desktop saves your profile.',
+                            style: TextStyle(color: Colors.amber.shade200, fontSize: 11),
+                          ),
+                        ),
                       ValueListenableBuilder<List<double>>(
                         valueListenable: SettingsManager.eqBandsNotifier,
                         builder: (context, bands, _) {
@@ -144,11 +155,14 @@ class PlayerEqualizerSheet {
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                             ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                              children: List.generate(bandLabels.length, (index) {
-                                final gain = (index < bands.length) ? bands[index] : 0.0;
-                                return Column(
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: List.generate(bandLabels.length, (index) {
+                                  final gain = (index < bands.length) ? bands[index] : 0.0;
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                                    child: Column(
                                   children: [
                                     Text(
                                       '${gain > 0 ? "+" : ""}${gain.toStringAsFixed(1)} dB',
@@ -190,8 +204,10 @@ class PlayerEqualizerSheet {
                                       style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
                                     ),
                                   ],
-                                );
-                              }),
+                                    ),
+                                  );
+                                }),
+                              ),
                             ),
                           );
                         },

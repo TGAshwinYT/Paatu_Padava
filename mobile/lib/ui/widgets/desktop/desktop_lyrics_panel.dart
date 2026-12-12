@@ -7,7 +7,12 @@ import '../player/synced_lyrics_embed.dart';
 /// Real-time moving & auto-scrolling synced lyrics panel for `DesktopShell`,
 /// reusing Mobile's `SyncedLyricsEmbed` for 100% animation parity.
 class DesktopLyricsPanel extends StatelessWidget {
-  const DesktopLyricsPanel({super.key});
+  final bool showFullscreenButton;
+
+  const DesktopLyricsPanel({
+    super.key,
+    this.showFullscreenButton = false,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -47,6 +52,7 @@ class DesktopLyricsPanel extends StatelessWidget {
               key: ValueKey('${song.id}_${text.hashCode}'),
               lyrics: text,
               song: song,
+              showFullscreenButton: showFullscreenButton,
             );
           },
         );

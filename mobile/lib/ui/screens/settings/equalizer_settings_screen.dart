@@ -17,7 +17,7 @@ class EqualizerSettingsScreen extends StatelessWidget {
         backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
-          '5-Band Hardware Equalizer & FX',
+          '10-Band Equalizer & FX',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
         ),
         leading: IconButton(
@@ -35,13 +35,27 @@ class EqualizerSettingsScreen extends StatelessWidget {
               _buildCrossfadeCard(context),
               if (!kIsWeb && Platform.isAndroid) ...[
                 const SizedBox(height: 20),
-                _buildSectionHeader('5-BAND HARDWARE EQUALIZER & DSP', Icons.tune_rounded),
+                _buildSectionHeader('10-BAND EQUALIZER & DSP', Icons.tune_rounded),
                 const SizedBox(height: 10),
                 const EqualizerSettingsCard(),
                 const SizedBox(height: 20),
                 _buildSectionHeader('EARBUD STEREO BALANCE', Icons.headphones_rounded),
                 const SizedBox(height: 10),
                 const StereoBalanceCard(),
+              ] else ...[
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1A152B),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+                  ),
+                  child: Text(
+                    '10-Band Hardware Equalizer, Bass Boost, and 3D Spatial DSP run on Android audio hardware. Audio Crossfade is active on all platforms.',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12),
+                  ),
+                ),
               ],
             ],
           ),

@@ -13,11 +13,13 @@ import '../lyrics/bgm_pulse_indicator.dart';
 class SyncedLyricsEmbed extends StatefulWidget {
   final String lyrics;
   final Song song;
+  final bool showFullscreenButton;
 
   const SyncedLyricsEmbed({
     Key? key,
     required this.lyrics,
     required this.song,
+    this.showFullscreenButton = true,
   }) : super(key: key);
 
   @override
@@ -395,7 +397,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _buildDualLyricsToggle(),
-                    _buildFullscreenPill(),
+                    if (widget.showFullscreenButton) _buildFullscreenPill(),
                   ],
                 ),
               ),
@@ -515,7 +517,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
               mainAxisSize: MainAxisSize.min,
               children: [
                 _buildDualLyricsToggle(),
-                _buildFullscreenPill(),
+                if (widget.showFullscreenButton) _buildFullscreenPill(),
               ],
             ),
           ),

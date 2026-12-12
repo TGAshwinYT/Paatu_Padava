@@ -29,7 +29,8 @@ class SettingsManager {
   static final ValueNotifier<bool> beatMatchedTransitionsNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<int> transitionPhraseBeatsNotifier = ValueNotifier<int>(8);
   static final ValueNotifier<String> eqPresetNotifier = ValueNotifier<String>('flat');
-  static final ValueNotifier<List<double>> eqBandsNotifier = ValueNotifier<List<double>>([0.0, 0.0, 0.0, 0.0, 0.0]);
+  static final ValueNotifier<List<double>> eqBandsNotifier =
+      ValueNotifier<List<double>>([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
   static final ValueNotifier<double> bassBoostNotifier = ValueNotifier<double>(0.0);
   static final ValueNotifier<double> virtualizerNotifier = ValueNotifier<double>(0.0);
   static final ValueNotifier<double> stereoBalanceNotifier = ValueNotifier<double>(0.0);
@@ -121,17 +122,19 @@ class SettingsManager {
   static Box get _box => Hive.box(boxName);
 
   static final Map<String, List<double>> presets = {
-    'flat': [0.0, 0.0, 0.0, 0.0, 0.0],
-    'bass_boost': [6.0, 4.5, 1.0, 0.0, 0.0],
-    'bass_treble': [5.0, 2.5, -1.0, 3.0, 5.0],
-    'acoustic': [3.5, 2.5, 1.5, 2.0, 2.5],
-    'electronic': [4.5, 3.0, 0.0, 2.0, 4.0],
-    'rock': [4.5, 2.5, -1.0, 2.5, 4.5],
-    'pop': [-1.0, 2.0, 4.0, 2.5, -1.0],
-    'classical': [4.0, 2.5, 0.0, 2.5, 4.0],
-    'hip_hop': [5.5, 3.5, 0.0, 2.0, 3.5],
-    'vocal_booster': [-1.5, 2.5, 5.5, 3.5, 1.0],
-    'deep': [5.0, 3.5, 1.0, -1.0, -2.0],
+    'flat': [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    'bass_boost': [6.0, 5.5, 4.0, 1.5, -1.0, 0.0, 0.5, 1.0, 1.0, 0.5],
+    'bass_treble': [5.5, 4.5, 2.5, 0.0, -1.5, -1.0, 1.5, 3.5, 4.5, 5.5],
+    '3d_concert': [3.5, 2.5, 1.5, -1.0, -0.5, 1.0, -1.0, 2.5, 4.5, 5.5],
+    'tamil_melody': [2.5, 2.0, 1.0, 0.5, 1.5, 3.0, 2.5, 1.5, 2.0, 2.5],
+    'acoustic': [3.5, 3.0, 2.5, 1.5, 1.0, 1.5, 2.0, 2.5, 2.5, 2.0],
+    'electronic': [5.0, 4.5, 3.0, 1.0, -0.5, 0.0, 1.5, 2.5, 3.5, 4.5],
+    'rock': [4.5, 3.5, 2.5, 0.5, -1.5, -0.5, 1.5, 3.0, 4.0, 4.5],
+    'pop': [-1.0, 0.5, 2.0, 3.0, 4.0, 3.5, 2.5, 1.5, 0.0, -1.0],
+    'classical': [4.0, 3.5, 2.5, 1.5, 0.0, 0.0, 1.5, 2.5, 3.5, 4.0],
+    'hip_hop': [5.5, 5.0, 3.5, 1.5, 0.0, 0.5, 1.5, 2.5, 3.0, 3.5],
+    'vocal_booster': [-2.0, -1.0, 1.5, 3.0, 4.5, 5.5, 4.5, 3.0, 1.5, 0.5],
+    'deep': [5.5, 5.0, 3.5, 2.0, 0.5, 0.0, -1.0, -1.5, -2.0, -2.0],
   };
 
   static Future<void> init() async {

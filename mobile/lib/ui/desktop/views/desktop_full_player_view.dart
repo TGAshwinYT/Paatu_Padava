@@ -55,6 +55,7 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                       return FluidMeshGradient(
                         imageUrl: song?.coverUrl,
                         animate: playing,
+                        opacity: 0.65,
                         child: const SizedBox.expand(),
                       );
                     },
@@ -64,17 +65,7 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
             ),
           ),
           Container(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(
-                center: const Alignment(-0.45, -0.3),
-                radius: 1.1,
-                colors: [
-                  AppColors.neonViolet.withValues(alpha: 0.14),
-                  AppColors.electricCyan.withValues(alpha: 0.05),
-                  Colors.black.withValues(alpha: 0.55),
-                ],
-              ),
-            ),
+            color: Colors.black.withValues(alpha: 0.28),
             child: Column(
           children: [
             Padding(

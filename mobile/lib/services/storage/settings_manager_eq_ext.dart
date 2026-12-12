@@ -1,14 +1,35 @@
 part of 'settings_manager.dart';
 
+List<double> _normalizeTo10Bands(List<double> raw) {
+  if (raw.length == 10) return raw;
+  if (raw.isEmpty) return List<double>.filled(10, 0.0);
+  if (raw.length == 5) {
+    // Migrate legacy 5-band curve linearly onto 10 ISO bands.
+    return [
+      raw[0],
+      (raw[0] + raw[1]) * 0.5,
+      raw[1],
+      (raw[1] + raw[2]) * 0.5,
+      (raw[1] + raw[2] * 2) / 3,
+      raw[2],
+      (raw[2] + raw[3]) * 0.5,
+      raw[3],
+      (raw[3] + raw[4]) * 0.5,
+      raw[4],
+    ];
+  }
+  return List<double>.generate(10, (i) => i < raw.length ? raw[i] : 0.0);
+}
+
 void _initEqFromBoxImpl(Box box) {
   SettingsManager.eqPresetNotifier.value = box.get('eq_preset', defaultValue: 'flat') as String;
 
   final rawBands = box.get('eq_bands');
   if (rawBands is List) {
-    SettingsManager.eqBandsNotifier.value =
-        rawBands.map((e) => (e as num).toDouble().clamp(-10.0, 10.0)).toList();
+    final parsed = rawBands.map((e) => (e as num).toDouble().clamp(-10.0, 10.0)).toList();
+    SettingsManager.eqBandsNotifier.value = _normalizeTo10Bands(parsed);
   } else {
-    SettingsManager.eqBandsNotifier.value = SettingsManager.presets['flat']!;
+    SettingsManager.eqBandsNotifier.value = List<double>.from(SettingsManager.presets['flat']!);
   }
 
   SettingsManager.bassBoostNotifier.value =
@@ -75,7 +96,7 @@ Future<void> _setVirtualizerImpl(double value) async {
 Future<void> _applyCustomEqPresetImpl(String name) async {
   final currentCustom = SettingsManager.customEqPresetsNotifier.value;
   if (currentCustom.containsKey(name)) {
-    final bands = List<double>.from(currentCustom[name]!);
+    final bands = _normalizeTo10Bands(List<double>.from(currentCustom[name]!));
     SettingsManager.eqPresetNotifier.value = 'custom_$name';
     SettingsManager.eqBandsNotifier.value = bands;
     await SettingsManager._box.put('eq_preset', 'custom_$name');

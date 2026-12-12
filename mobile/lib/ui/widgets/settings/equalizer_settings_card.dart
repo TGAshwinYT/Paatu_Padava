@@ -97,7 +97,7 @@ class EqualizerSettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bandLabels = ['60 Hz', '230 Hz', '910 Hz', '3.6 kHz', '14 kHz'];
+    final bandLabels = ['31', '62', '125', '250', '500', '1K', '2K', '4K', '8K', '16K'];
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -131,6 +131,8 @@ class EqualizerSettingsCard extends StatelessWidget {
                       children: [
                         _buildPresetChip('Flat', 'flat', currentPreset),
                         _buildPresetChip('Bass Boost', 'bass_boost', currentPreset),
+                        _buildPresetChip('3D Concert', '3d_concert', currentPreset),
+                        _buildPresetChip('Tamil Melody', 'tamil_melody', currentPreset),
                         _buildPresetChip('Bass & Treble', 'bass_treble', currentPreset),
                         _buildPresetChip('Vocal Booster', 'vocal_booster', currentPreset),
                         _buildPresetChip('Acoustic', 'acoustic', currentPreset),
@@ -165,11 +167,14 @@ class EqualizerSettingsCard extends StatelessWidget {
           ValueListenableBuilder<List<double>>(
             valueListenable: SettingsManager.eqBandsNotifier,
             builder: (context, bands, _) {
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: List.generate(5, (index) {
-                  final gain = (index < bands.length) ? bands[index] : 0.0;
-                  return Column(
+              return SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: List.generate(bandLabels.length, (index) {
+                    final gain = (index < bands.length) ? bands[index] : 0.0;
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Column(
                     children: [
                       Text(
                         '${gain > 0 ? "+" : ""}${gain.toStringAsFixed(1)}dB',
@@ -206,8 +211,10 @@ class EqualizerSettingsCard extends StatelessWidget {
                         style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 10),
                       ),
                     ],
+                    ),
                   );
                 }),
+              ),
               );
             },
           ),

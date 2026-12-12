@@ -260,30 +260,32 @@ class _FluidMeshPainter extends CustomPainter {
     final c3 = colors.length > 2 ? colors[2].withValues(alpha: opacity * 0.85) : c2;
     final c4 = colors.length > 3 ? colors[3].withValues(alpha: opacity * 0.8) : c1;
 
-    // Harmonic sinusoidal displacement trajectories
+    final maxDim = math.max(size.width, size.height);
+
+    // Harmonic sinusoidal displacement trajectories across full widescreen & portrait bounds
     final p1 = Offset(
-      size.width * (0.30 + 0.18 * math.sin(progress)),
+      size.width * (0.24 + 0.16 * math.sin(progress)),
       size.height * (0.28 + 0.15 * math.cos(progress)),
     );
-    final r1 = size.width * 0.55;
+    final r1 = maxDim * 0.58;
 
     final p2 = Offset(
-      size.width * (0.72 + 0.16 * math.cos(progress * 1.2)),
-      size.height * (0.38 + 0.16 * math.sin(progress * 1.2)),
+      size.width * (0.76 + 0.14 * math.cos(progress * 1.2)),
+      size.height * (0.34 + 0.16 * math.sin(progress * 1.2)),
     );
-    final r2 = size.width * 0.50;
+    final r2 = maxDim * 0.55;
 
     final p3 = Offset(
-      size.width * (0.35 + 0.20 * math.sin(progress * 0.8 + 1.0)),
+      size.width * (0.32 + 0.18 * math.sin(progress * 0.8 + 1.0)),
       size.height * (0.75 + 0.14 * math.cos(progress * 0.8 + 1.0)),
     );
-    final r3 = size.width * 0.60;
+    final r3 = maxDim * 0.60;
 
     final p4 = Offset(
-      size.width * (0.80 + 0.14 * math.sin(progress * 1.4 + 2.0)),
-      size.height * (0.80 + 0.12 * math.cos(progress * 1.4 + 2.0)),
+      size.width * (0.82 + 0.12 * math.sin(progress * 1.4 + 2.0)),
+      size.height * (0.78 + 0.12 * math.cos(progress * 1.4 + 2.0)),
     );
-    final r4 = size.width * 0.48;
+    final r4 = maxDim * 0.54;
 
     // Draw multi-stop soft radial gradient spheres without heavy GPU BackdropFilter passes
     _drawRadialBlob(canvas, _cachedPaints[0], p1, r1, c1);

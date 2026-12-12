@@ -203,7 +203,7 @@ void main() {
       expect(fakeResolver.resolutionAttempts.length, equals(1));
     });
 
-    test('2. Failing active stream auto-advances to next playable candidate without double resolve', () async {
+    test('2. Failing active stream pauses with error instead of auto-skipping', () async {
       final broken = makeSong(id: 'broken_1', title: 'Broken YouTube Song');
       final valid = makeSong(id: 'valid_2', title: 'Valid Backup Song');
 
@@ -213,11 +213,10 @@ void main() {
       await queueHandler.loadQueue([broken, valid], initialIndex: 0, autoPlay: true);
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
-      // Broken was attempted exactly once, then skipped cleanly to valid_2
       expect(fakeResolver.resolutionAttempts.where((id) => id == 'broken_1').length, equals(1));
-      expect(queueHandler.currentIndex, equals(1));
-      expect(queueHandler.currentSong?.id, equals('valid_2'));
-      expect(queueHandler.currentSong?.streamUrl, equals('https://stream.example.com/valid.m4a'));
+      expect(queueHandler.currentIndex, equals(0));
+      expect(queueHandler.currentSong?.id, equals('broken_1'));
+      expect(queueHandler.errorNotifier.value?.errorCode, equals('ERR_SONG_UNAVAILABLE'));
     });
 
     test('3. Duplicate loadQueue call for same song while loading is ignored', () async {

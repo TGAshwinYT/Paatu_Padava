@@ -213,7 +213,8 @@ class AudioDspBridge(private val activity: Activity) {
     private fun applyStereoBalance(balance: Double): Boolean {
         val clamped = balance.coerceIn(-1.0, 1.0)
         currentStereoBalance = clamped
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        RustAudioProcessor.activeInstance?.setStereoBalance(clamped.toFloat())
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return RustAudioProcessor.activeInstance != null
         val dp = dynamicsProcessing ?: return false
         val cfg = dpConfig ?: return false
         return try {

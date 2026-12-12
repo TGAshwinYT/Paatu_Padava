@@ -33,10 +33,22 @@ class RustAudioProcessor : BaseAudioProcessor() {
     private inline fun safeNativeCall(block: () -> Unit) {
         try {
             block()
-        } catch (_: UnsatisfiedLinkError) {
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    } catch (_: UnsatisfiedLinkError) {
             nativeLoaded = false
             nativeHandle = 0L
-        } catch (_: Throwable) {
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    } catch (_: Throwable) {
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+        if (nativeLoaded) {
+            activeInstance = this
         }
     }
 
@@ -47,6 +59,12 @@ class RustAudioProcessor : BaseAudioProcessor() {
         val h = nativeHandle
         if (h != 0L && nativeLoaded) {
             safeNativeCall { nativeSetKaraokeStrength(h, clamped) }
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+        if (nativeLoaded) {
+            activeInstance = this
         }
     }
 
@@ -56,6 +74,12 @@ class RustAudioProcessor : BaseAudioProcessor() {
         val h = nativeHandle
         if (h != 0L && nativeLoaded) {
             safeNativeCall { nativeSetStereoBalance(h, clamped) }
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+        if (nativeLoaded) {
+            activeInstance = this
         }
     }
 
@@ -66,6 +90,12 @@ class RustAudioProcessor : BaseAudioProcessor() {
         val h = nativeHandle
         if (h != 0L && nativeLoaded) {
             safeNativeCall { nativeSetEqGains(h, eqGains) }
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+        if (nativeLoaded) {
+            activeInstance = this
         }
     }
 
@@ -73,27 +103,51 @@ class RustAudioProcessor : BaseAudioProcessor() {
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
         if (!nativeLoaded) {
             return AudioFormat.NOT_SET
+            if (nativeLoaded) {
+            activeInstance = this
         }
+    }
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
             return AudioFormat.NOT_SET
+            if (nativeLoaded) {
+            activeInstance = this
         }
+    }
         if (nativeHandle != 0L) {
             val oldHandle = nativeHandle
             nativeHandle = 0L
             safeNativeCall { nativeDestroy(oldHandle) }
+            if (nativeLoaded) {
+            activeInstance = this
         }
+    }
         safeNativeCall {
             nativeHandle = nativeCreate(inputAudioFormat.sampleRate)
             if (nativeHandle != 0L) {
                 if (karaokeStrength > 0.0f) {
                     nativeSetKaraokeStrength(nativeHandle, karaokeStrength)
-                }
+                    if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
                 if (hasActiveEq) {
                     nativeSetEqGains(nativeHandle, eqGains)
-                }
-            }
+                    if (nativeLoaded) {
+            activeInstance = this
         }
+    }
+                if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
         return if (nativeLoaded) inputAudioFormat else AudioFormat.NOT_SET
+        if (nativeLoaded) {
+            activeInstance = this
+        }
     }
 
     @Synchronized
@@ -106,25 +160,37 @@ class RustAudioProcessor : BaseAudioProcessor() {
             out.put(inputBuffer)
             out.flip()
             return
+            if (nativeLoaded) {
+            activeInstance = this
         }
+    }
 
         var scratch = directScratch
         if (scratch == null || scratch.capacity() < remaining) {
             scratch = ByteBuffer.allocateDirect(remaining).order(ByteOrder.nativeOrder())
             directScratch = scratch
+            if (nativeLoaded) {
+            activeInstance = this
         }
+    }
         scratch.clear()
         scratch.put(inputBuffer)
         scratch.flip()
 
         safeNativeCall {
             nativeProcessPcm16(nativeHandle, scratch, remaining, inputAudioFormat.sampleRate)
+            if (nativeLoaded) {
+            activeInstance = this
         }
+    }
 
         scratch.limit(remaining)
         scratch.position(0)
         out.put(scratch)
         out.flip()
+        if (nativeLoaded) {
+            activeInstance = this
+        }
     }
 
     @Synchronized
@@ -141,12 +207,30 @@ class RustAudioProcessor : BaseAudioProcessor() {
                 if (nativeHandle != 0L) {
                     if (karaokeStrength > 0.0f) {
                         nativeSetKaraokeStrength(nativeHandle, karaokeStrength)
-                    }
+                        if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
                     if (hasActiveEq) {
                         nativeSetEqGains(nativeHandle, eqGains)
-                    }
-                }
-            }
+                        if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+                    if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+                if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+        if (nativeLoaded) {
+            activeInstance = this
         }
     }
 
@@ -156,9 +240,15 @@ class RustAudioProcessor : BaseAudioProcessor() {
             val oldHandle = nativeHandle
             nativeHandle = 0L
             safeNativeCall { nativeDestroy(oldHandle) }
+            if (nativeLoaded) {
+            activeInstance = this
         }
+    }
         nativeHandle = 0L
         directScratch = null
+        if (nativeLoaded) {
+            activeInstance = this
+        }
     }
 
     private external fun nativeCreate(sampleRate: Int): Long
@@ -170,15 +260,30 @@ class RustAudioProcessor : BaseAudioProcessor() {
 
     companion object {
         @Volatile
+        var activeInstance: RustAudioProcessor? = null
+
+        @Volatile
         private var nativeLoaded: Boolean = false
 
         init {
             nativeLoaded = try {
                 System.loadLibrary("rust_core")
                 true
-            } catch (_: UnsatisfiedLinkError) {
+                if (nativeLoaded) {
+            activeInstance = this
+        }
+    } catch (_: UnsatisfiedLinkError) {
                 false
-            }
+                if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+            if (nativeLoaded) {
+            activeInstance = this
+        }
+    }
+        if (nativeLoaded) {
+            activeInstance = this
         }
     }
 }

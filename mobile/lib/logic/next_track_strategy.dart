@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'queue/auto_mix_diversity_scorer.dart';
 import 'dart:collection';
 import 'package:flutter/foundation.dart';
 import '../domain/models/song.dart';
@@ -395,6 +396,7 @@ class SpotifyStyleStrategy implements NextTrackStrategy {
       final anchorArtistKey = QueueCooldownManager.normalizeArtistKey(anchorSong.primaryArtist);
       final seedYear = RadioEngine.extractReleaseYear(seedSong);
 
+      final diversityCtx = AutoMixDiversityScorer.snapshotContext();
       final scoredCandidates = <MapEntry<Song, double>>[];
       for (final c in validCandidates) {
         final vector = SongFeatureVector.extractRelative(seedSong, c);
@@ -426,6 +428,12 @@ class SpotifyStyleStrategy implements NextTrackStrategy {
         if (c.cleanTitleKey.isNotEmpty && _skippedTrackKeys.contains(c.cleanTitleKey)) {
           score -= 0.60;
         }
+        score += AutoMixDiversityScorer.adjustScore(
+          c,
+          preferredLanguages: diversityCtx.preferredLanguages,
+          recentHistoryIds: diversityCtx.recentHistoryIds,
+          familiarIds: diversityCtx.familiarIds,
+        );
         scoredCandidates.add(MapEntry(c, score));
       }
       scoredCandidates.sort((a, b) => b.value.compareTo(a.value));
@@ -922,6 +930,7 @@ class UnifiedSmartRadioStrategy implements NextTrackStrategy {
       final anchorArtistKey = QueueCooldownManager.normalizeArtistKey(anchorSong.primaryArtist);
       final seedYear = RadioEngine.extractReleaseYear(seedSong);
 
+      final diversityCtx = AutoMixDiversityScorer.snapshotContext();
       final scoredCandidates = <MapEntry<Song, double>>[];
       for (final c in validCandidates) {
         final vector = SongFeatureVector.extractRelative(seedSong, c);
@@ -957,6 +966,12 @@ class UnifiedSmartRadioStrategy implements NextTrackStrategy {
         if (c.cleanTitleKey.isNotEmpty && _skippedTrackKeys.contains(c.cleanTitleKey)) {
           score -= 0.60;
         }
+        score += AutoMixDiversityScorer.adjustScore(
+          c,
+          preferredLanguages: diversityCtx.preferredLanguages,
+          recentHistoryIds: diversityCtx.recentHistoryIds,
+          familiarIds: diversityCtx.familiarIds,
+        );
         scoredCandidates.add(MapEntry(c, score));
       }
       scoredCandidates.sort((a, b) => b.value.compareTo(a.value));

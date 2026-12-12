@@ -217,17 +217,17 @@ class AudioDspBridge(private val activity: Activity) {
         val dp = dynamicsProcessing ?: return false
         val cfg = dpConfig ?: return false
         return try {
-            // Attenuation-only gain (0 dB down to -30 dB) prevents digital clipping.
+            // Attenuation-only gain (0 dB down to -60 dB, -96 dB at extremes) prevents digital clipping.
             // Negative balance favors Left (attenuates Right channel 1).
             // Positive balance favors Right (attenuates Left channel 0).
-            val maxAttenuationDb = 30.0
+            val maxAttenuationDb = if (kotlin.math.abs(clamped) >= 0.99) 96.0 else 60.0
             val leftDb = if (clamped > 0.0) (-clamped * maxAttenuationDb).toFloat() else 0.0f
             val rightDb = if (clamped < 0.0) (clamped * maxAttenuationDb).toFloat() else 0.0f
             cfg.setInputGainByChannelIndex(0, leftDb)
             cfg.setInputGainByChannelIndex(1, rightDb)
             dp.setChannelTo(0, cfg.getChannelByChannelIndex(0))
             dp.setChannelTo(1, cfg.getChannelByChannelIndex(1))
-            dp.enabled = true
+            dp.enabled = clamped != 0.0
             true
         } catch (_: Exception) {
             false

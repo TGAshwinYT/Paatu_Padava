@@ -207,7 +207,7 @@ export default function AudioPlayer({
                             el.pause();
                             el.removeAttribute('src');
                             el.load();
-                        } catch (e) {}
+                        } catch (e) { console.debug('[AudioPlayer] notice:', e); }
                     }
                 });
                 loadedUrlRef.current = null;
@@ -218,12 +218,12 @@ export default function AudioPlayer({
                 try {
                     ytPlayerRef.current.stopVideo?.();
                     ytPlayerRef.current.pauseVideo?.();
-                } catch (e) {}
+                } catch (e) { console.debug('[AudioPlayer] notice:', e); }
             }
 
             // Pause keepalive
             if (keepaliveAudioRef.current) {
-                try { keepaliveAudioRef.current.pause(); } catch (e) {}
+                try { keepaliveAudioRef.current.pause(); } catch (e) { console.debug('[AudioPlayer] notice:', e); }
             }
         }
     }, [currentTrack?.id]);
@@ -238,7 +238,7 @@ export default function AudioPlayer({
                         el.pause();
                         el.removeAttribute('src');
                         el.load();
-                    } catch (e) {}
+                    } catch (e) { console.debug('[AudioPlayer] notice:', e); }
                 }
             });
             loadedUrlRef.current = null;
@@ -250,7 +250,7 @@ export default function AudioPlayer({
                 active.pause();
                 active.removeAttribute('src');
                 active.load();
-            } catch (e) {}
+            } catch (e) { console.debug('[AudioPlayer] notice:', e); }
             loadedUrlRef.current = null;
             return;
         }
@@ -281,7 +281,7 @@ export default function AudioPlayer({
             try {
                 ytPlayerRef.current.stopVideo?.();
                 ytPlayerRef.current.pauseVideo?.();
-            } catch (e) {}
+            } catch (e) { console.debug('[AudioPlayer] notice:', e); }
         }
     }, [playbackEngine]);
 
@@ -414,10 +414,10 @@ export default function AudioPlayer({
         },
     };
 
-    const handleYTReady = (event: any) => {
+    const handleYTReady = (event: { target: NonNullable<typeof ytPlayerRef.current> }) => {
         const player = event.target;
         ytPlayerRef.current = player;
-        try { player.setVolume(volume * 100); } catch (e) {}
+        try { player.setVolume?.(volume * 100); } catch (e) { console.debug('[AudioPlayer] notice:', e); }
 
         if (playbackEngine === 'youtube' && isPlaying) {
             player.playVideo?.();
@@ -437,9 +437,9 @@ export default function AudioPlayer({
         }
     }, [isPlaying, playbackEngine]);
 
-    const handleYTStateChange = (event: any) => {
+    const handleYTStateChange = (event: { target?: NonNullable<typeof ytPlayerRef.current>; data: number }) => {
         if (playbackEngine !== 'youtube') {
-            try { event.target?.pauseVideo?.(); } catch (e) {}
+            try { event.target?.pauseVideo?.(); } catch (e) { console.debug('[AudioPlayer] notice:', e); }
             return;
         }
         const state: number = event.data;

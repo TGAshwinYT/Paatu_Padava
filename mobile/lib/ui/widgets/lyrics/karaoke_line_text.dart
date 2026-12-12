@@ -88,8 +88,8 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
 
     final nowMs = DateTime.now().millisecondsSinceEpoch;
     final elapsedSinceAudioTick = nowMs - _lastPositionReceivedEpochMs;
-    // Interpolate smoothly up to 350ms between audio stream packets
-    final interpolatedMs = _lastAudioPosition.inMilliseconds + elapsedSinceAudioTick.clamp(0, 350);
+    // Interpolate smoothly between audio stream packets without freezing at 350ms
+    final interpolatedMs = _lastAudioPosition.inMilliseconds + elapsedSinceAudioTick;
     final interpolatedPos = Duration(milliseconds: interpolatedMs);
 
     final newProgress = _calculateLineProgress(interpolatedPos);

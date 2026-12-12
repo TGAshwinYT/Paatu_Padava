@@ -17,7 +17,7 @@ class SettingsAccountCard extends StatelessWidget {
         return Container(
           padding: EdgeInsets.all(isCompact ? 10 : 16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -25,7 +25,7 @@ class SettingsAccountCard extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: isCompact ? 18 : 26,
-                backgroundColor: const Color(0xFF6366F1),
+                backgroundColor: const Color(0xFFA855F7),
                 child: Text(
                   isLoggedIn && user.username.isNotEmpty ? user.username.substring(0, 1).toUpperCase() : 'G',
                   style: TextStyle(color: Colors.white, fontSize: isCompact ? 14 : 20, fontWeight: FontWeight.bold),
@@ -56,7 +56,7 @@ class SettingsAccountCard extends StatelessWidget {
                 ElevatedButton(
                   onPressed: () => AuthDialog.show(context),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: const Color(0xFFA855F7),
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                   ),

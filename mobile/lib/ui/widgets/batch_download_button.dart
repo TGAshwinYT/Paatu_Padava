@@ -62,7 +62,7 @@ class BatchDownloadButton extends StatelessWidget {
                       child: CircularProgressIndicator(
                         value: progress > 0 ? progress : null,
                         strokeWidth: 2.5,
-                        color: const Color(0xFF6366F1),
+                        color: const Color(0xFFA855F7),
                         backgroundColor: Colors.white.withValues(alpha: 0.1),
                       ),
                     ),
@@ -77,10 +77,10 @@ class BatchDownloadButton extends StatelessWidget {
               return OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: Colors.white,
-                  side: BorderSide(color: const Color(0xFF6366F1).withValues(alpha: 0.6)),
+                  side: BorderSide(color: const Color(0xFFA855F7).withValues(alpha: 0.6)),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                  backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                  backgroundColor: const Color(0xFFA855F7).withValues(alpha: 0.12),
                 ),
                 icon: SizedBox(
                   width: 16,

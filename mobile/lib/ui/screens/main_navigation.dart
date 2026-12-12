@@ -218,7 +218,7 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFF0A0E1A),
+        backgroundColor: const Color(0xFF0D0B14),
         body: Column(
           children: [
             _buildOfflineBanner(),
@@ -245,7 +245,7 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
         ),
         bottomNavigationBar: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A),
+            color: const Color(0xFF161224),
             border: Border(
               top: BorderSide(
                 color: Colors.white.withValues(alpha: 0.06),
@@ -258,7 +258,7 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
             onTap: (index) => setState(() => _currentIndex = index),
             backgroundColor: Colors.transparent,
             elevation: 0,
-            selectedItemColor: const Color(0xFF6366F1),
+            selectedItemColor: const Color(0xFFA855F7),
             unselectedItemColor: const Color(0xFF64748B),
             selectedLabelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
             unselectedLabelStyle: const TextStyle(fontSize: 12),

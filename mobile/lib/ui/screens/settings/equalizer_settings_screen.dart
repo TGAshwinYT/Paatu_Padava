@@ -14,7 +14,7 @@ class EqualizerSettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
           '5-Band Hardware Equalizer & FX',
@@ -59,7 +59,7 @@ class EqualizerSettingsScreen extends StatelessWidget {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 18),
+        Icon(icon, color: const Color(0xFFA855F7), size: 18),
         const SizedBox(width: 8),
         Text(
           title,
@@ -78,7 +78,7 @@ class EqualizerSettingsScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -98,7 +98,7 @@ class EqualizerSettingsScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                      color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -120,10 +120,10 @@ class EqualizerSettingsScreen extends StatelessWidget {
               const SizedBox(height: 12),
               SliderTheme(
                 data: SliderTheme.of(context).copyWith(
-                  activeTrackColor: const Color(0xFF6366F1),
+                  activeTrackColor: const Color(0xFFA855F7),
                   inactiveTrackColor: const Color(0xFF1E293B),
                   thumbColor: Colors.white,
-                  overlayColor: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                  overlayColor: const Color(0xFFA855F7).withValues(alpha: 0.2),
                 ),
                 child: Slider(
                   value: seconds.toDouble(),

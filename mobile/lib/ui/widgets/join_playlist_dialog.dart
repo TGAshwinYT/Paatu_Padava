@@ -67,7 +67,7 @@ class _JoinPlaylistDialogState extends State<JoinPlaylistDialog> {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: const Color(0xFF131B2E),
+      backgroundColor: const Color(0xFF1A152B),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(24.0),
@@ -80,7 +80,7 @@ class _JoinPlaylistDialogState extends State<JoinPlaylistDialog> {
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                    color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.group_add_rounded, color: Color(0xFF818CF8), size: 22),
@@ -116,7 +116,7 @@ class _JoinPlaylistDialogState extends State<JoinPlaylistDialog> {
                 hintText: 'PP-XXXX',
                 hintStyle: GoogleFonts.outfit(color: Colors.white30, letterSpacing: 2.0),
                 filled: true,
-                fillColor: const Color(0xFF0A0E1A),
+                fillColor: const Color(0xFF0D0B14),
                 prefixIcon: const Icon(Icons.key_rounded, color: Color(0xFF818CF8), size: 20),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -124,7 +124,7 @@ class _JoinPlaylistDialogState extends State<JoinPlaylistDialog> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                  borderSide: const BorderSide(color: Color(0xFFA855F7), width: 1.5),
                 ),
               ),
               onSubmitted: (_) => _handleJoin(),
@@ -147,7 +147,7 @@ class _JoinPlaylistDialogState extends State<JoinPlaylistDialog> {
                 const SizedBox(width: 10),
                 ElevatedButton(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: const Color(0xFFA855F7),
                     padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),

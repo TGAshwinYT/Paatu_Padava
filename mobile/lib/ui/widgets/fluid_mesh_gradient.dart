@@ -37,7 +37,7 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
 
   late AnimationController _controller;
   List<Color> _colors = const [
-    Color(0xFF6366F1), // Indigo
+    Color(0xFFA855F7), // Indigo
     Color(0xFF8B5CF6), // Purple
     Color(0xFF06B6D4), // Cyan
     Color(0xFFEC4899), // Pink
@@ -189,7 +189,7 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
       fit: StackFit.expand,
       children: [
         // Base dark backdrop
-        const ColoredBox(color: Color(0xFF0A0E1A)),
+        const ColoredBox(color: Color(0xFF0D0B14)),
 
         // Animated Fluid Mesh Blobs isolated in a RepaintBoundary
         Positioned.fill(
@@ -220,9 +220,9 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  const Color(0xFF0A0E1A).withValues(alpha: 0.40),
+                  const Color(0xFF0D0B14).withValues(alpha: 0.40),
                   Colors.transparent,
-                  const Color(0xFF0A0E1A).withValues(alpha: 0.85),
+                  const Color(0xFF0D0B14).withValues(alpha: 0.85),
                 ],
                 stops: const [0.0, 0.45, 1.0],
               ),

@@ -67,7 +67,7 @@ class MiniPlayer extends StatelessWidget {
             child: Container(
               height: 66,
               decoration: BoxDecoration(
-                color: const Color(0xFF131B2E).withValues(alpha: 0.96),
+                color: const Color(0xFF1A152B).withValues(alpha: 0.96),
                 borderRadius: BorderRadius.circular(18),
                 boxShadow: [
                   BoxShadow(
@@ -97,7 +97,7 @@ class MiniPlayer extends StatelessWidget {
                         return LinearProgressIndicator(
                           value: fraction,
                           backgroundColor: Colors.transparent,
-                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFA855F7)),
                           minHeight: 2.5,
                         );
                       },
@@ -238,7 +238,7 @@ class MiniPlayer extends StatelessWidget {
                                     child: SizedBox(
                                       width: isCompact ? 18 : 20,
                                       height: isCompact ? 18 : 20,
-                                      child: const CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6366F1)),
+                                      child: const CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFA855F7)),
                                     ),
                                   );
                                 }

@@ -38,7 +38,7 @@ class SearchPreContent extends StatelessWidget {
     {
       'title': 'Late Night Lo-Fi',
       'query': 'Late Night Lofi Chill',
-      'colors': [Color(0xFF312E81), Color(0xFF6366F1)],
+      'colors': [Color(0xFF312E81), Color(0xFFA855F7)],
       'icon': Icons.nightlight_round,
     },
     {

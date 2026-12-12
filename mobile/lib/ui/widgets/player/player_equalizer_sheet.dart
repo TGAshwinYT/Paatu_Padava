@@ -22,7 +22,7 @@ class PlayerEqualizerSheet {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.96),
+                color: const Color(0xFF161224).withValues(alpha: 0.96),
                 borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
                 border: Border(
                   top: BorderSide(
@@ -119,7 +119,7 @@ class PlayerEqualizerSheet {
                                         avatar: const Icon(Icons.add_rounded, size: 16, color: Color(0xFF06B6D4)),
                                         label: const Text('Save Preset'),
                                         labelStyle: const TextStyle(color: Color(0xFF06B6D4), fontSize: 12),
-                                        backgroundColor: const Color(0xFF131B2E),
+                                        backgroundColor: const Color(0xFF1A152B),
                                         side: BorderSide(color: const Color(0xFF06B6D4).withValues(alpha: 0.3)),
                                         onPressed: () => _promptSavePreset(context),
                                       ),
@@ -140,7 +140,7 @@ class PlayerEqualizerSheet {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF131B2E),
+                              color: const Color(0xFF1A152B),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                             ),
@@ -202,7 +202,7 @@ class PlayerEqualizerSheet {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF131B2E),
+                          color: const Color(0xFF1A152B),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
                         ),
@@ -359,10 +359,10 @@ class PlayerEqualizerSheet {
           fontSize: 12,
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
-        selectedColor: const Color(0xFF6366F1),
-        backgroundColor: const Color(0xFF131B2E),
+        selectedColor: const Color(0xFFA855F7),
+        backgroundColor: const Color(0xFF1A152B),
         side: BorderSide(
-          color: isSelected ? const Color(0xFF6366F1) : Colors.white.withValues(alpha: 0.08),
+          color: isSelected ? const Color(0xFFA855F7) : Colors.white.withValues(alpha: 0.08),
         ),
         onSelected: (selected) {
           if (selected) {
@@ -387,7 +387,7 @@ class PlayerEqualizerSheet {
           fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
         ),
         selectedColor: const Color(0xFF06B6D4),
-        backgroundColor: const Color(0xFF131B2E),
+        backgroundColor: const Color(0xFF1A152B),
         side: BorderSide(
           color: isSelected ? const Color(0xFF06B6D4) : Colors.white.withValues(alpha: 0.08),
         ),

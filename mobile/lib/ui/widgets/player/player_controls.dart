@@ -35,7 +35,7 @@ class PlayerControls extends StatelessWidget {
                 break;
               case SmartShuffleMode.standard:
                 icon = Icons.shuffle_rounded;
-                color = const Color(0xFF6366F1);
+                color = const Color(0xFFA855F7);
                 tooltip = 'Standard Shuffle (Tap for Smart)';
                 break;
               case SmartShuffleMode.smart:
@@ -83,7 +83,7 @@ class PlayerControls extends StatelessWidget {
                 height: playBtnSize,
                 decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Color(0xFF6366F1),
+                  color: Color(0xFFA855F7),
                 ),
                 child: Center(
                   child: SizedBox(
@@ -111,13 +111,13 @@ class PlayerControls extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                    colors: [Color(0xFFA855F7), Color(0xFF8B5CF6)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.4),
+                      color: const Color(0xFFA855F7).withValues(alpha: 0.4),
                       blurRadius: 20,
                       offset: const Offset(0, 8),
                     ),
@@ -155,7 +155,7 @@ class PlayerControls extends StatelessWidget {
               padding: isCompact ? const EdgeInsets.all(4.0) : const EdgeInsets.all(8.0),
               icon: Icon(
                 loop == LoopMode.one ? Icons.repeat_one_rounded : Icons.repeat_rounded,
-                color: isLooping ? const Color(0xFF6366F1) : const Color(0xFF64748B),
+                color: isLooping ? const Color(0xFFA855F7) : const Color(0xFF64748B),
                 size: secondaryIconSize,
               ),
               onPressed: () {

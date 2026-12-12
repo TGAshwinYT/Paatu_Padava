@@ -106,7 +106,7 @@ class SessionCollageCover extends StatelessWidget {
         height: size,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF6366F1), Color(0xFFEC4899)],
+            colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),

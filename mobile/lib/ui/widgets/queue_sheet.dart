@@ -17,7 +17,7 @@ class QueueSheet extends StatefulWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF161224),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -122,7 +122,7 @@ class _QueueSheetState extends State<QueueSheet> {
                           break;
                         case SmartShuffleMode.standard:
                           icon = Icons.shuffle_rounded;
-                          color = const Color(0xFF6366F1);
+                          color = const Color(0xFFA855F7);
                           tooltip = 'Shuffle: Standard (User Tracks, Tap for Smart)';
                           break;
                         case SmartShuffleMode.smart:
@@ -520,10 +520,10 @@ class _QueueSheetState extends State<QueueSheet> {
       margin: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF6366F1).withValues(alpha: 0.14),
+        color: const Color(0xFFA855F7).withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF6366F1).withValues(alpha: 0.45),
+          color: const Color(0xFFA855F7).withValues(alpha: 0.45),
           width: 1.5,
         ),
       ),
@@ -534,7 +534,7 @@ class _QueueSheetState extends State<QueueSheet> {
             width: 32,
             height: 32,
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+              color: const Color(0xFFA855F7).withValues(alpha: 0.2),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -579,7 +579,7 @@ class _QueueSheetState extends State<QueueSheet> {
                       decoration: BoxDecoration(
                         color: song.source == 'youtube'
                             ? const Color(0xFF06B6D4).withValues(alpha: 0.2)
-                            : const Color(0xFF6366F1).withValues(alpha: 0.2),
+                            : const Color(0xFFA855F7).withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
@@ -651,13 +651,13 @@ class _QueueSheetState extends State<QueueSheet> {
         color: isPlayed
             ? Colors.white.withValues(alpha: 0.02)
             : (isUser
-                ? const Color(0xFF6366F1).withValues(alpha: 0.08)
+                ? const Color(0xFFA855F7).withValues(alpha: 0.08)
                 : (isSmart
                     ? const Color(0xFF1DB954).withValues(alpha: 0.08)
                     : Colors.transparent)),
         border: Border.all(
           color: isUser
-              ? const Color(0xFF6366F1).withValues(alpha: 0.3)
+              ? const Color(0xFFA855F7).withValues(alpha: 0.3)
               : (isSmart
                   ? const Color(0xFF1DB954).withValues(alpha: 0.3)
                   : Colors.white.withValues(alpha: 0.04)),

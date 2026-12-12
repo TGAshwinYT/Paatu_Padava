@@ -39,7 +39,7 @@ class _LyricsPlaybackBarState extends State<LyricsPlaybackBar> {
             bottom: MediaQuery.of(context).padding.bottom + 8,
           ),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.85),
+            color: const Color(0xFF161224).withValues(alpha: 0.85),
             border: Border(
               top: BorderSide(color: Colors.white.withValues(alpha: 0.08), width: 1),
             ),

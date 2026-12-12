@@ -38,10 +38,10 @@ class FullPlayerQueuePill extends StatelessWidget {
                 ),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF131B2E),
+                  color: const Color(0xFF1A152B),
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.18),
+                    color: const Color(0xFFA855F7).withValues(alpha: 0.18),
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -90,7 +90,7 @@ class FullPlayerQueuePill extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1).withValues(alpha: 0.25),
+                              color: const Color(0xFFA855F7).withValues(alpha: 0.25),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(

@@ -12,7 +12,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
           'Audio Quality & Streaming',
@@ -51,7 +51,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 18),
+        Icon(icon, color: const Color(0xFFA855F7), size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -79,7 +79,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -160,7 +160,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1E293B),
+                color: isSelected ? const Color(0xFFA855F7) : const Color(0xFF1E293B),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -194,7 +194,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, color: Color(0xFF6366F1), size: 20)
+              const Icon(Icons.check_circle_rounded, color: Color(0xFFA855F7), size: 20)
             else
               const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFF475569), size: 20),
           ],
@@ -212,7 +212,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -224,7 +224,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                      color: const Color(0xFFA855F7).withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(Icons.equalizer_rounded, color: Color(0xFF818CF8), size: 22),
@@ -248,7 +248,7 @@ class AudioQualitySettingsScreen extends StatelessWidget {
                   ),
                   Switch(
                     value: isEnabled,
-                    activeColor: const Color(0xFF6366F1),
+                    activeColor: const Color(0xFFA855F7),
                     onChanged: (val) => SettingsManager.setVolumeNormalization(val),
                   ),
                 ],

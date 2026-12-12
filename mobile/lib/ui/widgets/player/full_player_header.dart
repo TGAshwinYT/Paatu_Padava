@@ -111,10 +111,10 @@ class FullPlayerHeader extends StatelessWidget {
                       margin: const EdgeInsets.only(right: 6),
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.25),
+                        color: const Color(0xFFA855F7).withValues(alpha: 0.25),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.5),
+                          color: const Color(0xFFA855F7).withValues(alpha: 0.5),
                           width: 1,
                         ),
                       ),

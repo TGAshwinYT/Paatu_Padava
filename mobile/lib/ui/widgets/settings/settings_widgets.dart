@@ -15,7 +15,7 @@ class SettingsSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 16),
+        Icon(icon, color: const Color(0xFFA855F7), size: 16),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -48,7 +48,7 @@ class SettingsHubContainer extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),

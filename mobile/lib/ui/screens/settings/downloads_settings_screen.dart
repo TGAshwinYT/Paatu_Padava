@@ -70,7 +70,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
           children: const [
-            Icon(Icons.folder_rounded, color: Color(0xFF6366F1), size: 24),
+            Icon(Icons.folder_rounded, color: Color(0xFFA855F7), size: 24),
             SizedBox(width: 8),
             Text(
               'Set Storage Destination',
@@ -92,7 +92,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
               style: const TextStyle(color: Colors.white, fontSize: 13),
               decoration: InputDecoration(
                 filled: true,
-                fillColor: const Color(0xFF0F172A),
+                fillColor: const Color(0xFF161224),
                 hintText: '/storage/emulated/0/Music/PaatuPadava',
                 hintStyle: const TextStyle(color: Color(0xFF64748B)),
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -106,7 +106,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(12),
-                  borderSide: const BorderSide(color: Color(0xFF6366F1), width: 1.5),
+                  borderSide: const BorderSide(color: Color(0xFFA855F7), width: 1.5),
                 ),
               ),
             ),
@@ -125,7 +125,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6366F1),
+              backgroundColor: const Color(0xFFA855F7),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () {
@@ -200,7 +200,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
           'Downloads & Offline',
@@ -243,7 +243,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 18),
+        Icon(icon, color: const Color(0xFFA855F7), size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -271,7 +271,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -344,7 +344,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1E293B),
+                color: isSelected ? const Color(0xFFA855F7) : const Color(0xFF1E293B),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
@@ -378,7 +378,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, color: Color(0xFF6366F1), size: 20)
+              const Icon(Icons.check_circle_rounded, color: Color(0xFFA855F7), size: 20)
             else
               const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFF475569), size: 20),
           ],
@@ -396,7 +396,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -453,7 +453,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -467,7 +467,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                          color: const Color(0xFFA855F7).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(Icons.downloading_rounded, color: Color(0xFF818CF8), size: 20),
@@ -491,7 +491,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
                       ),
                       Switch(
                         value: enabled,
-                        activeColor: const Color(0xFF6366F1),
+                        activeColor: const Color(0xFFA855F7),
                         onChanged: (val) {
                           SettingsManager.setSmartDownloadsEnabled(val);
                           if (val) DownloadManager.triggerSmartDownloads();
@@ -538,7 +538,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
                                 child: Container(
                                   padding: const EdgeInsets.symmetric(vertical: 8),
                                   decoration: BoxDecoration(
-                                    color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF1E293B),
+                                    color: isSelected ? const Color(0xFFA855F7) : const Color(0xFF1E293B),
                                     borderRadius: BorderRadius.circular(8),
                                     border: Border.all(
                                       color: isSelected ? const Color(0xFF818CF8) : Colors.transparent,
@@ -579,7 +579,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -658,7 +658,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(
           children: [
-            Icon(icon, color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF64748B), size: 22),
+            Icon(icon, color: isSelected ? const Color(0xFFA855F7) : const Color(0xFF64748B), size: 22),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -681,7 +681,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, color: Color(0xFF6366F1), size: 20)
+              const Icon(Icons.check_circle_rounded, color: Color(0xFFA855F7), size: 20)
             else
               const Icon(Icons.radio_button_unchecked_rounded, color: Color(0xFF475569), size: 20),
           ],
@@ -699,7 +699,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.redAccent.withValues(alpha: 0.15)),
           ),

@@ -104,9 +104,9 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
           'Storage & Downloads',
@@ -127,7 +127,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
       body: Stack(
         children: [
           _isLoading
-              ? const Center(child: CircularProgressIndicator(color: Color(0xFF6366F1)))
+              ? const Center(child: CircularProgressIndicator(color: Color(0xFFA855F7)))
               : ListView(
                   padding: const EdgeInsets.only(left: 20, right: 20, top: 20, bottom: 110),
                   children: [
@@ -173,7 +173,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
@@ -209,7 +209,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
                   if (downloadsBytes > 0)
                     Expanded(
                       flex: (downloadsRatio * 1000).toInt().clamp(10, 1000),
-                      child: Container(color: const Color(0xFF6366F1)), // Indigo (Downloads)
+                      child: Container(color: const Color(0xFFA855F7)), // Indigo (Downloads)
                     ),
                   if (cacheBytes > 0)
                     Expanded(
@@ -232,7 +232,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
             runSpacing: 12,
             children: [
               _buildLegendItem(const Color(0xFF06B6D4), 'App & Data', StorageBreakdown.formatBytes(appBytes)),
-              _buildLegendItem(const Color(0xFF6366F1), 'Downloads', b.offlineAudioFormatted),
+              _buildLegendItem(const Color(0xFFA855F7), 'Downloads', b.offlineAudioFormatted),
               _buildLegendItem(const Color(0xFFF59E0B), 'Cache', StorageBreakdown.formatBytes(cacheBytes)),
               _buildLegendItem(const Color(0xFF334155), 'App Budget', StorageBreakdown.formatBytes(freeBytes)),
             ],
@@ -271,7 +271,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
@@ -354,7 +354,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
   Widget _buildActionsCard() {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),

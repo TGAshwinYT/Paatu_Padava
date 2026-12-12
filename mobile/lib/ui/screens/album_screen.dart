@@ -84,7 +84,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       body: Stack(
         children: [
           CustomScrollView(
@@ -92,7 +92,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
               SliverAppBar(
                 expandedHeight: 280.0,
                 pinned: true,
-                backgroundColor: const Color(0xFF0F172A),
+                backgroundColor: const Color(0xFF161224),
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                   onPressed: () => Navigator.pop(context),
@@ -126,8 +126,8 @@ class _AlbumScreenState extends State<AlbumScreen> {
                           gradient: LinearGradient(
                             colors: [
                               Colors.transparent,
-                              const Color(0xFF0A0E1A).withValues(alpha: 0.85),
-                              const Color(0xFF0A0E1A),
+                              const Color(0xFF0D0B14).withValues(alpha: 0.85),
+                              const Color(0xFF0D0B14),
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
@@ -150,7 +150,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
                         children: [
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6366F1),
+                              backgroundColor: const Color(0xFFA855F7),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -200,7 +200,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
               if (_isLoading)
                 const SliverFillRemaining(
                   child: Center(
-                    child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+                    child: CircularProgressIndicator(color: Color(0xFFA855F7)),
                   ),
                 )
               else if (_songs.isEmpty)

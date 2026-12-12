@@ -6,7 +6,7 @@ class BlockedContentModal {
   static void show(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF161224),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
@@ -46,7 +46,7 @@ class BlockedContentModal {
                           ),
                           Switch(
                             value: isEnabled,
-                            activeColor: const Color(0xFF6366F1),
+                            activeColor: const Color(0xFFA855F7),
                             onChanged: (val) async {
                               await BlacklistManager.setEnabled(val);
                               setModalState(() {});

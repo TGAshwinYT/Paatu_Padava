@@ -11,9 +11,9 @@ class PartySyncSettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
           'Party Sync & Latency',
@@ -53,7 +53,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 18),
+        Icon(icon, color: const Color(0xFFA855F7), size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -86,9 +86,9 @@ class PartySyncSettingsScreen extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF131B2E),
+                color: const Color(0xFF1A152B),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.3)),
               ),
               child: ValueListenableBuilder<List<PeerDeviceInfo>>(
                 valueListenable: PartySyncCoordinator.connectedPeersNotifier,
@@ -142,7 +142,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                              color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -164,7 +164,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF0F172A),
+                            color: const Color(0xFF161224),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: Colors.white10),
                           ),
@@ -211,10 +211,10 @@ class PartySyncSettingsScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: const Color(0xFF161224),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: peer.isSelf ? const Color(0xFF6366F1).withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.05),
+          color: peer.isSelf ? const Color(0xFFA855F7).withValues(alpha: 0.4) : Colors.white.withValues(alpha: 0.05),
         ),
       ),
       child: Row(
@@ -252,7 +252,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1),
+                          color: const Color(0xFFA855F7),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: const Text('YOU', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold)),
@@ -309,14 +309,14 @@ class PartySyncSettingsScreen extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            const Color(0xFF6366F1).withValues(alpha: 0.25),
-            const Color(0xFF131B2E),
+            const Color(0xFFA855F7).withValues(alpha: 0.25),
+            const Color(0xFF1A152B),
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+        border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,7 +328,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
                 height: 42,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1),
+                  color: const Color(0xFFA855F7),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.speaker_group_rounded, color: Colors.white, size: 22),
@@ -381,7 +381,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
             child: ElevatedButton.icon(
               icon: const Icon(Icons.speaker_group_rounded, size: 16),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF6366F1),
+                backgroundColor: const Color(0xFFA855F7),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               ),
@@ -403,7 +403,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -428,7 +428,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                          color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
@@ -450,10 +450,10 @@ class PartySyncSettingsScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   SliderTheme(
                     data: SliderTheme.of(context).copyWith(
-                      activeTrackColor: const Color(0xFF6366F1),
+                      activeTrackColor: const Color(0xFFA855F7),
                       inactiveTrackColor: const Color(0xFF1E293B),
                       thumbColor: Colors.white,
-                      overlayColor: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                      overlayColor: const Color(0xFFA855F7).withValues(alpha: 0.2),
                     ),
                     child: Slider(
                       value: latencyMs.toDouble(),
@@ -495,7 +495,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -593,7 +593,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -693,7 +693,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
                   return Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A),
+                      color: const Color(0xFF161224),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
@@ -727,7 +727,7 @@ class PartySyncSettingsScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: const Color(0xFF161224),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: color.withValues(alpha: 0.2)),
       ),

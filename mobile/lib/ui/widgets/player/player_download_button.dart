@@ -236,7 +236,7 @@ class _PlayerDownloadButtonState extends State<PlayerDownloadButton>
                           height: widget.size,
                           child: CircularProgressIndicator(
                             value: progress > 0 ? progress : null,
-                            color: const Color(0xFF6366F1),
+                            color: const Color(0xFFA855F7),
                             backgroundColor: Colors.white12,
                             strokeWidth: 2.5,
                           ),

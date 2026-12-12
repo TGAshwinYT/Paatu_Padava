@@ -23,7 +23,7 @@ class StereoBalanceCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -86,7 +86,7 @@ class StereoBalanceCard extends StatelessWidget {
                   Expanded(
                     child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: const Color(0xFF6366F1),
+                        activeTrackColor: const Color(0xFFA855F7),
                         inactiveTrackColor: Colors.white12,
                         thumbColor: const Color(0xFF06B6D4),
                         overlayColor: const Color(0xFF06B6D4).withValues(alpha: 0.2),

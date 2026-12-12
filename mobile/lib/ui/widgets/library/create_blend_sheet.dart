@@ -138,7 +138,7 @@ class _CreateBlendSheetState extends State<CreateBlendSheet> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: const Color(0xFF131B2E),
+        backgroundColor: const Color(0xFF1A152B),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -157,7 +157,7 @@ class _CreateBlendSheetState extends State<CreateBlendSheet> {
                       height: 52,
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                          colors: [Color(0xFFA855F7), Color(0xFF8B5CF6)],
                         ),
                         shape: BoxShape.circle,
                         border: Border.all(color: Colors.white, width: 2),
@@ -238,7 +238,7 @@ class _CreateBlendSheetState extends State<CreateBlendSheet> {
 
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF0F172A),
+        color: Color(0xFF161224),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -268,7 +268,7 @@ class _CreateBlendSheetState extends State<CreateBlendSheet> {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF6366F1), Color(0xFFEC4899)],
+                        colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
                       ),
                       shape: BoxShape.circle,
                     ),

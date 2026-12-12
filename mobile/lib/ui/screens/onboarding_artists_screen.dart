@@ -473,7 +473,7 @@ class _OnboardingArtistsScreenState extends State<OnboardingArtistsScreen> with 
     final isReady = count >= 3;
 
     return Scaffold(
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF161224),
       body: SafeArea(
         child: Column(
           children: [
@@ -657,7 +657,7 @@ class _OnboardingArtistsScreenState extends State<OnboardingArtistsScreen> with 
             Container(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A),
+                color: const Color(0xFF161224),
                 border: Border(
                   top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
                 ),

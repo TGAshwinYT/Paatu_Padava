@@ -120,13 +120,13 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
             borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
             border: Border(
               top: BorderSide(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.35),
+                color: const Color(0xFFA855F7).withValues(alpha: 0.35),
                 width: 1.5,
               ),
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                color: const Color(0xFFA855F7).withValues(alpha: 0.12),
                 blurRadius: 32,
                 offset: const Offset(0, -8),
               ),
@@ -171,13 +171,13 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
                                   decoration: BoxDecoration(
                                     shape: BoxShape.circle,
                                     gradient: const LinearGradient(
-                                      colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                                      colors: [Color(0xFFA855F7), Color(0xFF8B5CF6)],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                     ),
                                     boxShadow: [
                                       BoxShadow(
-                                        color: const Color(0xFF6366F1).withValues(alpha: 0.4),
+                                        color: const Color(0xFFA855F7).withValues(alpha: 0.4),
                                         blurRadius: 12,
                                       ),
                                     ],
@@ -272,7 +272,7 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.22),
+                        color: const Color(0xFFA855F7).withValues(alpha: 0.22),
                         blurRadius: 36,
                         spreadRadius: 6,
                       ),
@@ -337,12 +337,12 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
           decoration: BoxDecoration(
             color: timer.isFadingOut
                 ? const Color(0xFFF59E0B).withValues(alpha: 0.15)
-                : const Color(0xFF6366F1).withValues(alpha: 0.12),
+                : const Color(0xFFA855F7).withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: timer.isFadingOut
                   ? const Color(0xFFF59E0B).withValues(alpha: 0.4)
-                  : const Color(0xFF6366F1).withValues(alpha: 0.25),
+                  : const Color(0xFFA855F7).withValues(alpha: 0.25),
             ),
           ),
           child: Row(
@@ -428,7 +428,7 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
         decoration: BoxDecoration(
           color: const Color(0xFF1E293B).withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.35)),
+          border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.35)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -501,19 +501,19 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
                   padding: EdgeInsets.symmetric(horizontal: isCompact ? 12 : 10, vertical: 6),
                   decoration: BoxDecoration(
                     color: isSelected
-                        ? const Color(0xFF6366F1).withValues(alpha: 0.18)
-                        : const Color(0xFF131B2E).withValues(alpha: 0.7),
+                        ? const Color(0xFFA855F7).withValues(alpha: 0.18)
+                        : const Color(0xFF1A152B).withValues(alpha: 0.7),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: isSelected
-                          ? const Color(0xFF6366F1)
+                          ? const Color(0xFFA855F7)
                           : Colors.white.withValues(alpha: 0.07),
                       width: isSelected ? 1.5 : 1,
                     ),
                     boxShadow: isSelected
                         ? [
                             BoxShadow(
-                              color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                              color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                               blurRadius: 10,
                               offset: const Offset(0, 2),
                             ),
@@ -526,7 +526,7 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
                         padding: const EdgeInsets.all(7),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? const Color(0xFF6366F1).withValues(alpha: 0.3)
+                              ? const Color(0xFFA855F7).withValues(alpha: 0.3)
                               : Colors.white.withValues(alpha: 0.05),
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -583,7 +583,7 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
         Container(
           padding: EdgeInsets.all(isCompact ? 10 : 16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E).withValues(alpha: 0.7),
+            color: const Color(0xFF1A152B).withValues(alpha: 0.7),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -611,12 +611,12 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
                     decoration: BoxDecoration(
                       color: _isEndOfTrack
                           ? Colors.white.withValues(alpha: 0.06)
-                          : const Color(0xFF6366F1).withValues(alpha: 0.2),
+                          : const Color(0xFFA855F7).withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: _isEndOfTrack
                             ? Colors.white12
-                            : const Color(0xFF6366F1).withValues(alpha: 0.4),
+                            : const Color(0xFFA855F7).withValues(alpha: 0.4),
                       ),
                     ),
                     child: Text(
@@ -650,10 +650,10 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
                   Expanded(
                     child: SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: const Color(0xFF6366F1),
+                        activeTrackColor: const Color(0xFFA855F7),
                         inactiveTrackColor: Colors.white.withValues(alpha: 0.1),
                         thumbColor: const Color(0xFF818CF8),
-                        overlayColor: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                        overlayColor: const Color(0xFFA855F7).withValues(alpha: 0.2),
                         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 9),
                         trackHeight: 4,
                       ),
@@ -710,14 +710,14 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                colors: [Color(0xFFA855F7), Color(0xFF8B5CF6)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 BoxShadow(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.4),
+                  color: const Color(0xFFA855F7).withValues(alpha: 0.4),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
                 ),

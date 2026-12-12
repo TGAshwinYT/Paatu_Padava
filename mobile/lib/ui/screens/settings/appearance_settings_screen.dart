@@ -11,7 +11,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
           'Appearance & Display',
@@ -54,7 +54,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 18),
+        Icon(icon, color: const Color(0xFFA855F7), size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -82,7 +82,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -119,8 +119,8 @@ class AppearanceSettingsScreen extends StatelessWidget {
                         child: _buildThemeCard(
                           title: 'Dark Indigo',
                           subtitle: '#0A0E1A deep midnight slate contrast',
-                          color: const Color(0xFF0F172A),
-                          borderColor: const Color(0xFF6366F1),
+                          color: const Color(0xFF161224),
+                          borderColor: const Color(0xFFA855F7),
                           isSelected: currentTheme == 'dark_indigo',
                           onTap: () => SettingsManager.setThemeMode('dark_indigo'),
                         ),
@@ -152,7 +152,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
           color: color,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? const Color(0xFF6366F1) : Colors.white.withValues(alpha: 0.1),
+            color: isSelected ? const Color(0xFFA855F7) : Colors.white.withValues(alpha: 0.1),
             width: isSelected ? 2.0 : 1.0,
           ),
         ),
@@ -167,7 +167,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? const Color(0xFF6366F1).withValues(alpha: 0.2)
+                          ? const Color(0xFFA855F7).withValues(alpha: 0.2)
                           : Colors.white.withValues(alpha: 0.05),
                       borderRadius: BorderRadius.circular(6),
                     ),
@@ -187,7 +187,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 const SizedBox(width: 4),
                 Icon(
                   isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-                  color: isSelected ? const Color(0xFF6366F1) : const Color(0xFF475569),
+                  color: isSelected ? const Color(0xFFA855F7) : const Color(0xFF475569),
                   size: 20,
                 ),
               ],
@@ -221,7 +221,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -234,7 +234,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF6366F1), Color(0xFFEC4899)],
+                        colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
                       ),
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -280,7 +280,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -337,7 +337,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -394,7 +394,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -453,10 +453,10 @@ class AppearanceSettingsScreen extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.2) : const Color(0xFF1E293B),
+            color: isSelected ? const Color(0xFFA855F7).withValues(alpha: 0.2) : const Color(0xFF1E293B),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: isSelected ? const Color(0xFF6366F1) : Colors.white.withValues(alpha: 0.05),
+              color: isSelected ? const Color(0xFFA855F7) : Colors.white.withValues(alpha: 0.05),
               width: 1.5,
             ),
           ),

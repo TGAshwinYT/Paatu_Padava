@@ -47,7 +47,7 @@ class SettingsAboutCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -56,7 +56,7 @@ class SettingsAboutCard extends StatelessWidget {
         children: [
           Row(
             children: const [
-              Icon(Icons.music_note_rounded, color: Color(0xFF6366F1), size: 24),
+              Icon(Icons.music_note_rounded, color: Color(0xFFA855F7), size: 24),
               SizedBox(width: 10),
               Text(
                 'Paatu Padava Mobile',

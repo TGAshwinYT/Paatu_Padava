@@ -119,7 +119,7 @@ class NumberedChartView extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E).withValues(alpha: 0.7),
+        color: const Color(0xFF1A152B).withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: rank == 1
@@ -250,7 +250,7 @@ class NumberedChartView extends StatelessWidget {
             child: Container(
               width: 140,
               decoration: BoxDecoration(
-                color: const Color(0xFF131B2E),
+                color: const Color(0xFF1A152B),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: rank == 1

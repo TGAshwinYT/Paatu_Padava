@@ -30,7 +30,7 @@ class SearchConstants {
     {
       'title': 'Hindi Top 50',
       'query': 'Hindi Top Songs',
-      'colors': [Color(0xFF6366F1), Color(0xFF4F46E5)],
+      'colors': [Color(0xFFA855F7), Color(0xFF4F46E5)],
       'icon': Icons.trending_up_rounded,
     },
     {

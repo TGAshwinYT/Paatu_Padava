@@ -74,7 +74,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
   void _showCollaborationSheet(BuildContext hostContext, UserPlaylist playlist) {
     showModalBottomSheet(
       context: hostContext,
-      backgroundColor: const Color(0xFF131B2E),
+      backgroundColor: const Color(0xFF1A152B),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -106,7 +106,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                          color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(Icons.group_rounded, color: Color(0xFF818CF8), size: 24),
@@ -162,9 +162,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF0A0E1A),
+                        color: const Color(0xFF0D0B14),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.4)),
+                        border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.4)),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -180,7 +180,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                           ),
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF6366F1),
+                              backgroundColor: const Color(0xFFA855F7),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             ),
@@ -239,7 +239,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                       width: double.infinity,
                       child: ElevatedButton.icon(
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF6366F1),
+                          backgroundColor: const Color(0xFFA855F7),
                           foregroundColor: Colors.white,
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -281,7 +281,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
     return Container(
       color: const Color(0xFF1E293B),
       child: const Center(
-        child: Icon(Icons.playlist_play_rounded, size: 80, color: Color(0xFF6366F1)),
+        child: Icon(Icons.playlist_play_rounded, size: 80, color: Color(0xFFA855F7)),
       ),
     );
   }
@@ -300,9 +300,9 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
 
         if (playlist == null) {
           return Scaffold(
-            backgroundColor: const Color(0xFF0A0E1A),
+            backgroundColor: const Color(0xFF0D0B14),
             appBar: AppBar(
-              backgroundColor: const Color(0xFF0F172A),
+              backgroundColor: const Color(0xFF161224),
               title: const Text('Playlist', style: TextStyle(color: Colors.white)),
               leading: IconButton(
                 icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
@@ -326,7 +326,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
         );
 
         return Scaffold(
-          backgroundColor: const Color(0xFF0A0E1A),
+          backgroundColor: const Color(0xFF0D0B14),
           body: Stack(
             children: [
               CustomScrollView(
@@ -334,7 +334,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                   SliverAppBar(
                     expandedHeight: 260.0,
                     pinned: true,
-                    backgroundColor: const Color(0xFF0F172A),
+                    backgroundColor: const Color(0xFF161224),
                     leading: IconButton(
                       icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                       onPressed: () => Navigator.pop(context),
@@ -496,8 +496,8 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                               gradient: LinearGradient(
                                 colors: [
                                   Colors.transparent,
-                                  const Color(0xFF0A0E1A).withValues(alpha: 0.85),
-                                  const Color(0xFF0A0E1A),
+                                  const Color(0xFF0D0B14).withValues(alpha: 0.85),
+                                  const Color(0xFF0D0B14),
                                 ],
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
@@ -574,7 +574,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
                                   colors: [
-                                    const Color(0xFF6366F1).withValues(alpha: 0.15),
+                                    const Color(0xFFA855F7).withValues(alpha: 0.15),
                                     const Color(0xFFEC4899).withValues(alpha: 0.15),
                                   ],
                                 ),
@@ -587,7 +587,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                     padding: const EdgeInsets.all(8),
                                     decoration: const BoxDecoration(
                                       gradient: LinearGradient(
-                                        colors: [Color(0xFF6366F1), Color(0xFFEC4899)],
+                                        colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
                                       ),
                                       shape: BoxShape.circle,
                                     ),
@@ -612,7 +612,7 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                                 children: [
                                   ElevatedButton.icon(
                                     style: ElevatedButton.styleFrom(
-                                      backgroundColor: const Color(0xFF6366F1),
+                                      backgroundColor: const Color(0xFFA855F7),
                                       foregroundColor: Colors.white,
                                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

@@ -14,7 +14,7 @@ class AudioQualitySettingsCard extends StatelessWidget {
     return RadioListTile<String>(
       value: value,
       groupValue: groupValue,
-      activeColor: const Color(0xFF6366F1),
+      activeColor: const Color(0xFFA855F7),
       onChanged: onChanged,
       title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w500)),
       subtitle: Text(subtitle, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
@@ -25,7 +25,7 @@ class AudioQualitySettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -36,7 +36,7 @@ class AudioQualitySettingsCard extends StatelessWidget {
             builder: (context, isEnabled, _) {
               return SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                activeColor: const Color(0xFF6366F1),
+                activeColor: const Color(0xFFA855F7),
                 title: const Text(
                   'Loudness Normalization (ReplayGain)',
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
@@ -56,7 +56,7 @@ class AudioQualitySettingsCard extends StatelessWidget {
             builder: (context, isAutoplay, _) {
               return SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                activeColor: const Color(0xFF6366F1),
+                activeColor: const Color(0xFFA855F7),
                 title: const Text(
                   'Autoplay Similar Songs',
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
@@ -99,7 +99,7 @@ class AudioQualitySettingsCard extends StatelessWidget {
                     ),
                     SliderTheme(
                       data: SliderTheme.of(context).copyWith(
-                        activeTrackColor: const Color(0xFF6366F1),
+                        activeTrackColor: const Color(0xFFA855F7),
                         inactiveTrackColor: Colors.white12,
                         thumbColor: Colors.white,
                         thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
@@ -269,7 +269,7 @@ class AudioQualitySettingsCard extends StatelessWidget {
             builder: (context, gesturesEnabled, _) {
               return SwitchListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                activeColor: const Color(0xFF6366F1),
+                activeColor: const Color(0xFFA855F7),
                 title: const Text(
                   'Player Touch Gestures',
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),

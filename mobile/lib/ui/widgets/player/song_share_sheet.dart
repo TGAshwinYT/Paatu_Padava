@@ -17,7 +17,7 @@ class SongShareSheet extends StatefulWidget {
   static void show(BuildContext context, {required Song song}) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF161224),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -93,7 +93,7 @@ class _SongShareSheetState extends State<SongShareSheet> {
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: const Color(0xFF6366F1),
+        backgroundColor: const Color(0xFFA855F7),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         content: const Row(
@@ -143,15 +143,15 @@ class _SongShareSheetState extends State<SongShareSheet> {
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [Color(0xFF1E1B4B), Color(0xFF0F172A), Color(0xFF020617)],
+                    colors: [Color(0xFF1E1B4B), Color(0xFF161224), Color(0xFF020617)],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.35), width: 1.5),
+                  border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.35), width: 1.5),
                   boxShadow: [
                     BoxShadow(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.25),
+                      color: const Color(0xFFA855F7).withValues(alpha: 0.25),
                       blurRadius: 28,
                       offset: const Offset(0, 10),
                     ),
@@ -171,7 +171,7 @@ class _SongShareSheetState extends State<SongShareSheet> {
                               height: 26,
                               decoration: BoxDecoration(
                                 gradient: const LinearGradient(
-                                  colors: [Color(0xFF6366F1), Color(0xFFEC4899)],
+                                  colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
                                 ),
                                 borderRadius: BorderRadius.circular(8),
                               ),
@@ -192,7 +192,7 @@ class _SongShareSheetState extends State<SongShareSheet> {
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                           decoration: BoxDecoration(
-                            color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                            color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Text(
@@ -300,7 +300,7 @@ class _SongShareSheetState extends State<SongShareSheet> {
                 Expanded(
                   child: ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF6366F1),
+                      backgroundColor: const Color(0xFFA855F7),
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),

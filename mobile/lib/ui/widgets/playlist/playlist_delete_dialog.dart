@@ -19,7 +19,7 @@ Future<bool> showDeletePlaylistDialog(
     context: context,
     builder: (dialogCtx) => StatefulBuilder(
       builder: (ctx, setDialogState) => AlertDialog(
-        backgroundColor: const Color(0xFF131B2E),
+        backgroundColor: const Color(0xFF1A152B),
         title: Text(
           isOwner ? 'Delete Playlist?' : 'Leave Playlist?',
           style: const TextStyle(color: Colors.white),

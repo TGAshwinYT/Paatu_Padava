@@ -151,7 +151,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
     if (playlist.isBlend) {
       return Container(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(colors: [Color(0xFF6366F1), Color(0xFFEC4899)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+          gradient: LinearGradient(colors: [Color(0xFFA855F7), Color(0xFFEC4899)], begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: const Icon(Icons.auto_awesome_rounded, color: Colors.white, size: 22),
       );

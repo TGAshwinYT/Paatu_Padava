@@ -7,7 +7,7 @@ class BatteryOptimizationModal {
   static void show(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF161224),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -141,7 +141,7 @@ class BatteryOptimizationModal {
                               label: const Text('Manage Battery Optimization'),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: const Color(0xFF818CF8),
-                                side: const BorderSide(color: Color(0xFF6366F1), width: 1),
+                                side: const BorderSide(color: Color(0xFFA855F7), width: 1),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 padding: const EdgeInsets.symmetric(vertical: 12),
                               ),

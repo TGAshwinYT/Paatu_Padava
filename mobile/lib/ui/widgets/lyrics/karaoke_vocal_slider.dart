@@ -77,7 +77,7 @@ class _KaraokeVocalSliderState extends State<KaraokeVocalSlider> {
                     margin: const EdgeInsets.only(right: 10),
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF0F172A).withValues(alpha: 0.90),
+                      color: const Color(0xFF161224).withValues(alpha: 0.90),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: isMuted
@@ -166,7 +166,7 @@ class _KaraokeVocalSliderState extends State<KaraokeVocalSlider> {
                                     end: Alignment.topCenter,
                                     colors: isMuted
                                         ? [const Color(0xFF06B6D4), const Color(0xFF38BDF8)]
-                                        : [const Color(0xFF6366F1), const Color(0xFF818CF8)],
+                                        : [const Color(0xFFA855F7), const Color(0xFF818CF8)],
                                   ),
                                   borderRadius: BorderRadius.circular(24),
                                 ),

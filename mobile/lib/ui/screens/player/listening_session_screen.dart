@@ -170,7 +170,7 @@ class _ListeningSessionScreenState extends State<ListeningSessionScreen> {
                       gradient: LinearGradient(
                         colors: [
                           const Color(0xFF4F46E5).withValues(alpha: 0.35),
-                          const Color(0xFF0F172A),
+                          const Color(0xFF161224),
                         ],
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,

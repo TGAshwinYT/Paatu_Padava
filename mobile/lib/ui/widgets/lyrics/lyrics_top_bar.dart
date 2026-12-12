@@ -41,7 +41,7 @@ class LyricsTopBar extends StatelessWidget {
             right: 12,
           ),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A0E1A).withValues(alpha: 0.65),
+            color: const Color(0xFF0D0B14).withValues(alpha: 0.65),
             border: Border(
               bottom: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
             ),
@@ -130,7 +130,7 @@ class LyricsTopBar extends StatelessWidget {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: !isEnglish ? const Color(0xFF6366F1) : Colors.transparent,
+                                  color: !isEnglish ? const Color(0xFFA855F7) : Colors.transparent,
                                   borderRadius: BorderRadius.circular(15),
                                 ),
                                 child: Text(
@@ -149,7 +149,7 @@ class LyricsTopBar extends StatelessWidget {
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
-                                  color: isEnglish ? const Color(0xFF6366F1) : Colors.transparent,
+                                  color: isEnglish ? const Color(0xFFA855F7) : Colors.transparent,
                                   borderRadius: BorderRadius.circular(15),
                                 ),
                                 child: Text(

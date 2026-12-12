@@ -12,7 +12,7 @@ class DiagnosticsSettingsCard extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Row(
           children: [
@@ -27,7 +27,7 @@ class DiagnosticsSettingsCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF0A0E1A),
+              color: const Color(0xFF0D0B14),
               borderRadius: BorderRadius.circular(10),
               border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
             ),
@@ -84,7 +84,7 @@ class DiagnosticsSettingsCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                  color: const Color(0xFFA855F7).withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.bug_report_rounded, color: Color(0xFF818CF8), size: 22),
@@ -117,7 +117,7 @@ class DiagnosticsSettingsCard extends StatelessWidget {
                   icon: const Icon(Icons.article_outlined, size: 16),
                   label: const Text('View Logs'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: const Color(0xFFA855F7),
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                     padding: const EdgeInsets.symmetric(vertical: 12),

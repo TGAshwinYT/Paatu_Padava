@@ -27,7 +27,7 @@ class LanguagePreferencesModal {
   static void show(BuildContext context) {
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF161224),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -55,7 +55,7 @@ class LanguagePreferencesModal {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF131B2E),
+                color: const Color(0xFF1A152B),
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
               ),
@@ -78,7 +78,7 @@ class LanguagePreferencesModal {
                           return FilterChip(
                             label: Text(lang),
                             selected: isSelected,
-                            selectedColor: const Color(0xFF6366F1),
+                            selectedColor: const Color(0xFFA855F7),
                             backgroundColor: const Color(0xFF1E293B),
                             labelStyle: TextStyle(
                               color: isSelected ? Colors.white : Colors.white70,
@@ -119,12 +119,14 @@ class LanguagePreferencesModal {
                         valueListenable: SettingsManager.lyricsPreferredLanguageNotifier,
                         builder: (context, preferredLang, _) {
                           final isEnglish = preferredLang == 'english';
-                          return Row(
+                          return Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
                             children: [
                               ChoiceChip(
                                 label: const Text('Default / Native Script'),
                                 selected: !isEnglish,
-                                selectedColor: const Color(0xFF6366F1),
+                                selectedColor: const Color(0xFFA855F7),
                                 backgroundColor: const Color(0xFF1E293B),
                                 labelStyle: TextStyle(
                                   color: !isEnglish ? Colors.white : Colors.white70,
@@ -139,7 +141,7 @@ class LanguagePreferencesModal {
                               ChoiceChip(
                                 label: const Text('Romanized English'),
                                 selected: isEnglish,
-                                selectedColor: const Color(0xFF6366F1),
+                                selectedColor: const Color(0xFFA855F7),
                                 backgroundColor: const Color(0xFF1E293B),
                                 labelStyle: TextStyle(
                                   color: isEnglish ? Colors.white : Colors.white70,

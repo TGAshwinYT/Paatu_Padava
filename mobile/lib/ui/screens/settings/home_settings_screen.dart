@@ -10,7 +10,7 @@ class HomeSettingsScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         title: const Text(
           'Home Feed & Experience',
@@ -51,7 +51,7 @@ class HomeSettingsScreen extends StatelessWidget {
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
       children: [
-        Icon(icon, color: const Color(0xFF6366F1), size: 18),
+        Icon(icon, color: const Color(0xFFA855F7), size: 18),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
@@ -79,7 +79,7 @@ class HomeSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -144,7 +144,7 @@ class HomeSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -205,7 +205,7 @@ class HomeSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -219,7 +219,7 @@ class HomeSettingsScreen extends StatelessWidget {
                     type: MaterialType.transparency,
                     child: SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      activeColor: const Color(0xFF6366F1),
+                      activeColor: const Color(0xFFA855F7),
                       value: remember,
                       onChanged: (val) => SettingsManager.setHomeRememberFeeling(val),
                       title: const Text(
@@ -252,7 +252,7 @@ class HomeSettingsScreen extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
           ),
@@ -266,7 +266,7 @@ class HomeSettingsScreen extends StatelessWidget {
                     type: MaterialType.transparency,
                     child: SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      activeColor: const Color(0xFF6366F1),
+                      activeColor: const Color(0xFFA855F7),
                       value: showQuickPicks,
                       onChanged: (val) => SettingsManager.setHomeShowQuickPicks(val),
                       title: const Text(
@@ -289,7 +289,7 @@ class HomeSettingsScreen extends StatelessWidget {
                     type: MaterialType.transparency,
                     child: SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      activeColor: const Color(0xFF6366F1),
+                      activeColor: const Color(0xFFA855F7),
                       value: dynamicBg,
                       onChanged: (val) => SettingsManager.setDynamicBackground(val),
                       title: const Text(
@@ -315,7 +315,7 @@ class HomeSettingsScreen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A),
+        color: const Color(0xFF161224),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.3)),
       ),
@@ -366,10 +366,10 @@ class HomeSettingsScreen extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.15) : const Color(0xFF0F172A),
+          color: isSelected ? const Color(0xFFA855F7).withValues(alpha: 0.15) : const Color(0xFF161224),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? const Color(0xFF6366F1) : Colors.white.withValues(alpha: 0.05),
+            color: isSelected ? const Color(0xFFA855F7) : Colors.white.withValues(alpha: 0.05),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),
@@ -398,7 +398,7 @@ class HomeSettingsScreen extends StatelessWidget {
               ),
             ),
             if (isSelected)
-              const Icon(Icons.check_circle_rounded, color: Color(0xFF6366F1), size: 18),
+              const Icon(Icons.check_circle_rounded, color: Color(0xFFA855F7), size: 18),
           ],
         ),
       ),
@@ -419,10 +419,10 @@ class HomeSettingsScreen extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF6366F1).withValues(alpha: 0.15) : const Color(0xFF0F172A),
+          color: isSelected ? const Color(0xFFA855F7).withValues(alpha: 0.15) : const Color(0xFF161224),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: isSelected ? const Color(0xFF6366F1) : Colors.white.withValues(alpha: 0.05),
+            color: isSelected ? const Color(0xFFA855F7) : Colors.white.withValues(alpha: 0.05),
             width: isSelected ? 1.5 : 1.0,
           ),
         ),

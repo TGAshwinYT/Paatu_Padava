@@ -106,7 +106,7 @@ class FeelingChipsBar extends StatelessWidget {
                         end: Alignment.bottomRight,
                       )
                     : null,
-                color: isSelected ? null : const Color(0xFF131B2E),
+                color: isSelected ? null : const Color(0xFF1A152B),
                 border: Border.all(
                   color: isSelected ? Colors.transparent : Colors.white.withValues(alpha: 0.08),
                   width: 1,

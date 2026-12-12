@@ -30,7 +30,7 @@ class LanguageSettingsCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -53,7 +53,7 @@ class LanguageSettingsCard extends StatelessWidget {
                   return FilterChip(
                     label: Text(lang),
                     selected: isSelected,
-                    selectedColor: const Color(0xFF6366F1),
+                    selectedColor: const Color(0xFFA855F7),
                     backgroundColor: const Color(0xFF1E293B),
                     labelStyle: TextStyle(
                       color: isSelected ? Colors.white : Colors.white70,
@@ -91,7 +91,7 @@ class LanguageSettingsCard extends StatelessWidget {
                       ChoiceChip(
                         label: const Text('Default / Native Script'),
                         selected: !isEnglish,
-                        selectedColor: const Color(0xFF6366F1),
+                        selectedColor: const Color(0xFFA855F7),
                         backgroundColor: const Color(0xFF1E293B),
                         labelStyle: TextStyle(
                           color: !isEnglish ? Colors.white : Colors.white70,
@@ -106,7 +106,7 @@ class LanguageSettingsCard extends StatelessWidget {
                       ChoiceChip(
                         label: const Text('Romanized English'),
                         selected: isEnglish,
-                        selectedColor: const Color(0xFF6366F1),
+                        selectedColor: const Color(0xFFA855F7),
                         backgroundColor: const Color(0xFF1E293B),
                         labelStyle: TextStyle(
                           color: isEnglish ? Colors.white : Colors.white70,

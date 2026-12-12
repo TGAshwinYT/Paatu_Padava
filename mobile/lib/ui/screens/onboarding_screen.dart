@@ -224,7 +224,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -318,7 +318,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? const Color(0xFF1DB954).withValues(alpha: 0.16)
-                              : const Color(0xFF131B2E),
+                              : const Color(0xFF1A152B),
                           borderRadius: BorderRadius.circular(16),
                           border: Border.all(
                             color: isSelected
@@ -381,7 +381,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A0E1A),
+            color: const Color(0xFF0D0B14),
             border: Border(
               top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
             ),
@@ -490,7 +490,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             )
                           : null),
                   filled: true,
-                  fillColor: const Color(0xFF131B2E),
+                  fillColor: const Color(0xFF1A152B),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(24),
                     borderSide: BorderSide.none,
@@ -594,10 +594,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     memCacheWidth: 200,
                                     memCacheHeight: 200,
                                     placeholder: (_, __) => Container(
-                                      color: const Color(0xFF131B2E),
+                                      color: const Color(0xFF1A152B),
                                     ),
                                     errorWidget: (_, __, ___) => Container(
-                                      color: const Color(0xFF131B2E),
+                                      color: const Color(0xFF1A152B),
                                       child: const Icon(
                                         Icons.person,
                                         color: Colors.white38,
@@ -606,7 +606,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                                     ),
                                   )
                                 : Container(
-                                    color: const Color(0xFF131B2E),
+                                    color: const Color(0xFF1A152B),
                                     child: const Icon(
                                       Icons.person,
                                       color: Colors.white38,
@@ -654,7 +654,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
           decoration: BoxDecoration(
-            color: const Color(0xFF0A0E1A),
+            color: const Color(0xFF0D0B14),
             border: Border(
               top: BorderSide(color: Colors.white.withValues(alpha: 0.06)),
             ),

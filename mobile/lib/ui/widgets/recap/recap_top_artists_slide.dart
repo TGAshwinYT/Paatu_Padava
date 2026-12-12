@@ -125,7 +125,7 @@ class RecapTopArtistsSlide extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF0F172A)],
+          colors: [Color(0xFF1E1B4B), Color(0xFF312E81), Color(0xFF161224)],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),

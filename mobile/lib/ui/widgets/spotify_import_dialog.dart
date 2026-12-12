@@ -371,7 +371,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
     showDialog(
       context: context,
       builder: (dialogCtx) => AlertDialog(
-        backgroundColor: const Color(0xFF131B2E),
+        backgroundColor: const Color(0xFF1A152B),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),
           side: const BorderSide(color: Color(0x331DB954), width: 1.5),
@@ -414,7 +414,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFF0A0E1A),
+                color: const Color(0xFF0D0B14),
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(color: Colors.white12),
               ),
@@ -457,7 +457,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
               constraints: const BoxConstraints(maxHeight: 180),
               child: Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0A0E1A),
+                  color: const Color(0xFF0D0B14),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.white10),
                 ),
@@ -525,7 +525,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
           ElevatedButton(
             onPressed: () => Navigator.of(dialogCtx).pop(),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6366F1),
+              backgroundColor: const Color(0xFFA855F7),
               foregroundColor: Colors.white,
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
@@ -554,7 +554,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
         margin: EdgeInsets.only(bottom: bottomInset),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         decoration: const BoxDecoration(
-          color: Color(0xFF131B2E),
+          color: Color(0xFF1A152B),
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
           border: Border(
             top: BorderSide(color: Color(0x331DB954), width: 1.5),
@@ -689,7 +689,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0A0E1A),
+                          color: const Color(0xFF0D0B14),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(color: Colors.white10),
                         ),
@@ -813,7 +813,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
               // Input field (URL)
               Container(
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0A0E1A),
+                  color: const Color(0xFF0D0B14),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: Colors.white12),
                 ),
@@ -869,7 +869,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0A0E1A),
+                    color: const Color(0xFF0D0B14),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: const Color(0x331DB954)),
                   ),
@@ -938,7 +938,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: const Color(0xFFA855F7),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
@@ -1020,7 +1020,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: const Color(0xFFA855F7),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),

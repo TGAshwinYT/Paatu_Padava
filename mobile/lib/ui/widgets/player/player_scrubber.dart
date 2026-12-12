@@ -80,7 +80,7 @@ class _PlayerScrubberState extends State<PlayerScrubber> {
                       thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                       overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                       trackHeight: 4,
-                      activeTrackColor: const Color(0xFF6366F1),
+                      activeTrackColor: const Color(0xFFA855F7),
                       secondaryActiveTrackColor: Colors.white38, // "downloaded" segment
                       inactiveTrackColor: const Color(0xFF1E293B),
                       thumbColor: Colors.white,

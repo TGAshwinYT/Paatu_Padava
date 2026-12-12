@@ -28,14 +28,14 @@ class _OfflineScreenState extends State<OfflineScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       body: Stack(
         children: [
           CustomScrollView(
             slivers: [
               // Top App Bar
               SliverAppBar(
-                backgroundColor: const Color(0xFF0A0E1A),
+                backgroundColor: const Color(0xFF0D0B14),
                 pinned: true,
                 elevation: 0,
                 leading: IconButton(
@@ -98,7 +98,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                               Container(
                                 padding: const EdgeInsets.all(22),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF131B2E),
+                                  color: const Color(0xFF1A152B),
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                                 ),
@@ -161,7 +161,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
                               gradient: const LinearGradient(
-                                colors: [Color(0xFF064E3B), Color(0xFF0F172A)],
+                                colors: [Color(0xFF064E3B), Color(0xFF161224)],
                                 begin: Alignment.topLeft,
                                 end: Alignment.bottomRight,
                               ),

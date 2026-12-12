@@ -61,7 +61,7 @@ class ArtistPickerSheet {
     // Spotify-style "Go to artist" selection bottom sheet
     showModalBottomSheet(
       context: context,
-      backgroundColor: const Color(0xFF131B2E),
+      backgroundColor: const Color(0xFF1A152B),
       barrierColor: Colors.black.withValues(alpha: 0.65),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -96,7 +96,7 @@ class ArtistPickerSheet {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                          color: const Color(0xFFA855F7).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Icon(
@@ -149,7 +149,7 @@ class ArtistPickerSheet {
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            const Color(0xFF6366F1).withValues(alpha: 0.8),
+                            const Color(0xFFA855F7).withValues(alpha: 0.8),
                             const Color(0xFF3B82F6).withValues(alpha: 0.6),
                           ],
                           begin: Alignment.topLeft,

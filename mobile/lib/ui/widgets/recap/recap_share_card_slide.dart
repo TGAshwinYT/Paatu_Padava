@@ -13,7 +13,7 @@ class RecapShareCardSlide extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF030712), Color(0xFF111827), Color(0xFF0F172A)],
+          colors: [Color(0xFF030712), Color(0xFF111827), Color(0xFF161224)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -31,12 +31,12 @@ class RecapShareCardSlide extends StatelessWidget {
                   padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
-                      colors: [Color(0xFF1E1B4B), Color(0xFF172554), Color(0xFF0F172A)],
+                      colors: [Color(0xFF1E1B4B), Color(0xFF172554), Color(0xFF161224)],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
                     borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.4), width: 1.5),
+                    border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.4), width: 1.5),
                     boxShadow: [
                       BoxShadow(
                         color: const Color(0xFF4F46E5).withValues(alpha: 0.25),
@@ -59,7 +59,7 @@ class RecapShareCardSlide extends StatelessWidget {
                                 height: 28,
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
-                                    colors: [Color(0xFF6366F1), Color(0xFFEC4899)],
+                                    colors: [Color(0xFFA855F7), Color(0xFFEC4899)],
                                   ),
                                   borderRadius: BorderRadius.circular(8),
                                 ),
@@ -79,7 +79,7 @@ class RecapShareCardSlide extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                              color: const Color(0xFFA855F7).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -187,12 +187,12 @@ class RecapShareCardSlide extends StatelessWidget {
                 width: double.infinity,
                 child: ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: const Color(0xFFA855F7),
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     elevation: 6,
-                    shadowColor: const Color(0xFF6366F1).withValues(alpha: 0.5),
+                    shadowColor: const Color(0xFFA855F7).withValues(alpha: 0.5),
                   ),
                   icon: const Icon(Icons.share_rounded, size: 20),
                   label: Text(
@@ -213,7 +213,7 @@ class RecapShareCardSlide extends StatelessWidget {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Recap summary copied to clipboard! Share it with friends.'),
-                        backgroundColor: Color(0xFF6366F1),
+                        backgroundColor: Color(0xFFA855F7),
                       ),
                     );
                   },

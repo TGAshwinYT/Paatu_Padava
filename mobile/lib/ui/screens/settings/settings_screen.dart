@@ -85,7 +85,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0F172A),
+        backgroundColor: const Color(0xFF161224),
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
@@ -121,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       final isNorm = SettingsManager.isVolumeNormalizationEnabled;
                       return SettingsNavigationTile(
                         icon: Icons.graphic_eq_rounded,
-                        iconColor: const Color(0xFF6366F1),
+                        iconColor: const Color(0xFFA855F7),
                         title: 'Audio Quality & Streaming',
                         subtitle: '$qualityLabel • Loudness Normalization ${isNorm ? "On" : "Off"}',
                         onTap: () {

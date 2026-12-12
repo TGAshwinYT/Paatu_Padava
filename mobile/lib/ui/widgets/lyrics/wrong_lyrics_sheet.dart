@@ -13,7 +13,7 @@ class WrongLyricsSheet {
       await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF0F172A),
+      backgroundColor: const Color(0xFF161224),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -188,7 +188,7 @@ class WrongLyricsSheet {
         context: context,
         builder: (dialogContext) {
           return AlertDialog(
-            backgroundColor: const Color(0xFF0F172A),
+            backgroundColor: const Color(0xFF161224),
             title: const Text('Paste Custom Lyrics', style: TextStyle(color: Colors.white)),
             content: TextField(
               controller: pasteController,

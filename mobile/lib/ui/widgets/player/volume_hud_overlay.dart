@@ -77,7 +77,7 @@ class _VolumeHudOverlayState extends State<VolumeHudOverlay>
               width: 140,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.88),
+                color: const Color(0xFF161224).withValues(alpha: 0.88),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
                 boxShadow: [
@@ -119,7 +119,7 @@ class _VolumeHudOverlayState extends State<VolumeHudOverlay>
                       child: LinearProgressIndicator(
                         value: widget.volume.clamp(0.0, 1.0),
                         backgroundColor: Colors.white.withValues(alpha: 0.15),
-                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF6366F1)),
+                        valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFA855F7)),
                       ),
                     ),
                   ),

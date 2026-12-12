@@ -40,7 +40,7 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Created "${pl.title}" and added song!'),
-        backgroundColor: const Color(0xFF6366F1),
+        backgroundColor: const Color(0xFFA855F7),
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -50,7 +50,7 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF131B2E),
+        color: Color(0xFF1A152B),
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.only(
@@ -95,7 +95,7 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: const Color(0xFF0A0E1A),
+              color: const Color(0xFF0D0B14),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
@@ -143,13 +143,13 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                  color: const Color(0xFFA855F7).withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.3)),
+                  border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.3)),
                 ),
                 child: Row(
                   children: const [
-                    Icon(Icons.add_circle_rounded, color: Color(0xFF6366F1), size: 22),
+                    Icon(Icons.add_circle_rounded, color: Color(0xFFA855F7), size: 22),
                     SizedBox(width: 12),
                     Text(
                       'New Playlist',
@@ -171,7 +171,7 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
                       hintText: 'Playlist name...',
                       hintStyle: const TextStyle(color: Colors.white38),
                       filled: true,
-                      fillColor: const Color(0xFF0A0E1A),
+                      fillColor: const Color(0xFF0D0B14),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
                     ),
@@ -182,7 +182,7 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
                 ElevatedButton(
                   onPressed: _handleCreatePlaylist,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6366F1),
+                    backgroundColor: const Color(0xFFA855F7),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   ),
@@ -227,7 +227,7 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
                         width: 38,
                         height: 38,
                         decoration: BoxDecoration(
-                          color: const Color(0xFF0A0E1A),
+                          color: const Color(0xFF0D0B14),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: pl.coverUrl.isNotEmpty

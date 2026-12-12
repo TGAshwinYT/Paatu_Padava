@@ -13,7 +13,7 @@ class EqualizerSettingsCard extends StatelessWidget {
       child: ChoiceChip(
         label: Text(label),
         selected: isSelected,
-        selectedColor: const Color(0xFF6366F1),
+        selectedColor: const Color(0xFFA855F7),
         backgroundColor: const Color(0xFF1E293B),
         labelStyle: TextStyle(
           color: isSelected ? Colors.white : Colors.white70,
@@ -102,7 +102,7 @@ class EqualizerSettingsCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF131B2E),
+        color: const Color(0xFF1A152B),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
       ),
@@ -181,7 +181,7 @@ class EqualizerSettingsCard extends StatelessWidget {
                           quarterTurns: 3,
                           child: SliderTheme(
                             data: SliderTheme.of(context).copyWith(
-                              activeTrackColor: const Color(0xFF6366F1),
+                              activeTrackColor: const Color(0xFFA855F7),
                               inactiveTrackColor: Colors.white12,
                               thumbColor: Colors.white,
                               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
@@ -215,7 +215,7 @@ class EqualizerSettingsCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFF0F172A),
+              color: const Color(0xFF161224),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: Colors.white.withValues(alpha: 0.04)),
             ),
@@ -316,8 +316,8 @@ class EqualizerSettingsCard extends StatelessWidget {
                 style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
               ),
               TextButton.icon(
-                icon: const Icon(Icons.settings_voice_rounded, size: 16, color: Color(0xFF6366F1)),
-                label: const Text('System Equalizer', style: TextStyle(color: Color(0xFF6366F1), fontSize: 12)),
+                icon: const Icon(Icons.settings_voice_rounded, size: 16, color: Color(0xFFA855F7)),
+                label: const Text('System Equalizer', style: TextStyle(color: Color(0xFFA855F7), fontSize: 12)),
                 onPressed: () => EqualizerService.openSystemEqualizer(),
               ),
             ],

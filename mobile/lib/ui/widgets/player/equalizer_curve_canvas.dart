@@ -26,7 +26,7 @@ class EqualizerCurveCanvas extends StatelessWidget {
         color: const Color(0xFF0B1120),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+          color: const Color(0xFFA855F7).withValues(alpha: 0.15),
           width: 1,
         ),
       ),
@@ -63,7 +63,7 @@ class _EqualizerCurvePainter extends CustomPainter {
       ..strokeWidth = 1;
 
     final zeroLinePaint = Paint()
-      ..color = const Color(0xFF6366F1).withValues(alpha: 0.25)
+      ..color = const Color(0xFFA855F7).withValues(alpha: 0.25)
       ..strokeWidth = 1;
 
     canvas.drawLine(Offset(0, height * 0.1), Offset(width, height * 0.1), gridPaint);
@@ -173,7 +173,7 @@ class _EqualizerCurvePainter extends CustomPainter {
       Offset(width, 0),
       const [
         Color(0xFF06B6D4), // Cyan
-        Color(0xFF6366F1), // Indigo
+        Color(0xFFA855F7), // Indigo
         Color(0xFFA855F7), // Purple
         Color(0xFFEC4899), // Pink
       ],
@@ -207,7 +207,7 @@ class _EqualizerCurvePainter extends CustomPainter {
       canvas.drawCircle(p, 6, nodeGlow);
 
       // Node background
-      final nodeBg = Paint()..color = const Color(0xFF0F172A);
+      final nodeBg = Paint()..color = const Color(0xFF161224);
       canvas.drawCircle(p, 4.5, nodeBg);
 
       // Node center

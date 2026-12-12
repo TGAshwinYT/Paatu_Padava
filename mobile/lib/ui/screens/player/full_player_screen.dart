@@ -177,7 +177,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
         final song = fallbackSong ?? audioHandler.currentSong;
         if (song == null) {
           return const Scaffold(
-            backgroundColor: Color(0xFF0A0E1A),
+            backgroundColor: Color(0xFF0D0B14),
             body: Center(
               child: Text('No song playing', style: TextStyle(color: Colors.white70)),
             ),
@@ -187,7 +187,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
         return PopScope(
           canPop: true,
           child: Scaffold(
-            backgroundColor: const Color(0xFF0A0E1A),
+            backgroundColor: const Color(0xFF0D0B14),
             body: Stack(
               fit: StackFit.expand,
               children: [
@@ -234,7 +234,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
                                     height: 36,
                                     padding: const EdgeInsets.symmetric(horizontal: 4),
                                     decoration: BoxDecoration(
-                                      color: const Color(0xFF131B2E),
+                                      color: const Color(0xFF1A152B),
                                       borderRadius: BorderRadius.circular(18),
                                       border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                                     ),
@@ -245,7 +245,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
                                         Container(
                                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                                           decoration: BoxDecoration(
-                                            color: const Color(0xFF6366F1),
+                                            color: const Color(0xFFA855F7),
                                             borderRadius: BorderRadius.circular(16),
                                           ),
                                           child: Row(
@@ -399,7 +399,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
             borderRadius: BorderRadius.circular(28),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF6366F1).withValues(alpha: 0.35),
+                color: const Color(0xFFA855F7).withValues(alpha: 0.35),
                 blurRadius: 36,
                 offset: const Offset(0, 16),
               ),

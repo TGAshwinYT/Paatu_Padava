@@ -12,7 +12,7 @@ class RecapPersonaSlide extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF4C0519), Color(0xFF881337), Color(0xFF0F172A)],
+          colors: [Color(0xFF4C0519), Color(0xFF881337), Color(0xFF161224)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),

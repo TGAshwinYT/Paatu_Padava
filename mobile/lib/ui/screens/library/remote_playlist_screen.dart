@@ -127,7 +127,7 @@ class _RemotePlaylistScreenState extends State<RemotePlaylistScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       body: Stack(
         children: [
           CustomScrollView(
@@ -135,7 +135,7 @@ class _RemotePlaylistScreenState extends State<RemotePlaylistScreen> {
               SliverAppBar(
                 expandedHeight: 280.0,
                 pinned: true,
-                backgroundColor: const Color(0xFF0F172A),
+                backgroundColor: const Color(0xFF161224),
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                   onPressed: () => Navigator.pop(context),
@@ -180,8 +180,8 @@ class _RemotePlaylistScreenState extends State<RemotePlaylistScreen> {
                           gradient: LinearGradient(
                             colors: [
                               Colors.transparent,
-                              const Color(0xFF0A0E1A).withValues(alpha: 0.85),
-                              const Color(0xFF0A0E1A),
+                              const Color(0xFF0D0B14).withValues(alpha: 0.85),
+                              const Color(0xFF0D0B14),
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,

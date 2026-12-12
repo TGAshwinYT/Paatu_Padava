@@ -70,7 +70,7 @@ class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTick
       case ConnectionProtocol.webSocket:
         return const Color(0xFF10B981);
       case ConnectionProtocol.local:
-        return const Color(0xFF6366F1);
+        return const Color(0xFFA855F7);
     }
   }
 
@@ -93,7 +93,7 @@ class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTick
   Widget build(BuildContext context) {
     return Container(
       decoration: const BoxDecoration(
-        color: Color(0xFF0F172A),
+        color: Color(0xFF161224),
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
@@ -190,13 +190,13 @@ class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTick
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: currentDevice.isLocal
-                            ? const Color(0xFF6366F1).withValues(alpha: 0.3)
+                            ? const Color(0xFFA855F7).withValues(alpha: 0.3)
                             : const Color(0xFF10B981).withValues(alpha: 0.5),
                         width: 1.5,
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: (currentDevice.isLocal ? const Color(0xFF6366F1) : const Color(0xFF10B981))
+                          color: (currentDevice.isLocal ? const Color(0xFFA855F7) : const Color(0xFF10B981))
                               .withValues(alpha: 0.12),
                           blurRadius: 16,
                           offset: const Offset(0, 6),
@@ -210,7 +210,7 @@ class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTick
                             Container(
                               padding: const EdgeInsets.all(12),
                               decoration: BoxDecoration(
-                                color: (currentDevice.isLocal ? const Color(0xFF6366F1) : const Color(0xFF10B981))
+                                color: (currentDevice.isLocal ? const Color(0xFFA855F7) : const Color(0xFF10B981))
                                     .withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(14),
                               ),
@@ -324,7 +324,7 @@ class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTick
                                   thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                                   overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
                                   activeTrackColor: currentDevice.isLocal
-                                      ? const Color(0xFF6366F1)
+                                      ? const Color(0xFFA855F7)
                                       : const Color(0xFF10B981),
                                   thumbColor: Colors.white,
                                   inactiveTrackColor: Colors.white12,
@@ -572,19 +572,19 @@ class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTick
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        const Color(0xFF6366F1).withValues(alpha: 0.2),
-                        const Color(0xFF131B2E),
+                        const Color(0xFFA855F7).withValues(alpha: 0.2),
+                        const Color(0xFF1A152B),
                       ],
                     ),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFF6366F1).withValues(alpha: 0.35)),
+                    border: Border.all(color: const Color(0xFFA855F7).withValues(alpha: 0.35)),
                   ),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: const BoxDecoration(
-                          color: Color(0xFF6366F1),
+                          color: Color(0xFFA855F7),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(Icons.group_rounded, color: Colors.white, size: 16),

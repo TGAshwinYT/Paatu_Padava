@@ -317,11 +317,11 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: const Color(0xFF6366F1).withValues(alpha: 0.92),
+          color: const Color(0xFFA855F7).withValues(alpha: 0.92),
           borderRadius: BorderRadius.circular(12),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.45),
+              color: const Color(0xFFA855F7).withValues(alpha: 0.45),
               blurRadius: 8,
               offset: const Offset(0, 2),
             ),

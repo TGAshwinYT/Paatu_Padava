@@ -186,7 +186,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       body: Stack(
         children: [
           CustomScrollView(
@@ -194,7 +194,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
               SliverAppBar(
                 expandedHeight: 270.0,
                 pinned: true,
-                backgroundColor: const Color(0xFF0F172A),
+                backgroundColor: const Color(0xFF161224),
                 leading: IconButton(
                   icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                   onPressed: () => Navigator.pop(context),
@@ -244,8 +244,8 @@ class _ArtistScreenState extends State<ArtistScreen> {
                           gradient: LinearGradient(
                             colors: [
                               Colors.transparent,
-                              const Color(0xFF0A0E1A).withValues(alpha: 0.7),
-                              const Color(0xFF0A0E1A),
+                              const Color(0xFF0D0B14).withValues(alpha: 0.7),
+                              const Color(0xFF0D0B14),
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
@@ -290,10 +290,10 @@ class _ArtistScreenState extends State<ArtistScreen> {
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFF6366F1).withValues(alpha: 0.15),
+                                color: const Color(0xFFA855F7).withValues(alpha: 0.15),
                                 borderRadius: BorderRadius.circular(20),
                                 border: Border.all(
-                                  color: const Color(0xFF6366F1).withValues(alpha: 0.3),
+                                  color: const Color(0xFFA855F7).withValues(alpha: 0.3),
                                   width: 1,
                                 ),
                               ),
@@ -335,7 +335,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
                             height: 42,
                             margin: const EdgeInsets.only(bottom: 12),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF131B2E),
+                              color: const Color(0xFF1A152B),
                               borderRadius: BorderRadius.circular(12),
                               border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                             ),
@@ -359,7 +359,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
                           children: [
                             ElevatedButton.icon(
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF6366F1),
+                                backgroundColor: const Color(0xFFA855F7),
                                 foregroundColor: Colors.white,
                                 padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -407,7 +407,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
               if (_isLoading)
                 const SliverFillRemaining(
                   child: Center(
-                    child: CircularProgressIndicator(color: Color(0xFF6366F1)),
+                    child: CircularProgressIndicator(color: Color(0xFFA855F7)),
                   ),
                 )
               else if (_songs.isEmpty)

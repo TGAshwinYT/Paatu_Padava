@@ -217,7 +217,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
       builder: (context, currentUser, _) {
         return Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF131B2E),
+            color: const Color(0xFF1A152B),
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
             border: Border(top: BorderSide(color: const Color(0xFF9333EA).withValues(alpha: 0.4), width: 1.5)),
           ),
@@ -384,7 +384,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.white,
                       side: BorderSide(color: Colors.white.withValues(alpha: 0.15)),
-                      backgroundColor: const Color(0xFF0A0E1A),
+                      backgroundColor: const Color(0xFF0D0B14),
                       padding: const EdgeInsets.symmetric(vertical: 13),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
@@ -414,7 +414,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
                   height: 48,
                   padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF0A0E1A),
+                    color: const Color(0xFF0D0B14),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                   ),
@@ -610,7 +610,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
   Widget _buildTextField(TextEditingController controller, String hint, IconData icon, {bool isPassword = false}) {
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF0A0E1A),
+        color: const Color(0xFF0D0B14),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white12),
       ),

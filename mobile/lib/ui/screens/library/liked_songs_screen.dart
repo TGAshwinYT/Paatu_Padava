@@ -27,7 +27,7 @@ class _LikedSongsScreenState extends State<LikedSongsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: const Color(0xFF0D0B14),
       body: Stack(
         children: [
           ValueListenableBuilder<List<Song>>(
@@ -57,7 +57,7 @@ class _LikedSongsScreenState extends State<LikedSongsScreen> {
                             colors: [
                               Color(0xFF4338CA),
                               Color(0xFF312E81),
-                              Color(0xFF0A0E1A),
+                              Color(0xFF0D0B14),
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
@@ -188,7 +188,7 @@ class _LikedSongsScreenState extends State<LikedSongsScreen> {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       SnackBar(
                                         content: Text('Added ${favorites.length} liked songs to queue'),
-                                        backgroundColor: const Color(0xFF6366F1),
+                                        backgroundColor: const Color(0xFFA855F7),
                                       ),
                                     );
                                   },
@@ -219,7 +219,7 @@ class _LikedSongsScreenState extends State<LikedSongsScreen> {
                         child: Container(
                           height: 42,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF131B2E),
+                            color: const Color(0xFF1A152B),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                           ),
@@ -261,7 +261,7 @@ class _LikedSongsScreenState extends State<LikedSongsScreen> {
                               Container(
                                 padding: const EdgeInsets.all(24),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF131B2E),
+                                  color: const Color(0xFF1A152B),
                                   shape: BoxShape.circle,
                                   border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
                                 ),
@@ -281,7 +281,7 @@ class _LikedSongsScreenState extends State<LikedSongsScreen> {
                               const SizedBox(height: 24),
                               ElevatedButton(
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFF6366F1),
+                                  backgroundColor: const Color(0xFFA855F7),
                                   foregroundColor: Colors.white,
                                   padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),

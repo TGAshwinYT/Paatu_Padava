@@ -22,7 +22,7 @@ class RecapTopSongsSlide extends StatelessWidget {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [Color(0xFF0F172A), Color(0xFF022C22), Color(0xFF042F2E)],
+          colors: [Color(0xFF161224), Color(0xFF022C22), Color(0xFF042F2E)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),

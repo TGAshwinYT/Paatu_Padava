@@ -358,7 +358,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
                           child: Container(
                             padding: const EdgeInsets.all(8),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF0F172A).withValues(alpha: 0.7),
+                              color: const Color(0xFF161224).withValues(alpha: 0.7),
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                             ),
@@ -612,7 +612,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
       child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFF0F172A).withValues(alpha: 0.90),
+            color: const Color(0xFF161224).withValues(alpha: 0.90),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
             boxShadow: [

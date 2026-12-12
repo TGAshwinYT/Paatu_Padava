@@ -10,6 +10,7 @@ pub struct DspPipeline {
     eq: EqualizerBank,
     karaoke: KaraokeProcessor,
     limiter: SoftLimiter,
+    stereo_balance: f32,
 }
 
 impl Default for DspPipeline {
@@ -26,6 +27,7 @@ impl DspPipeline {
             eq: EqualizerBank::new(sr),
             karaoke: KaraokeProcessor::new(sr),
             limiter: SoftLimiter::default(),
+            stereo_balance: 0.0,
         }
     }
 
@@ -41,6 +43,14 @@ impl DspPipeline {
         self.limiter.set_preamp_db(preamp_db);
     }
 
+    pub fn set_stereo_balance(&mut self, balance: f32) {
+        self.stereo_balance = if balance.is_finite() {
+            balance.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
+    }
+
     /// Process interleaved stereo `[L0, R0, L1, R1, ...]` f32 samples in-place
     /// with zero heap allocations.
     pub fn process_interleaved_f32(&mut self, buffer: &mut [f32], sample_rate: u32) {
@@ -49,6 +59,17 @@ impl DspPipeline {
         self.eq.ensure_sample_rate(sr);
         self.karaoke.ensure_sample_rate(sr);
 
+        let left_gain = if self.stereo_balance > 0.0 {
+            1.0 - self.stereo_balance
+        } else {
+            1.0
+        };
+        let right_gain = if self.stereo_balance < 0.0 {
+            1.0 + self.stereo_balance
+        } else {
+            1.0
+        };
+
         for frame in buffer.chunks_exact_mut(2) {
             let l_in = if frame[0].is_finite() { frame[0] } else { 0.0 };
             let r_in = if frame[1].is_finite() { frame[1] } else { 0.0 };
@@ -56,8 +77,8 @@ impl DspPipeline {
             let (l_eq, r_eq) = self.eq.process_stereo(l_in, r_in);
             let (l_kar, r_kar) = self.karaoke.process_stereo(l_eq, r_eq);
 
-            frame[0] = self.limiter.process_sample(l_kar);
-            frame[1] = self.limiter.process_sample(r_kar);
+            frame[0] = self.limiter.process_sample(l_kar * left_gain);
+            frame[1] = self.limiter.process_sample(r_kar * right_gain);
         }
 
         // Handle odd trailing sample safely if buffer length is not even.

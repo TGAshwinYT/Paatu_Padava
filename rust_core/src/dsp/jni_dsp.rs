@@ -46,6 +46,22 @@ pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativ
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativeSetStereoBalance(
+    _env: JNIEnv,
+    _cls: JClass,
+    handle: jlong,
+    balance: jfloat,
+) {
+    if handle == 0 {
+        return;
+    }
+    let mutex = unsafe { &*(handle as *const Mutex<DspPipeline>) };
+    if let Ok(mut pipeline) = mutex.lock() {
+        pipeline.set_stereo_balance(balance);
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativeSetEqGains(
     env: JNIEnv,
     _cls: JClass,

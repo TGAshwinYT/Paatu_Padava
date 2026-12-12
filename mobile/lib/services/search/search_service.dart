@@ -3,6 +3,8 @@ import '../../domain/models/song.dart';
 import '../../domain/models/clustered_track_result.dart';
 import '../../core/dsa/prefix_trie.dart';
 
+import '../platform/app_logger.dart';
+import 'search_cache.dart';
 import 'search_models.dart';
 import 'query_normalizer.dart';
 import 'search_filter_engine.dart';
@@ -219,6 +221,29 @@ class SearchService {
     limit: limit,
     forceExactQuery: forceExactQuery,
   );
+
+  static final Set<String> _inFlightPrefetches = <String>{};
+
+  /// Silently pre-warms [SearchCache] for the top typeahead suggestion so
+  /// pressing Enter renders in 0ms.
+  static Future<void> prefetchTopSuggestion(String query, {String? language}) async {
+    final clean = query.trim();
+    if (clean.length < 3) return;
+    if (SearchCache.get(clean, language: language) != null) return;
+    final key = '${clean.toLowerCase()}|${language ?? ''}';
+    if (!_inFlightPrefetches.add(key)) return;
+    try {
+      await SearchProgressiveOrchestrator.searchUnified(
+        clean,
+        language: language,
+        limit: 15,
+      );
+    } catch (e) {
+      AppLogger.debug('SearchService', 'Speculative prefetch notice: $e');
+    } finally {
+      _inFlightPrefetches.remove(key);
+    }
+  }
 
   /// High-precision unified search across JioSaavn & YouTube Music
   static Future<SearchResults> searchUnified(

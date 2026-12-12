@@ -30,7 +30,7 @@ class _SearchScreenState extends State<SearchScreen> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final ValueNotifier<bool> _isSearchActiveNotifier = ValueNotifier<bool>(false);
-  Timer? _typeaheadDebounceTimer, _libraryDebounceTimer;
+  Timer? _typeaheadDebounceTimer, _libraryDebounceTimer, _prefetchTimer;
   int _searchRequestId = 0;
 
   // 3-State Progressive Search Notifiers
@@ -127,6 +127,7 @@ class _SearchScreenState extends State<SearchScreen> {
     _searchController.dispose();
     _typeaheadDebounceTimer?.cancel();
     _libraryDebounceTimer?.cancel();
+    _prefetchTimer?.cancel();
     for (final n in [_isSearchingNotifier, _isInitialLoadingNotifier, _hasSearchedNotifier, _localMatchesNotifier, _matchingAlbumsNotifier, _entitySuggestionsNotifier, _suggestionsNotifier, _resultsNotifier]) { n.dispose(); }
     super.dispose();
   }
@@ -178,7 +179,15 @@ class _SearchScreenState extends State<SearchScreen> {
     _typeaheadDebounceTimer = Timer(const Duration(milliseconds: 180), () {
       void applyBundle(SearchTypeaheadBundle b) {
         if (mounted && _searchController.text.trim() == clean && !_hasSearchedNotifier.value) {
-          if (b.completions.isNotEmpty) _suggestionsNotifier.value = b.completions;
+          if (b.completions.isNotEmpty) {
+            _suggestionsNotifier.value = b.completions;
+            _prefetchTimer?.cancel();
+            final topSuggestion = b.completions.first;
+            _prefetchTimer = Timer(const Duration(milliseconds: 400), () {
+              if (!mounted || _hasSearchedNotifier.value) return;
+              SearchService.prefetchTopSuggestion(topSuggestion);
+            });
+          }
           if (b.songs.isNotEmpty) _localMatchesNotifier.value = b.songs;
           if (b.albums.isNotEmpty) _matchingAlbumsNotifier.value = b.albums;
           if (b.entities.isNotEmpty) _entitySuggestionsNotifier.value = b.entities;
@@ -201,6 +210,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _executeSearch(String query, {bool saveHistory = true, bool forceExactQuery = false}) async {
     _typeaheadDebounceTimer?.cancel();
+    _prefetchTimer?.cancel();
     final clean = query.trim();
     if (clean.isEmpty) return;
     if (!_isSearchActiveNotifier.value) _isSearchActiveNotifier.value = true;

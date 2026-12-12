@@ -7,7 +7,7 @@ from auth_utils import get_current_user
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 from repositories.history_repo import HistoryRepository
-from services.phonetic_search import CollectiveRewriteCache
+from services.phonetic_search import CollectiveRewriteCache, record_persistent_click
 
 class HistoryCreate(BaseModel):
     id: str
@@ -173,6 +173,7 @@ async def add_search_click_history(
         )
         if song.query:
             CollectiveRewriteCache.record_click(song.query, song.title)
+            await record_persistent_click(db, song.query, song.title)
         return {"message": msg}
     except Exception as e:
         await db.rollback()

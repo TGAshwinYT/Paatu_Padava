@@ -1,7 +1,7 @@
 import syncedlyrics
 import asyncio
 import httpx
-from typing import Optional, Dict
+from typing import Optional, Dict, List
 
 async def get_synced_lyrics(song_name: str, artist: str) -> Optional[str]:
     """
@@ -42,6 +42,42 @@ async def get_lrclib_lyrics(title: str, artist: str) -> Dict:
             print(f"LRCLIB Search Error: {e}")
             
     return {"syncedLyrics": None, "plainLyrics": "Lyrics not available for this track."}
+
+
+async def search_tracks_by_lyrics(query: str, limit: int = 3) -> List[Dict[str, str]]:
+    """Finds candidate tracks from LRCLIB when a user searches by a lyric phrase."""
+    clean = (query or "").strip()
+    if len(clean.split()) < 3:
+        return []
+    url = "https://lrclib.net/api/search"
+    async with httpx.AsyncClient() as client:
+        try:
+            resp = await client.get(url, params={"q": clean}, timeout=2.5)
+            if resp.status_code != 200:
+                return []
+            data = resp.json()
+            if not isinstance(data, list):
+                return []
+            hits: List[Dict[str, str]] = []
+            q_lower = clean.lower()
+            for item in data[: max(1, limit * 2)]:
+                title = (item.get("trackName") or "").strip()
+                artist = (item.get("artistName") or "").strip()
+                text = (item.get("plainLyrics") or item.get("syncedLyrics") or "").strip()
+                if not title:
+                    continue
+                snippet = ""
+                for line in text.splitlines():
+                    if q_lower in line.lower():
+                        snippet = line.strip()[:120]
+                        break
+                hits.append({"title": title, "artist": artist, "snippet": snippet})
+                if len(hits) >= limit:
+                    break
+            return hits
+        except Exception as e:
+            print(f"LRCLIB Lyric-to-Song Search Error: {e}")
+            return []
 
 async def get_synced_lyrics_lrclib(title: Optional[str] = None, artist: Optional[str] = None, duration: int = 0) -> Dict:
     """

@@ -4,8 +4,15 @@ collective query-to-title rewrite cache for Paatu Padava backend.
 """
 
 from collections import OrderedDict
+import logging
 import re
 from typing import Dict, List, Optional, Tuple
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+import models
+
+logger = logging.getLogger(__name__)
 
 _NON_ALNUM = re.compile(r"[^a-z0-9\s]+")
 _MULTI_SPACE = re.compile(r"\s+")
@@ -228,3 +235,65 @@ class CollectiveRewriteCache:
     @classmethod
     def clear(cls) -> None:
         cls._entries.clear()
+
+
+async def record_persistent_click(db: Optional[AsyncSession], query: Optional[str], title: Optional[str]) -> None:
+    """Persists collective (query/sound_key -> title) click votes in Postgres."""
+    if db is None:
+        return
+    q_norm = " ".join((query or "").lower().split())
+    t_clean = (title or "").strip()[:120]
+    if len(q_norm) < 2 or not t_clean:
+        return
+    keys = [f"q:{q_norm[:200]}"]
+    sk = to_sound_key(q_norm)
+    if len(sk) >= 3:
+        keys.append(f"s:{sk[:200]}")
+    try:
+        for k in keys:
+            stmt = select(models.CollectiveSearchRewrite).where(
+                models.CollectiveSearchRewrite.query_key == k,
+                models.CollectiveSearchRewrite.title == t_clean,
+            )
+            res = await db.execute(stmt)
+            row = res.scalar_one_or_none()
+            if row is not None:
+                row.click_count = (row.click_count or 0) + 1
+            else:
+                db.add(models.CollectiveSearchRewrite(query_key=k, title=t_clean, click_count=1))
+        await db.commit()
+    except Exception as exc:
+        logger.warning("CollectiveSearchRewrite persist notice: %s", exc)
+        await db.rollback()
+
+
+async def get_persistent_rewrite(db: Optional[AsyncSession], query: str) -> Optional[str]:
+    """Looks up collective rewrite from memory first, falling back to Postgres."""
+    cached = CollectiveRewriteCache.get_rewrite(query)
+    if cached:
+        return cached
+    if db is None:
+        return None
+    q_norm = " ".join((query or "").lower().split())
+    if len(q_norm) < 2:
+        return None
+    keys = [f"q:{q_norm[:200]}"]
+    sk = to_sound_key(q_norm)
+    if len(sk) >= 3:
+        keys.append(f"s:{sk[:200]}")
+    try:
+        for k in keys:
+            stmt = (
+                select(models.CollectiveSearchRewrite)
+                .where(models.CollectiveSearchRewrite.query_key == k)
+                .order_by(models.CollectiveSearchRewrite.click_count.desc())
+                .limit(1)
+            )
+            res = await db.execute(stmt)
+            row = res.scalar_one_or_none()
+            if row and row.title:
+                CollectiveRewriteCache.record_click(query, row.title)
+                return row.title
+    except Exception as exc:
+        logger.warning("CollectiveSearchRewrite lookup notice: %s", exc)
+    return None

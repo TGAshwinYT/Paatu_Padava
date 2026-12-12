@@ -19,9 +19,11 @@ from services.recommender import (
     extract_language_from_title,
 )
 from services.saavn import search_saavn
+from services.lyrics import search_tracks_by_lyrics
 from services.phonetic_search import (
     CollectiveRewriteCache,
     generate_variants,
+    get_persistent_rewrite,
     phonetic_relevance_boost,
 )
 from services.stream_resolver_backend import clean_song_title
@@ -280,7 +282,7 @@ async def execute_search(
     # Handle Tanglish-to-native transliteration / typo mapping & collective rewrites
     cq_lower = clean_query.lower()
     did_you_mean_suggestion = None
-    learned_rewrite = CollectiveRewriteCache.get_rewrite(clean_query)
+    learned_rewrite = await get_persistent_rewrite(db, clean_query)
     if learned_rewrite and learned_rewrite.lower() != cq_lower:
         did_you_mean_suggestion = learned_rewrite
     else:
@@ -343,16 +345,33 @@ async def execute_search(
         song_task = youtube.search_youtube(clean_query, limit=20)
         album_task = youtube.search_albums_youtube(clean_query, limit=6)
         artist_task = youtube.search_artists_youtube(clean_query, limit=6)
+        lyric_task = search_tracks_by_lyrics(clean_query, limit=2) if len(clean_query.split()) >= 3 else asyncio.sleep(0, result=[])
         try:
-            yt_res, alb_res, art_res = await asyncio.wait_for(
-                asyncio.gather(song_task, album_task, artist_task, return_exceptions=True),
+            yt_res, alb_res, art_res, lyric_hits = await asyncio.wait_for(
+                asyncio.gather(song_task, album_task, artist_task, lyric_task, return_exceptions=True),
                 timeout=5.0
             )
             yt_songs = yt_res if isinstance(yt_res, list) else []
             albums = alb_res if isinstance(alb_res, list) else []
             artists = art_res if isinstance(art_res, list) else []
+            if isinstance(lyric_hits, list) and lyric_hits:
+                seen_ids = {s.get("id") for s in saavn_songs if s.get("id")}
+                for hit in lyric_hits:
+                    lq = f"{hit['title']} {hit['artist']}".strip()
+                    try:
+                        resolved = await asyncio.wait_for(search_saavn(lq, language=target_saavn_lang), timeout=2.5)
+                        if isinstance(resolved, list):
+                            for r in resolved[:2]:
+                                rid = r.get("id")
+                                if rid and rid not in seen_ids:
+                                    if hit.get("snippet"):
+                                        r["matched_lyric_snippet"] = hit["snippet"]
+                                    seen_ids.add(rid)
+                                    saavn_songs.append(r)
+                    except Exception:
+                        pass
         except asyncio.TimeoutError:
-            logger.warning("YouTube search gather timed out after 5.0s")
+            logger.warning("YouTube/lyrics search gather timed out after 5.0s")
     else:
         # Load albums and artists lazily in parallel with timeout protection
         album_task = youtube.search_albums_youtube(clean_query, limit=6)

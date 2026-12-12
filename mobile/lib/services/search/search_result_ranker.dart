@@ -360,7 +360,13 @@ class SearchResultRanker {
       }
     }
 
-    return SoundKeyScorer.combineScore(score, intent.cleanQuery, song);
+    return SoundKeyScorer.combineScore(
+      score,
+      intent.cleanQuery,
+      song,
+      history: history,
+      favorites: favorites,
+    );
   }
 
   /// Backward-compatible adapter for scoreSong.

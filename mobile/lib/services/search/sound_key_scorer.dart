@@ -10,6 +10,11 @@ class SoundKeyScorer {
   SoundKeyScorer._();
 
   static double phoneticBoost(String query, Song song) {
+    final qClean = query.toLowerCase().trim();
+    final tClean = song.title.toLowerCase().trim();
+    if (qClean.isNotEmpty && tClean.contains(qClean)) {
+      return 0.0;
+    }
     final qSound = IndicPhoneticKey.toSoundKey(query);
     if (qSound.length < 3) return 0.0;
 
@@ -34,10 +39,50 @@ class SoundKeyScorer {
     return 0.22 * (matched / qTokens.length);
   }
 
-  static double combineScore(double baseScore, String query, Song song) {
+  static double personalAffinityBoost(
+    Song song, {
+    List<Song>? history,
+    List<Song>? favorites,
+  }) {
+    final artistLower = song.artist.toLowerCase().trim();
+    final primaryArtist = artistLower.split(RegExp(r'[,&/]')).first.trim();
+    double boost = 0.0;
+
+    if (favorites != null && favorites.isNotEmpty) {
+      if (favorites.any((f) => f.id == song.id)) {
+        boost += 0.10;
+      } else if (primaryArtist.length >= 3 &&
+          favorites.any((f) => f.artist.toLowerCase().contains(primaryArtist))) {
+        boost += 0.08;
+      }
+    }
+
+    if (history != null && history.isNotEmpty && primaryArtist.length >= 3) {
+      int artistPlays = 0;
+      for (final h in history.take(60)) {
+        if (h.artist.toLowerCase().contains(primaryArtist)) {
+          artistPlays++;
+          if (artistPlays >= 3) break;
+        }
+      }
+      if (artistPlays > 0) {
+        boost += (0.04 * artistPlays).clamp(0.0, 0.10);
+      }
+    }
+    return boost.clamp(0.0, 0.18);
+  }
+
+  static double combineScore(
+    double baseScore,
+    String query,
+    Song song, {
+    List<Song>? history,
+    List<Song>? favorites,
+  }) {
     final clickBoost = SearchClickFeedbackService.getClickBoost(query, song.id);
     final soundBoost = phoneticBoost(query, song);
-    return (baseScore + clickBoost + soundBoost).clamp(0.0, 1.0);
+    final affinity = personalAffinityBoost(song, history: history, favorites: favorites);
+    return (baseScore + clickBoost + soundBoost + affinity).clamp(0.0, 1.0);
   }
 
   static bool titleMatchesOrPhonetic(String title, String queryLower) {

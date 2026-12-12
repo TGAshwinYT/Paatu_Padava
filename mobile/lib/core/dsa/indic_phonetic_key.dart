@@ -87,8 +87,8 @@ class IndicPhoneticKey {
     int i = 0;
     String lastChar = '';
 
-    void emit(String c) {
-      if (c != lastChar) {
+    void emit(String c, {bool collapse = true}) {
+      if (!collapse || c != lastChar) {
         sb.write(c);
         lastChar = c;
       }
@@ -167,7 +167,8 @@ class IndicPhoneticKey {
           // Drop silent/aspirated 'h' when preceded by a consonant.
           if (i == 0) emit('h');
         default:
-          emit(ch);
+          final isDigit = ch.codeUnitAt(0) >= 48 && ch.codeUnitAt(0) <= 57;
+          emit(ch, collapse: !isDigit);
       }
       i++;
     }

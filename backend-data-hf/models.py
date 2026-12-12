@@ -91,6 +91,18 @@ class SearchClickHistory(Base):
 
     user = relationship("User", back_populates="search_click_history")
 
+
+class CollectiveSearchRewrite(Base):
+    __tablename__ = "collective_search_rewrites"
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    query_key = Column(String(220), index=True, nullable=False)
+    title = Column(String(255), nullable=False)
+    click_count = Column(Integer, default=1, nullable=False, server_default="1")
+    updated_at = Column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (UniqueConstraint("query_key", "title", name="uq_collective_query_title"),)
+
 class LikedSong(Base):
     __tablename__ = "liked_songs"
 

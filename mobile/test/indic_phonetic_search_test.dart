@@ -95,9 +95,21 @@ void main() {
       expect(SearchClickFeedbackService.getLearnedTitle('punjiri'), equals('Punchiri'));
     });
 
-    test('SoundKeyScorer boosts phonetic title match', () {
+    test('SoundKeyScorer boosts phonetic title match and personal artist affinity', () {
       final boost = SoundKeyScorer.phoneticBoost('punjiri', _song('s1', 'Punchiri'));
       expect(boost, greaterThanOrEqualTo(0.35));
+
+      final favSong = _song('s2', 'Love Song', artist: 'Anirudh Ravichander');
+      final otherSong = _song('s3', 'Love Song', artist: 'Unknown Artist');
+      final favBoost = SoundKeyScorer.personalAffinityBoost(
+        favSong,
+        favorites: [_song('f1', 'Hukum', artist: 'Anirudh Ravichander')],
+      );
+      final otherBoost = SoundKeyScorer.personalAffinityBoost(
+        otherSong,
+        favorites: [_song('f1', 'Hukum', artist: 'Anirudh Ravichander')],
+      );
+      expect(favBoost, greaterThan(otherBoost));
     });
   });
 }

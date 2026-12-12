@@ -11,6 +11,8 @@ pub struct DspPipeline {
     karaoke: KaraokeProcessor,
     limiter: SoftLimiter,
     stereo_balance: f32,
+    normalization_enabled: bool,
+    norm_gain: f32,
 }
 
 impl Default for DspPipeline {
@@ -28,6 +30,8 @@ impl DspPipeline {
             karaoke: KaraokeProcessor::new(sr),
             limiter: SoftLimiter::default(),
             stereo_balance: 0.0,
+            normalization_enabled: false,
+            norm_gain: 1.0,
         }
     }
 
@@ -51,6 +55,13 @@ impl DspPipeline {
         };
     }
 
+    pub fn set_loudness_normalization(&mut self, enabled: bool) {
+        self.normalization_enabled = enabled;
+        if !enabled {
+            self.norm_gain = 1.0;
+        }
+    }
+
     /// Process interleaved stereo `[L0, R0, L1, R1, ...]` f32 samples in-place
     /// with zero heap allocations.
     pub fn process_interleaved_f32(&mut self, buffer: &mut [f32], sample_rate: u32) {
@@ -70,6 +81,22 @@ impl DspPipeline {
             1.0
         };
 
+        if self.normalization_enabled && buffer.len() >= 2 {
+            let mut sum_sq = 0.0_f32;
+            for &s in buffer.iter() {
+                if s.is_finite() {
+                    sum_sq += s * s;
+                }
+            }
+            let rms = (sum_sq / buffer.len() as f32).sqrt();
+            if rms > 0.001 {
+                // Target ~ -14 LUFS (0.20 RMS) with smooth 5% ramp to prevent pumping
+                let target_gain = (0.20 / rms).clamp(0.25, 2.0);
+                self.norm_gain += (target_gain - self.norm_gain) * 0.05;
+            }
+        }
+        let gain_norm = if self.normalization_enabled { self.norm_gain } else { 1.0 };
+
         for frame in buffer.chunks_exact_mut(2) {
             let l_in = if frame[0].is_finite() { frame[0] } else { 0.0 };
             let r_in = if frame[1].is_finite() { frame[1] } else { 0.0 };
@@ -77,8 +104,8 @@ impl DspPipeline {
             let (l_eq, r_eq) = self.eq.process_stereo(l_in, r_in);
             let (l_kar, r_kar) = self.karaoke.process_stereo(l_eq, r_eq);
 
-            frame[0] = self.limiter.process_sample(l_kar * left_gain);
-            frame[1] = self.limiter.process_sample(r_kar * right_gain);
+            frame[0] = self.limiter.process_sample(l_kar * left_gain * gain_norm);
+            frame[1] = self.limiter.process_sample(r_kar * right_gain * gain_norm);
         }
 
         // Handle odd trailing sample safely if buffer length is not even.

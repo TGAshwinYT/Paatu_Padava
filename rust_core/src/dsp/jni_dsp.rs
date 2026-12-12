@@ -62,6 +62,22 @@ pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativ
 }
 
 #[no_mangle]
+pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativeSetLoudnessNormalization(
+    _env: JNIEnv,
+    _cls: JClass,
+    handle: jlong,
+    enabled: jni::sys::jboolean,
+) {
+    if handle == 0 {
+        return;
+    }
+    let mutex = unsafe { &*(handle as *const Mutex<DspPipeline>) };
+    if let Ok(mut pipeline) = mutex.lock() {
+        pipeline.set_loudness_normalization(enabled != 0);
+    }
+}
+
+#[no_mangle]
 pub extern "system" fn Java_com_tamilgaming_paatupadava_RustAudioProcessor_nativeSetEqGains(
     env: JNIEnv,
     _cls: JClass,

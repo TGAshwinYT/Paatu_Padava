@@ -84,6 +84,14 @@ class RustAudioProcessor : BaseAudioProcessor() {
     }
 
     @Synchronized
+    fun setLoudnessNormalization(enabled: Boolean) {
+        val h = nativeHandle
+        if (h != 0L && nativeLoaded) {
+            safeNativeCall { nativeSetLoudnessNormalization(h, enabled) }
+        }
+    }
+
+    @Synchronized
     fun setEqGains(gainsDb: FloatArray) {
         eqGains = gainsDb.copyOf()
         hasActiveEq = eqGains.any { abs(it) > 0.01f }
@@ -255,6 +263,7 @@ class RustAudioProcessor : BaseAudioProcessor() {
     private external fun nativeDestroy(handle: Long)
     private external fun nativeSetKaraokeStrength(handle: Long, strength: Float)
     private external fun nativeSetStereoBalance(handle: Long, balance: Float)
+    private external fun nativeSetLoudnessNormalization(handle: Long, enabled: Boolean)
     private external fun nativeSetEqGains(handle: Long, gains: FloatArray)
     private external fun nativeProcessPcm16(handle: Long, buffer: ByteBuffer, bytes: Int, sampleRate: Int)
 

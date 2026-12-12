@@ -116,4 +116,19 @@ impl DspPipeline {
             }
         }
     }
+
+    /// Zero-copy equal-power crossfade between `outgoing` (modified in-place)
+    /// and `incoming` PCM buffers at normalized `progress` (`0.0..=1.0`).
+    pub fn crossfade_interleaved_f32(outgoing: &mut [f32], incoming: &[f32], progress: f32) {
+        let t = if progress.is_finite() { progress.clamp(0.0, 1.0) } else { 0.0 };
+        let angle = t * core::f32::consts::FRAC_PI_2;
+        let out_gain = angle.cos();
+        let in_gain = angle.sin();
+        let len = outgoing.len().min(incoming.len());
+        for i in 0..len {
+            let a = if outgoing[i].is_finite() { outgoing[i] } else { 0.0 };
+            let b = if incoming[i].is_finite() { incoming[i] } else { 0.0 };
+            outgoing[i] = a * out_gain + b * in_gain;
+        }
+    }
 }

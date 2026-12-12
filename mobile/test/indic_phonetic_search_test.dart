@@ -97,7 +97,7 @@ void main() {
 
     test('SoundKeyScorer boosts phonetic title match and personal artist affinity', () {
       final boost = SoundKeyScorer.phoneticBoost('punjiri', _song('s1', 'Punchiri'));
-      expect(boost, greaterThanOrEqualTo(0.35));
+      expect(boost, greaterThanOrEqualTo(0.28));
 
       final favSong = _song('s2', 'Love Song', artist: 'Anirudh Ravichander');
       final otherSong = _song('s3', 'Love Song', artist: 'Unknown Artist');

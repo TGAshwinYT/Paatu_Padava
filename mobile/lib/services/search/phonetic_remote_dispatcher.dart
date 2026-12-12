@@ -4,14 +4,41 @@ import '../../domain/models/song.dart';
 import '../network/saavn_client.dart';
 import '../platform/app_logger.dart';
 import '../storage/catalog_sound_index.dart';
+import '../youtube_client.dart';
 import 'phonetic_variant_generator.dart';
 import 'search_click_feedback_service.dart';
 
-/// Executes parallel phonetic JioSaavn queries when a query has Indic spelling
-/// ambiguity, while short-circuiting to 1-2 targeted requests when click memory
-/// or local sound-key catalog already knows the canonical title.
+/// Executes 1 primary JioSaavn request first to avoid rate limits and latency,
+/// falling back to YouTube Suggest (crowd-sourced spelling oracle), phonetic
+/// variants, and 4-5 char prefix queries only when primary results are weak.
 class PhoneticRemoteDispatcher {
   PhoneticRemoteDispatcher._();
+
+  static final Map<String, String> _lastSuggestedRewrite = <String, String>{};
+
+  /// Returns the crowd-sourced or phonetic rewrite discovered for [query],
+  /// so YouTube fallback searches can also use the corrected spelling.
+  static String? getSuggestedRewrite(String query) =>
+      _lastSuggestedRewrite[query.trim().toLowerCase()];
+
+  static bool _hasStrongMatch(String query, List<Song> songs) {
+    if (songs.isEmpty) return false;
+    final qLower = query.toLowerCase().trim();
+    final qStrict = IndicPhoneticKey.toStrictSoundKey(qLower);
+    for (final s in songs.take(5)) {
+      final tLower = s.title.toLowerCase().trim();
+      if (tLower == qLower || tLower.startsWith(qLower) || tLower.contains(qLower)) {
+        return true;
+      }
+      if (qStrict.length >= 3) {
+        final tStrict = IndicPhoneticKey.toStrictSoundKey(tLower);
+        if (tStrict == qStrict || tStrict.startsWith(qStrict)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
 
   static Future<List<Song>> searchSaavnParallel(
     String query, {
@@ -24,34 +51,23 @@ class PhoneticRemoteDispatcher {
     final clean = query.trim();
     if (clean.isEmpty) return const [];
 
-    final queries = <String>[clean];
+    final initialQueries = <String>[clean];
     final seenLower = <String>{clean.toLowerCase()};
 
     if (allowPhoneticExpansion) {
-      // Fast-path 1: learned click-rewrite title (e.g. "punjiri" -> "Punchiri").
       final learnedTitle = SearchClickFeedbackService.getLearnedTitle(clean);
       if (learnedTitle != null && seenLower.add(learnedTitle.toLowerCase())) {
-        queries.add(learnedTitle);
-      }
-
-      // Fast-path 2: local CatalogSoundIndex already knows a matching title.
-      if (queries.length == 1) {
+        initialQueries.add(learnedTitle);
+        _lastSuggestedRewrite[clean.toLowerCase()] = learnedTitle;
+      } else {
         final localHits = CatalogSoundIndex.search(clean, limit: 1, language: language);
         if (localHits.isNotEmpty) {
-          final qSound = IndicPhoneticKey.toSoundKey(clean);
+          final qStrict = IndicPhoneticKey.toStrictSoundKey(clean);
           final hitTitle = localHits.first.title.trim();
-          final hitSound = IndicPhoneticKey.toSoundKey(hitTitle);
-          if (hitSound == qSound && seenLower.add(hitTitle.toLowerCase())) {
-            queries.add(hitTitle);
-          }
-        }
-      }
-
-      // Parallel phonetic expansion only when no fast-path hit was found (and page 1).
-      if (queries.length == 1 && page == 1) {
-        for (final variant in PhoneticVariantGenerator.generate(clean, maxVariants: 2)) {
-          if (seenLower.add(variant.toLowerCase())) {
-            queries.add(variant);
+          if (IndicPhoneticKey.toStrictSoundKey(hitTitle) == qStrict &&
+              seenLower.add(hitTitle.toLowerCase())) {
+            initialQueries.add(hitTitle);
+            _lastSuggestedRewrite[clean.toLowerCase()] = hitTitle;
           }
         }
       }
@@ -60,32 +76,27 @@ class PhoneticRemoteDispatcher {
     int successCount = 0;
     Object? lastError;
 
-    final results = await Future.wait(
-      queries.map((q) async {
-        try {
-          final res = await SaavnClient.search(
-            q,
-            limit: limit,
-            page: page,
-            language: language,
-          ).timeout(timeout);
-          successCount++;
-          return res;
-        } catch (e) {
-          lastError = e;
-          AppLogger.debug('PhoneticRemoteDispatcher', 'Saavn query "$q" failed: $e');
-          return <Song>[];
-        }
-      }),
-    );
-
-    if (successCount == 0 && lastError != null) {
-      throw lastError!;
+    Future<List<Song>> fetchOne(String q) async {
+      try {
+        final res = await SaavnClient.search(
+          q,
+          limit: limit,
+          page: page,
+          language: language,
+        ).timeout(timeout);
+        successCount++;
+        return res;
+      } catch (e) {
+        lastError = e;
+        AppLogger.debug('PhoneticRemoteDispatcher', 'Saavn query "$q" failed: $e');
+        return <Song>[];
+      }
     }
 
+    final primaryBatches = await Future.wait(initialQueries.map(fetchOne));
     final merged = <Song>[];
     final seenIds = <String>{};
-    for (final batch in results) {
+    for (final batch in primaryBatches) {
       for (final song in batch) {
         if (song.id.isNotEmpty && seenIds.add(song.id)) {
           merged.add(song);
@@ -93,6 +104,53 @@ class PhoneticRemoteDispatcher {
       }
     }
 
+    // Weak-only fallback: query YouTube Suggest + 1 phonetic variant (+ 5-char prefix).
+    if (allowPhoneticExpansion && page == 1 && (merged.length < 3 || !_hasStrongMatch(clean, merged))) {
+      final fallbackQueries = <String>[];
+      String? ytSuggestion;
+      try {
+        final suggestions = await YouTubeClient.getSearchSuggestions(clean)
+            .timeout(const Duration(milliseconds: 600), onTimeout: () => <String>[]);
+        for (final s in suggestions) {
+          final cand = s.trim();
+          if (cand.isNotEmpty && seenLower.add(cand.toLowerCase())) {
+            ytSuggestion = cand;
+            fallbackQueries.add(cand);
+            break;
+          }
+        }
+      } catch (e) {
+        AppLogger.debug('PhoneticRemoteDispatcher', 'YouTube suggest fallback notice: $e');
+      }
+
+      for (final v in PhoneticVariantGenerator.generate(clean, maxVariants: 1)) {
+        if (seenLower.add(v.toLowerCase())) {
+          fallbackQueries.add(v);
+        }
+      }
+      if (ytSuggestion == null && clean.length >= 6) {
+        final prefix = clean.substring(0, 5).trim();
+        if (prefix.length >= 4 && seenLower.add(prefix.toLowerCase())) {
+          fallbackQueries.add(prefix);
+        }
+      }
+
+      if (fallbackQueries.isNotEmpty) {
+        _lastSuggestedRewrite[clean.toLowerCase()] = ytSuggestion ?? fallbackQueries.first;
+        final fallbackBatches = await Future.wait(fallbackQueries.map(fetchOne));
+        for (final batch in fallbackBatches) {
+          for (final song in batch) {
+            if (song.id.isNotEmpty && seenIds.add(song.id)) {
+              merged.add(song);
+            }
+          }
+        }
+      }
+    }
+
+    if (successCount == 0 && lastError != null) {
+      throw lastError!;
+    }
     if (merged.isNotEmpty) {
       CatalogSoundIndex.indexSongs(merged);
     }

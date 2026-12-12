@@ -234,7 +234,13 @@ class SearchProgressiveOrchestrator {
             if (mergedYt.isNotEmpty) ytFailed = false;
             return mergedYt;
           }
-          final res = await YouTubeClient.search(ytSearchQuery, limit: limit)
+          final suggested = forceExactQuery
+              ? null
+              : PhoneticRemoteDispatcher.getSuggestedRewrite(saavnSearchQuery);
+          final effectiveYt = (suggested != null && suggested.toLowerCase() != ytSearchQuery.toLowerCase())
+              ? suggested
+              : ytSearchQuery;
+          final res = await YouTubeClient.search(effectiveYt, limit: limit)
               .timeout(const Duration(milliseconds: 3500), onTimeout: () {
             ytFailed = true;
             return <Song>[];

@@ -62,6 +62,41 @@ pub fn tokenize(input: &str) -> Vec<String> {
         .collect()
 }
 
+/// Strict phonetic key keeping kadal/kathal, mari/maari, pan/ban, tamil/damil distinct.
+pub fn strict_sound_key(input: &str) -> String {
+    let norm = normalize_text(input);
+    if norm.is_empty() {
+        return String::new();
+    }
+    let mut out = String::with_capacity(norm.len());
+    for (idx, word) in norm.split_whitespace().enumerate() {
+        if idx > 0 {
+            out.push(' ');
+        }
+        let chars: Vec<char> = word.chars().collect();
+        let mut i = 0;
+        while i < chars.len() {
+            let c1 = chars[i];
+            let c2 = chars.get(i + 1).copied();
+            match (c1, c2) {
+                ('c', Some('h')) => { out.push('j'); i += 2; continue; }
+                ('d', Some('h')) | ('t', Some('h')) => { out.push_str("th"); i += 2; continue; }
+                ('b', Some('h')) | ('p', Some('h')) => { out.push_str("bh"); i += 2; continue; }
+                ('z', Some('h')) => { out.push('z'); i += 2; continue; }
+                _ => {}
+            }
+            match c1 {
+                'c' | 'j' => out.push('j'),
+                'w' => out.push('v'),
+                'q' => out.push('k'),
+                other => out.push(other),
+            }
+            i += 1;
+        }
+    }
+    out
+}
+
 /// Converts Latin/Romanized text into a compact Indic phonetic sound key
 /// ("punjiri" == "punchiri", "kaadhal" == "kaathal").
 pub fn sound_key(input: &str) -> String {
@@ -169,11 +204,11 @@ pub fn is_near_sound_match(a: &str, b: &str) -> bool {
 
 /// Computes a [0.0, 1.0] phonetic title similarity score for batch ranking.
 pub fn phonetic_title_score(query: &str, title: &str) -> f64 {
-    let q_key = sound_key(query);
+    let q_key = strict_sound_key(query);
     if q_key.chars().count() < 3 {
         return 0.0;
     }
-    let t_key = sound_key(title);
+    let t_key = strict_sound_key(title);
     if t_key.is_empty() {
         return 0.0;
     }

@@ -24,7 +24,7 @@ class SearchCache {
   }
 
   static String _buildSoundCacheKey(String query, String scopeSuffix) {
-    final sound = IndicPhoneticKey.toSoundKey(query);
+    final sound = IndicPhoneticKey.toStrictSoundKey(query);
     return sound.length >= 3 ? 'sk:${sound}__$scopeSuffix' : '';
   }
 

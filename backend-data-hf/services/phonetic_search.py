@@ -111,6 +111,46 @@ def _encode_word(word: str) -> str:
     return "".join(out)
 
 
+def to_strict_sound_key(text: str) -> str:
+    """Strict key keeping kadal/kathal, mari/maari, pan/ban, tamil/damil distinct."""
+    if not text:
+        return ""
+    cleaned = _MULTI_SPACE.sub(" ", _NON_ALNUM.sub(" ", text.lower())).strip()
+    if not cleaned:
+        return ""
+    words: List[str] = []
+    for w in cleaned.split():
+        out: List[str] = []
+        i = 0
+        while i < len(w):
+            two = w[i : i + 2]
+            if two == "ch":
+                out.append("j")
+                i += 2
+            elif two in ("dh", "th"):
+                out.append("th")
+                i += 2
+            elif two in ("bh", "ph"):
+                out.append("bh")
+                i += 2
+            elif two == "zh":
+                out.append("z")
+                i += 2
+            else:
+                ch = w[i]
+                if ch in ("c", "j"):
+                    out.append("j")
+                elif ch == "w":
+                    out.append("v")
+                elif ch == "q":
+                    out.append("k")
+                else:
+                    out.append(ch)
+                i += 1
+        words.append("".join(out))
+    return " ".join(words)
+
+
 def to_sound_key(text: str) -> str:
     if not text:
         return ""
@@ -168,10 +208,10 @@ def generate_variants(query: str, max_variants: int = 2) -> List[str]:
 
 
 def phonetic_relevance_boost(query: str, title: str) -> float:
-    q_key = to_sound_key(query)
+    q_key = to_strict_sound_key(query)
     if len(q_key) < 3:
         return 0.0
-    t_key = to_sound_key(title)
+    t_key = to_strict_sound_key(title)
     if not t_key:
         return 0.0
     if t_key == q_key:

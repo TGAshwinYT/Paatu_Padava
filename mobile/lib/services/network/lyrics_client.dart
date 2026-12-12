@@ -10,6 +10,7 @@ import '../../logic/lyrics/indic_romanizer.dart';
 import '../../domain/models/song.dart';
 import '../platform/app_logger.dart';
 import 'saavn_client.dart';
+import 'lyrics_word_tag_parser.dart';
 import '../youtube_client.dart';
 
 /// Represents a single word in a synchronized lyric line with start and end timestamps.
@@ -401,7 +402,7 @@ class LyricsClient {
     if (rawLyrics.trim().isEmpty) return [];
 
     final timestampRegex = RegExp(r'\[(\d+):(\d+(?:\.\d+)?)\]');
-    final wordTagRegex = RegExp(r'<(\d+):(\d+(?:\.\d+)?)>');
+    final wordTagRegex = LyricsWordTagParser.wordTagRegex;
     final rawLines = rawLyrics.split('\n');
 
     // Parse [offset:+500] / [offset:-200] header tag if present
@@ -420,8 +421,13 @@ class LyricsClient {
     for (final line in rawLines) {
       final matches = timestampRegex.allMatches(line);
       if (matches.isNotEmpty) {
+        final strippedLineTags = line.replaceAll(timestampRegex, '');
+        final taggedWords = LyricsWordTagParser.parseInlineWordTags(
+          strippedLineTags,
+          headerOffsetMs: headerOffsetMs,
+        );
         final text = Song.sanitize(
-          line.replaceAll(timestampRegex, '').replaceAll(wordTagRegex, '').trim(),
+          strippedLineTags.replaceAll(wordTagRegex, '').trim(),
         );
         if (text.isEmpty) continue;
         final romanized = IndicRomanizer.hasIndicScript(text) ? IndicRomanizer.romanize(text) : null;
@@ -436,6 +442,7 @@ class LyricsClient {
             text: text,
             romanizedText: romanized,
             isBgm: false,
+            words: taggedWords,
           ));
         }
       }
@@ -469,12 +476,14 @@ class LyricsClient {
         effectiveEnd = current.timestamp + const Duration(seconds: 4);
       }
 
-      final words = allocateWordsForLine(
-        current.text,
-        current.romanizedText,
-        current.timestamp,
-        effectiveEnd,
-      );
+      final words = current.words.isNotEmpty
+          ? LyricsWordTagParser.finalizeWithLineEnd(current.words, effectiveEnd)
+          : allocateWordsForLine(
+              current.text,
+              current.romanizedText,
+              current.timestamp,
+              effectiveEnd,
+            );
 
       final lineWithWords = LyricLine(
         timestamp: current.timestamp,

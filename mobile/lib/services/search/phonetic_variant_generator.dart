@@ -1,6 +1,6 @@
 /// Generates up to 2 high-probability Indic Romanized spelling variants for
-/// ambiguous queries (e.g. "punjiri" -> ["punchiri", "punciri"]) so parallel
-/// remote search can hit JioSaavn/YouTube without waiting on sequential retries.
+/// ambiguous consonant clusters (e.g. "punjiri" -> ["punchiri"]) used ONLY
+/// when primary JioSaavn results are weak.
 class PhoneticVariantGenerator {
   PhoneticVariantGenerator._();
 
@@ -9,15 +9,12 @@ class PhoneticVariantGenerator {
     (from: 'nch', to: 'nj'),
     (from: 'nc', to: 'nch'),
     (from: 'zh', to: 'l'),
-    (from: 'th', to: 'dh'),
-    (from: 'dh', to: 'th'),
     (from: 'nd', to: 'nth'),
     (from: 'nth', to: 'nd'),
-    (from: 'aa', to: 'a'),
-    (from: 'ee', to: 'i'),
-    (from: 'oo', to: 'u'),
     (from: 'ch', to: 'j'),
     (from: 'j', to: 'ch'),
+    (from: 'th', to: 'dh'),
+    (from: 'dh', to: 'th'),
   ];
 
   /// Returns up to [maxVariants] distinct phonetic rewrites of [query].
@@ -32,8 +29,7 @@ class PhoneticVariantGenerator {
 
     for (final rule in _rules) {
       if (variants.length >= maxVariants) break;
-      final idx = lower.indexOf(rule.from);
-      if (idx == -1) continue;
+      if (!lower.contains(rule.from)) continue;
 
       final candidate = lower.replaceFirst(rule.from, rule.to);
       if (candidate.length >= 3 && seen.add(candidate)) {

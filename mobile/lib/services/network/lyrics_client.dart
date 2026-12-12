@@ -401,6 +401,7 @@ class LyricsClient {
     if (rawLyrics.trim().isEmpty) return [];
 
     final timestampRegex = RegExp(r'\[(\d+):(\d+(?:\.\d+)?)\]');
+    final wordTagRegex = RegExp(r'<(\d+):(\d+(?:\.\d+)?)>');
     final rawLines = rawLyrics.split('\n');
 
     // Parse [offset:+500] / [offset:-200] header tag if present
@@ -419,7 +420,9 @@ class LyricsClient {
     for (final line in rawLines) {
       final matches = timestampRegex.allMatches(line);
       if (matches.isNotEmpty) {
-        final text = Song.sanitize(line.replaceAll(timestampRegex, '').trim());
+        final text = Song.sanitize(
+          line.replaceAll(timestampRegex, '').replaceAll(wordTagRegex, '').trim(),
+        );
         if (text.isEmpty) continue;
         final romanized = IndicRomanizer.hasIndicScript(text) ? IndicRomanizer.romanize(text) : null;
 

@@ -31,9 +31,9 @@ class AppearanceSettingsScreen extends StatelessWidget {
               const SizedBox(height: 20),
               _buildDynamicBackgroundSection(),
               const SizedBox(height: 20),
-              _buildKeepAwakeSection(),
+              _buildIndicRomanizationSection(),
               const SizedBox(height: 20),
-              _buildLyricsLanguageSection(),
+              _buildKeepAwakeSection(),
               const SizedBox(height: 20),
               const DesktopLayoutCard(),
             ],
@@ -269,6 +269,63 @@ class AppearanceSettingsScreen extends StatelessWidget {
     );
   }
 
+  Widget _buildIndicRomanizationSection() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildSectionHeader('INDIC SCRIPT TRANSLITERATION', Icons.translate_rounded),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF1A152B),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+          ),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: SettingsManager.indicRomanizationNotifier,
+            builder: (context, romanize, _) {
+              return Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: const Icon(Icons.spellcheck_rounded, color: Color(0xFF34D399), size: 22),
+                  ),
+                  const SizedBox(width: 14),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Romanize Indic Lyrics',
+                          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+                        ),
+                        SizedBox(height: 3),
+                        Text(
+                          'Automatically converts Tamil, Hindi, Telugu, and Malayalam lyrics into English Latin phonetics for easy karaoke singing.',
+                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, height: 1.3),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Switch(
+                    value: romanize,
+                    activeColor: const Color(0xFF10B981),
+                    onChanged: (val) => SettingsManager.setIndicRomanization(val),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildKeepAwakeSection() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -326,95 +383,4 @@ class AppearanceSettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildLyricsLanguageSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader('DEFAULT LYRICS SCRIPT', Icons.lyrics_rounded),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A152B),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Preferred Lyrics Presentation',
-                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Choose whether dual-variant songs display native regional scripts or transliterated Latin by default.',
-                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<String>(
-                valueListenable: SettingsManager.lyricsPreferredLanguageNotifier,
-                builder: (context, lang, _) {
-                  return Row(
-                    children: [
-                      _buildScriptChip(
-                        label: 'Native Script',
-                        keyName: 'default',
-                        current: lang,
-                        onTap: () => SettingsManager.setLyricsPreferredLanguage('default'),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildScriptChip(
-                        label: 'Romanized English',
-                        keyName: 'english',
-                        current: lang,
-                        onTap: () => SettingsManager.setLyricsPreferredLanguage('english'),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildScriptChip({
-    required String label,
-    required String keyName,
-    required String current,
-    required VoidCallback onTap,
-  }) {
-    final isSelected = current == keyName;
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
-          decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFFA855F7).withValues(alpha: 0.2) : const Color(0xFF1E293B),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected ? const Color(0xFFA855F7) : Colors.white.withValues(alpha: 0.05),
-              width: 1.5,
-            ),
-          ),
-          child: Center(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: isSelected ? const Color(0xFF818CF8) : Colors.white70,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                fontSize: 12,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

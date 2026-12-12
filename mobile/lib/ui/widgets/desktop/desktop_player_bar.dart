@@ -270,44 +270,40 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
                           (posSnap.data ?? audioHandler.player.position).inMilliseconds.toDouble())
                       .clamp(0.0, totalMs);
 
-                  return Row(
-                    children: [
-                      Text(
-                        _formatDuration(Duration(milliseconds: posMs.round())),
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+              return Row(
+                children: [
+                  Text(_formatDuration(Duration(milliseconds: posMs.round())),
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 3,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+                        activeTrackColor: AppColors.electricCyan,
+                        secondaryActiveTrackColor: Colors.white24,
+                        inactiveTrackColor: Colors.white12,
+                        thumbColor: Colors.white,
                       ),
-                      Expanded(
-                        child: SliderTheme(
-                          data: SliderTheme.of(context).copyWith(
-                            trackHeight: 3,
-                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
-                            activeTrackColor: AppColors.electricCyan,
-                            secondaryActiveTrackColor: Colors.white24,
-                            inactiveTrackColor: Colors.white12,
-                            thumbColor: Colors.white,
-                          ),
-                          child: Slider(
-                            value: posMs,
-                            secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
-                                .toDouble()
-                                .clamp(0.0, totalMs),
-                            min: 0.0,
-                            max: totalMs,
-                            onChanged: (v) => setState(() => _draggingScrubMs = v),
-                            onChangeEnd: (v) {
-                              setState(() => _draggingScrubMs = null);
-                              audioHandler.seek(Duration(milliseconds: v.round()));
-                            },
-                          ),
-                        ),
+                      child: Slider(
+                        value: posMs,
+                        secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
+                            .toDouble()
+                            .clamp(0.0, totalMs),
+                        min: 0.0,
+                        max: totalMs,
+                        onChanged: (v) => setState(() => _draggingScrubMs = v),
+                        onChangeEnd: (v) {
+                          setState(() => _draggingScrubMs = null);
+                          audioHandler.seek(Duration(milliseconds: v.round()));
+                        },
                       ),
-                      Text(
-                        _formatDuration(total),
-                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-                      ),
-                    ],
-                  );
+                    ),
+                  ),
+                  Text(_formatDuration(total),
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 11)),
+                ],
+              );
                 },
               );
             },
@@ -338,24 +334,14 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
         ),
         IconButton(
           tooltip: 'Lyrics',
-          icon: Icon(
-            Icons.lyrics_rounded,
-            size: 20,
-            color: widget.activeRightPanel == 'lyrics'
-                ? AppColors.electricCyan
-                : AppColors.textSecondary,
-          ),
+          icon: Icon(Icons.lyrics_rounded, size: 20,
+              color: widget.activeRightPanel == 'lyrics' ? AppColors.electricCyan : AppColors.textSecondary),
           onPressed: () => widget.onToggleRightPanel('lyrics'),
         ),
         IconButton(
           tooltip: 'Queue',
-          icon: Icon(
-            Icons.queue_music_rounded,
-            size: 21,
-            color: widget.activeRightPanel == 'queue'
-                ? AppColors.electricCyan
-                : AppColors.textSecondary,
-          ),
+          icon: Icon(Icons.queue_music_rounded, size: 21,
+              color: widget.activeRightPanel == 'queue' ? AppColors.electricCyan : AppColors.textSecondary),
           onPressed: () => widget.onToggleRightPanel('queue'),
         ),
         ValueListenableBuilder<double>(

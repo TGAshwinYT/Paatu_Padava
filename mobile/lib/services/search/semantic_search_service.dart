@@ -287,7 +287,9 @@ class SemanticSearchService {
         }
         if (byId.isNotEmpty) out.addAll(byId.values);
         return out;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[SemanticSearchService] Rust batch ranking fallback: $e');
+      }
     }
     return compute(_rankWorker, _RankWorkerParams(songs, query, threshold));
   }

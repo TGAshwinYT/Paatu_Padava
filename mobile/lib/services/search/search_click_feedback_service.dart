@@ -44,7 +44,9 @@ class SearchClickFeedbackService {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[SearchClickFeedbackService] load from Hive failed: $e');
+    }
   }
 
   static String _normQuery(String q) => q.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -79,7 +81,9 @@ class SearchClickFeedbackService {
       _box ??= Hive.isBoxOpen(boxName) ? Hive.box(boxName) : null;
       final serialized = map.map((k, v) => MapEntry(k, {'count': v.count, 'ts': v.lastTapMs}));
       await _box?.put(norm, serialized);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('[SearchClickFeedbackService] persist to Hive failed: $e');
+    }
 
     if (ConnectivityService.currentIsOnline) {
       unawaited(_syncToBackend(norm, song));

@@ -1,14 +1,33 @@
 part of '../audio/player_handler.dart';
 
 extension PlayerLyricsExt on PaatuAudioHandler {
-  void setLyricsLanguage(LyricsLanguage lang) {
+  void _initLyricsPreferenceSync() {
+    _lyricsPrefListener = () {
+      final target = SettingsManager.lyricsPreferredLanguage == 'english'
+          ? LyricsLanguage.english
+          : LyricsLanguage.defaultLang;
+      if (lyricsLanguageNotifier.value != target) {
+        _applyLyricsLanguage(target);
+      }
+    };
+    SettingsManager.lyricsPreferredLanguageNotifier.addListener(_lyricsPrefListener!);
+  }
+
+  void _applyLyricsLanguage(LyricsLanguage lang) {
     lyricsLanguageNotifier.value = lang;
-    SettingsManager.setLyricsPreferredLanguage(lang == LyricsLanguage.english ? 'english' : 'default');
     final dual = dualLyricsNotifier.value;
     if (dual != null) {
       final selected = dual.getLyricsForLanguage(lang);
       currentLyricsNotifier.value = selected;
       lyricsStateNotifier.value = LyricsState.loaded(selected, dualLyrics: dual);
+    }
+  }
+
+  void setLyricsLanguage(LyricsLanguage lang) {
+    _applyLyricsLanguage(lang);
+    final targetPref = lang == LyricsLanguage.english ? 'english' : 'default';
+    if (SettingsManager.lyricsPreferredLanguage != targetPref) {
+      SettingsManager.setLyricsPreferredLanguage(targetPref);
     }
   }
 

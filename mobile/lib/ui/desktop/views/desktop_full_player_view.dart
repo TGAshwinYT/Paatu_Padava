@@ -133,11 +133,18 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
         }
         return LayoutBuilder(
           builder: (context, constraints) {
-            final artSize = (constraints.maxHeight - 230).clamp(140.0, 300.0);
+            final isCompactHeight = constraints.maxHeight < 340;
+            final isNarrowWidth = constraints.maxWidth < 460;
+            final artSize = (constraints.maxHeight - (isCompactHeight ? 150 : 230))
+                .clamp(isCompactHeight ? 68.0 : 140.0, 300.0);
+            final vPad = isCompactHeight ? 8.0 : 16.0;
+            final hPad = isNarrowWidth ? 20.0 : 40.0;
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 16),
+              padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: (constraints.maxHeight - 32).clamp(0.0, double.infinity)),
+                constraints: BoxConstraints(
+                  minHeight: (constraints.maxHeight - (vPad * 2)).clamp(0.0, double.infinity),
+                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -147,10 +154,10 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                         song: song,
                         width: artSize,
                         height: artSize,
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(isCompactHeight ? 12 : 20),
                       ),
                     ),
-              const SizedBox(height: 24),
+              SizedBox(height: isCompactHeight ? 10 : 24),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 380),
                 child: Row(
@@ -191,53 +198,59 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: isCompactHeight ? 6 : 16),
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 400),
-                child: StreamBuilder<Duration>(
-                  stream: audioHandler.throttledPositionStream,
-                  builder: (context, posSnap) {
-                    final total = audioHandler.player.duration ?? Duration.zero;
-                    final totalMs = total.inMilliseconds.toDouble().clamp(1.0, double.infinity);
-                    final posMs = (_draggingScrubMs ??
-                            (posSnap.data ?? audioHandler.player.position).inMilliseconds.toDouble())
-                        .clamp(0.0, totalMs);
-                    return Column(
-                      children: [
-                        Slider(
-                          value: posMs,
-                          secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
-                              .toDouble()
-                              .clamp(0.0, totalMs),
-                          min: 0.0,
-                          max: totalMs,
-                          activeColor: AppColors.electricCyan,
-                          secondaryActiveColor: Colors.white24,
-                          inactiveColor: Colors.white12,
-                          onChanged: (v) => setState(() => _draggingScrubMs = v),
-                          onChangeEnd: (v) {
-                            setState(() => _draggingScrubMs = null);
-                            audioHandler.seek(Duration(milliseconds: v.round()));
-                          },
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(_formatDuration(Duration(milliseconds: posMs.round())),
-                                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                              Text(_formatDuration(total),
-                                  style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
-                            ],
-                          ),
-                        ),
-                      ],
+                child: StreamBuilder<Duration?>(
+                  stream: audioHandler.player.durationStream,
+                  initialData: audioHandler.player.duration,
+                  builder: (context, durSnap) {
+                    final total = durSnap.data ?? audioHandler.player.duration ?? Duration.zero;
+                    return StreamBuilder<Duration>(
+                      stream: audioHandler.throttledPositionStream,
+                      builder: (context, posSnap) {
+                        final totalMs = total.inMilliseconds.toDouble().clamp(1.0, double.infinity);
+                        final posMs = (_draggingScrubMs ??
+                                (posSnap.data ?? audioHandler.player.position).inMilliseconds.toDouble())
+                            .clamp(0.0, totalMs);
+                        return Column(
+                          children: [
+                            Slider(
+                              value: posMs,
+                              secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
+                                  .toDouble()
+                                  .clamp(0.0, totalMs),
+                              min: 0.0,
+                              max: totalMs,
+                              activeColor: AppColors.electricCyan,
+                              secondaryActiveColor: Colors.white24,
+                              inactiveColor: Colors.white12,
+                              onChanged: (v) => setState(() => _draggingScrubMs = v),
+                              onChangeEnd: (v) {
+                                setState(() => _draggingScrubMs = null);
+                                audioHandler.seek(Duration(milliseconds: v.round()));
+                              },
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(_formatDuration(Duration(milliseconds: posMs.round())),
+                                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                                  Text(_formatDuration(total),
+                                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        );
+                      },
                     );
                   },
                 ),
               ),
-              const SizedBox(height: 12),
+              SizedBox(height: isCompactHeight ? 4 : 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [

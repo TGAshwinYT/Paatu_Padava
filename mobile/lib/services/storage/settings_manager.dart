@@ -232,8 +232,7 @@ class SettingsManager {
   }
 
   static Future<void> setIndicRomanization(bool enabled) async {
-    indicRomanizationNotifier.value = enabled;
-    await _box.put('indic_romanization', enabled);
+    await setLyricsPreferredLanguage(enabled ? 'english' : 'default');
   }
 
   static Future<void> setKeepScreenAwake(bool enabled) async {
@@ -272,8 +271,12 @@ class SettingsManager {
   }
 
   static Future<void> setLyricsPreferredLanguage(String lang) async {
-    lyricsPreferredLanguageNotifier.value = lang;
-    await _box.put('lyrics_preferred_language', lang);
+    final normalized = lang == 'english' ? 'english' : 'default';
+    final isEnglish = normalized == 'english';
+    lyricsPreferredLanguageNotifier.value = normalized;
+    indicRomanizationNotifier.value = isEnglish;
+    await _box.put('lyrics_preferred_language', normalized);
+    await _box.put('indic_romanization', isEnglish);
   }
 
   static Future<void> setPlayerGesturesEnabled(bool enabled) async {

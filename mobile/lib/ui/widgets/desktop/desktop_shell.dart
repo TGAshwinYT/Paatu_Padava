@@ -8,6 +8,7 @@ import '../../screens/library/offline_screen.dart';
 import '../../screens/search_screen.dart';
 import '../../screens/settings/settings_screen.dart';
 import '../../theme/app_theme.dart';
+import 'desktop_lyrics_panel.dart';
 import 'desktop_nav_controller.dart';
 import 'desktop_player_bar.dart';
 import 'desktop_queue_panel.dart';
@@ -38,6 +39,7 @@ class _DesktopShellState extends State<DesktopShell> {
   String? _activeRightPanel;
   double _rightPanelWidth = 320.0;
   bool? _sidebarCompactOverride;
+  final Set<int> _visitedTabs = {0};
 
   @override
   void initState() {
@@ -72,10 +74,42 @@ class _DesktopShellState extends State<DesktopShell> {
   bool _isInteractiveControlFocused() {
     final focusContext = FocusManager.instance.primaryFocus?.context;
     if (focusContext == null) return false;
-    if (focusContext.widget is Slider || focusContext.widget is Scrollable) {
+    final w = focusContext.widget;
+    if (w is Slider ||
+        w is Scrollable ||
+        w is Switch ||
+        w is Checkbox ||
+        w is Radio ||
+        w is DropdownButton ||
+        w is PopupMenuItem ||
+        w is MenuItemButton) {
       return true;
     }
-    return focusContext.findAncestorWidgetOfExactType<Slider>() != null;
+    return focusContext.findAncestorWidgetOfExactType<Slider>() != null ||
+        focusContext.findAncestorWidgetOfExactType<Scrollable>() != null ||
+        focusContext.findAncestorWidgetOfExactType<PopupMenuItem>() != null ||
+        focusContext.findAncestorWidgetOfExactType<MenuItemButton>() != null ||
+        focusContext.findAncestorWidgetOfExactType<DropdownButton>() != null ||
+        focusContext.findAncestorWidgetOfExactType<TabBar>() != null;
+  }
+
+  bool _isActivatableControlFocused() {
+    final focusContext = FocusManager.instance.primaryFocus?.context;
+    if (focusContext == null) return false;
+    final w = focusContext.widget;
+    return w is InkWell ||
+        w is ElevatedButton ||
+        w is TextButton ||
+        w is IconButton ||
+        w is FilledButton ||
+        w is OutlinedButton ||
+        w is Switch ||
+        w is Checkbox ||
+        w is Radio ||
+        w is ListTile ||
+        w is MenuItemButton ||
+        focusContext.findAncestorWidgetOfExactType<PopupMenuItem>() != null ||
+        focusContext.findAncestorWidgetOfExactType<MenuItemButton>() != null;
   }
 
   bool _handleGlobalKey(KeyEvent event) {
@@ -83,24 +117,35 @@ class _DesktopShellState extends State<DesktopShell> {
     final key = event.logicalKey;
     final isCtrl = HardwareKeyboard.instance.isControlPressed ||
         HardwareKeyboard.instance.isMetaPressed;
+    final isAlt = HardwareKeyboard.instance.isAltPressed;
+    final isShift = HardwareKeyboard.instance.isShiftPressed;
 
     if (event is KeyDownEvent &&
-        ((isCtrl && key == LogicalKeyboardKey.keyK) ||
-            (!_isEditingText() && key == LogicalKeyboardKey.slash))) {
+        ((isCtrl && !isAlt && key == LogicalKeyboardKey.keyK) ||
+            (!isCtrl &&
+                !isAlt &&
+                !isShift &&
+                !_isEditingText() &&
+                !_isInteractiveControlFocused() &&
+                key == LogicalKeyboardKey.slash))) {
       widget.navController.selectTab('search');
       return true;
     }
 
     if (_isEditingText()) return false;
 
-    if (event is KeyDownEvent && key == LogicalKeyboardKey.keyM) {
+    if (event is KeyDownEvent &&
+        !isCtrl &&
+        !isAlt &&
+        !isShift &&
+        !_isInteractiveControlFocused() &&
+        key == LogicalKeyboardKey.keyM) {
       widget.navController.toggleMute();
       return true;
     }
 
-    if (event is KeyDownEvent && key == LogicalKeyboardKey.space) {
-      final focusWidget = FocusManager.instance.primaryFocus?.context?.widget;
-      if (focusWidget is InkWell || focusWidget is ElevatedButton || focusWidget is TextButton) {
+    if (event is KeyDownEvent && !isCtrl && !isAlt && key == LogicalKeyboardKey.space) {
+      if (_isActivatableControlFocused()) {
         return false;
       }
       if (isAudioHandlerInitialized) {
@@ -114,7 +159,7 @@ class _DesktopShellState extends State<DesktopShell> {
       return false;
     }
 
-    if (!isCtrl && _isInteractiveControlFocused()) return false;
+    if (!isCtrl && (isAlt || isShift || _isInteractiveControlFocused())) return false;
 
     if (key == LogicalKeyboardKey.arrowUp) {
       widget.navController.adjustVolume(0.05);
@@ -165,21 +210,30 @@ class _DesktopShellState extends State<DesktopShell> {
     'settings',
   ];
 
+  static final List<Widget Function()> _tabBuilders = [
+    () => const HomeScreen(),
+    () => const SearchScreen(),
+    () => const LibraryScreen(),
+    () => const LikedSongsScreen(),
+    () => const OfflineScreen(),
+    () => const SettingsScreen(),
+  ];
+
   Widget _buildTabRoot(String tabId) {
-    final idx = _tabOrder.indexOf(tabId);
+    final rawIdx = _tabOrder.indexOf(tabId);
+    final idx = rawIdx >= 0 ? rawIdx : 0;
+    _visitedTabs.add(idx);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1120),
         child: IndexedStack(
-          index: idx >= 0 ? idx : 0,
-          children: const [
-            HomeScreen(),
-            SearchScreen(),
-            LibraryScreen(),
-            LikedSongsScreen(),
-            OfflineScreen(),
-            SettingsScreen(),
-          ],
+          index: idx,
+          children: List<Widget>.generate(
+            _tabBuilders.length,
+            (i) => _visitedTabs.contains(i)
+                ? _tabBuilders[i]()
+                : const SizedBox.shrink(),
+          ),
         ),
       ),
     );
@@ -256,6 +310,7 @@ class _DesktopShellState extends State<DesktopShell> {
   }
 
   Widget _buildResizableRightPanel(String panel) {
+    final isLyrics = panel == 'lyrics';
     return RepaintBoundary(
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -296,7 +351,7 @@ class _DesktopShellState extends State<DesktopShell> {
                   child: Row(
                     children: [
                       Text(
-                        'Queue',
+                        isLyrics ? 'Lyrics' : 'Queue',
                         style: const TextStyle(
                           color: AppColors.textWhite,
                           fontSize: 14,
@@ -311,8 +366,10 @@ class _DesktopShellState extends State<DesktopShell> {
                     ],
                   ),
                 ),
-                const Expanded(
-                  child: DesktopQueuePanel(),
+                Expanded(
+                  child: isLyrics
+                      ? const DesktopLyricsPanel()
+                      : const DesktopQueuePanel(),
                 ),
               ],
             ),

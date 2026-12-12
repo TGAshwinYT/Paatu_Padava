@@ -184,7 +184,9 @@ class AudioQueueHandler {
     int posMs = 0;
     try {
       posMs = player.position.inMilliseconds;
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.debug('AudioQueueHandler', 'persistCurrentSession position read failed: $e');
+    }
     PlaybackPersistenceService.saveState(
       queue: queue,
       index: currentIndex,

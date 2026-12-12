@@ -83,7 +83,9 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
         try {
           final saavn = await SaavnClient.search(q, limit: 6);
           tracks = saavn.where((s) => s.id != current.id).toList();
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.debug('PlayerRecommendationsExt', 'Saavn fallback search failed: $e');
+        }
       }
 
       if (tracks.isEmpty) {
@@ -91,7 +93,9 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
         try {
           final yt = await YouTubeClient.search(q, limit: 6);
           tracks = yt.where((s) => s.id != current.id).toList();
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.debug('PlayerRecommendationsExt', 'YouTube fallback search failed: $e');
+        }
       }
 
       if (tracks.isEmpty) {

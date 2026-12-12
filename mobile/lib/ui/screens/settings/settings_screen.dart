@@ -242,17 +242,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     animation: Listenable.merge([
                       SettingsManager.themeModeNotifier,
                       SettingsManager.dynamicBackgroundNotifier,
-                      SettingsManager.indicRomanizationNotifier,
+                      SettingsManager.lyricsPreferredLanguageNotifier,
                     ]),
                     builder: (context, _) {
                       final theme = SettingsManager.themeMode;
-                      final romanize = SettingsManager.isIndicRomanizationEnabled;
+                      final romanize = SettingsManager.lyricsPreferredLanguage == 'english';
                       final dynamicBg = SettingsManager.isDynamicBackgroundEnabled;
                       return SettingsNavigationTile(
                         icon: Icons.brush_rounded,
                         iconColor: const Color(0xFFEC4899),
                         title: 'Appearance & Display',
-                        subtitle: '${theme == "amoled" ? "AMOLED" : "Dark Slate"} • ${dynamicBg ? "Fluid Mesh" : "Static"} • Romanization ${romanize ? "On" : "Off"}',
+                        subtitle: '${theme == "amoled" ? "AMOLED" : "Dark Slate"} • ${dynamicBg ? "Fluid Mesh" : "Static"} • Lyrics ${romanize ? "Romanized" : "Native"}',
                         onTap: () {
                           Navigator.push(
                             context,

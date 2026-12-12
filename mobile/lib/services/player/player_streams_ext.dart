@@ -143,6 +143,10 @@ extension PlayerStreamsExt on PaatuAudioHandler {
       _smartShuffleController.modeNotifier.removeListener(_smartShuffleListener!);
       _smartShuffleListener = null;
     }
+    if (_lyricsPrefListener != null) {
+      SettingsManager.lyricsPreferredLanguageNotifier.removeListener(_lyricsPrefListener!);
+      _lyricsPrefListener = null;
+    }
     _smartShuffleController.dispose();
     _queueHandler.dispose();
   }

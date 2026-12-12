@@ -74,7 +74,10 @@ class CatalogVocabularyService {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      // ignore: avoid_print
+      print('[CatalogVocabularyService] catalog seed load failed: $e');
+    }
 
     try {
       final historySongs = HistoryManager.getHistory();
@@ -111,7 +114,10 @@ class CatalogVocabularyService {
           weight: 1.1,
         ));
       }
-    } catch (_) {}
+    } catch (e) {
+      // ignore: avoid_print
+      print('[CatalogVocabularyService] history/downloads load failed: $e');
+    }
 
     _entities
       ..clear()

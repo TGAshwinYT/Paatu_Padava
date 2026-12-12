@@ -257,52 +257,58 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
         ),
         SizedBox(
           height: 22,
-          child: StreamBuilder<Duration>(
-            stream: audioHandler.throttledPositionStream,
-            builder: (context, posSnap) {
-              final total = audioHandler.player.duration ?? Duration.zero;
-              final totalMs = total.inMilliseconds.toDouble().clamp(1.0, double.infinity);
-              final posMs = (_draggingScrubMs ??
-                      (posSnap.data ?? audioHandler.player.position).inMilliseconds.toDouble())
-                  .clamp(0.0, totalMs);
+          child: StreamBuilder<Duration?>(
+            stream: audioHandler.player.durationStream,
+            initialData: audioHandler.player.duration,
+            builder: (context, durSnap) {
+              final total = durSnap.data ?? audioHandler.player.duration ?? Duration.zero;
+              return StreamBuilder<Duration>(
+                stream: audioHandler.throttledPositionStream,
+                builder: (context, posSnap) {
+                  final totalMs = total.inMilliseconds.toDouble().clamp(1.0, double.infinity);
+                  final posMs = (_draggingScrubMs ??
+                          (posSnap.data ?? audioHandler.player.position).inMilliseconds.toDouble())
+                      .clamp(0.0, totalMs);
 
-              return Row(
-                children: [
-                  Text(
-                    _formatDuration(Duration(milliseconds: posMs.round())),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-                  ),
-                  Expanded(
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 3,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
-                        activeTrackColor: AppColors.electricCyan,
-                        secondaryActiveTrackColor: Colors.white24,
-                        inactiveTrackColor: Colors.white12,
-                        thumbColor: Colors.white,
+                  return Row(
+                    children: [
+                      Text(
+                        _formatDuration(Duration(milliseconds: posMs.round())),
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
                       ),
-                      child: Slider(
-                        value: posMs,
-                        secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
-                            .toDouble()
-                            .clamp(0.0, totalMs),
-                        min: 0.0,
-                        max: totalMs,
-                        onChanged: (v) => setState(() => _draggingScrubMs = v),
-                        onChangeEnd: (v) {
-                          setState(() => _draggingScrubMs = null);
-                          audioHandler.seek(Duration(milliseconds: v.round()));
-                        },
+                      Expanded(
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 11),
+                            activeTrackColor: AppColors.electricCyan,
+                            secondaryActiveTrackColor: Colors.white24,
+                            inactiveTrackColor: Colors.white12,
+                            thumbColor: Colors.white,
+                          ),
+                          child: Slider(
+                            value: posMs,
+                            secondaryTrackValue: audioHandler.player.bufferedPosition.inMilliseconds
+                                .toDouble()
+                                .clamp(0.0, totalMs),
+                            min: 0.0,
+                            max: totalMs,
+                            onChanged: (v) => setState(() => _draggingScrubMs = v),
+                            onChangeEnd: (v) {
+                              setState(() => _draggingScrubMs = null);
+                              audioHandler.seek(Duration(milliseconds: v.round()));
+                            },
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                  Text(
-                    _formatDuration(total),
-                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
-                  ),
-                ],
+                      Text(
+                        _formatDuration(total),
+                        style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+                      ),
+                    ],
+                  );
+                },
               );
             },
           ),
@@ -329,6 +335,17 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
             backgroundColor: Colors.transparent,
             builder: (_) => const PartyModeSheet(),
           ),
+        ),
+        IconButton(
+          tooltip: 'Lyrics',
+          icon: Icon(
+            Icons.lyrics_rounded,
+            size: 20,
+            color: widget.activeRightPanel == 'lyrics'
+                ? AppColors.electricCyan
+                : AppColors.textSecondary,
+          ),
+          onPressed: () => widget.onToggleRightPanel('lyrics'),
         ),
         IconButton(
           tooltip: 'Queue',

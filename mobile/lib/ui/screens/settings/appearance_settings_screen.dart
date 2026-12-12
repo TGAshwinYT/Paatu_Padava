@@ -31,8 +31,6 @@ class AppearanceSettingsScreen extends StatelessWidget {
               const SizedBox(height: 20),
               _buildDynamicBackgroundSection(),
               const SizedBox(height: 20),
-              _buildIndicRomanizationSection(),
-              const SizedBox(height: 20),
               _buildKeepAwakeSection(),
               const SizedBox(height: 20),
               _buildLyricsLanguageSection(),
@@ -261,63 +259,6 @@ class AppearanceSettingsScreen extends StatelessWidget {
                     value: isDynamic,
                     activeColor: const Color(0xFFEC4899),
                     onChanged: (val) => SettingsManager.setDynamicBackground(val),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildIndicRomanizationSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader('INDIC SCRIPT TRANSLITERATION', Icons.translate_rounded),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A152B),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-          ),
-          child: ValueListenableBuilder<bool>(
-            valueListenable: SettingsManager.indicRomanizationNotifier,
-            builder: (context, romanize, _) {
-              return Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.spellcheck_rounded, color: Color(0xFF34D399), size: 22),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Romanize Indic Lyrics',
-                          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Automatically converts Tamil, Hindi, Telugu, and Malayalam lyrics into English Latin phonetics for easy karaoke singing.',
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, height: 1.3),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: romanize,
-                    activeColor: const Color(0xFF10B981),
-                    onChanged: (val) => SettingsManager.setIndicRomanization(val),
                   ),
                 ],
               );

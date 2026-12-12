@@ -19,6 +19,9 @@ class DesktopBootstrap with WindowListener, TrayListener {
   static Future<void> Function()? _onQuitCallback;
   static bool _hiveInitialized = false;
   static bool _windowInitialized = false;
+  static bool _trayReady = false;
+
+  static bool get isTrayReady => _trayReady;
 
   static bool get isDesktop =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
@@ -125,7 +128,9 @@ class DesktopBootstrap with WindowListener, TrayListener {
           ],
         ),
       );
+      _trayReady = true;
     } catch (e, stack) {
+      _trayReady = false;
       AppLogger.recordError(e, stack, context: 'DesktopBootstrap.trayManager');
     }
   }
@@ -163,9 +168,19 @@ class DesktopBootstrap with WindowListener, TrayListener {
     }
   }
 
+  /// Hides to system tray when the tray icon is active; otherwise quits cleanly
+  /// so closing the window never leaves the app unreachable.
+  static Future<void> handleCloseRequest() async {
+    if (_trayReady) {
+      await windowManager.hide();
+    } else {
+      await quitApp();
+    }
+  }
+
   @override
   void onWindowClose() {
-    windowManager.hide();
+    handleCloseRequest();
   }
 
   @override

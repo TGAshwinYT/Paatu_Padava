@@ -170,6 +170,7 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   int _lastLyricsEmitMs = 0;
   VoidCallback? _favListener;
   VoidCallback? _smartShuffleListener;
+  VoidCallback? _lyricsPrefListener;
   Timer? _lyricsDebounceTimer;
   Timer? _duckFadeTimer;
   int _duckFadeToken = 0;
@@ -290,6 +291,7 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
       isSmartShuffleNotifier.value = _smartShuffleController.isSmartActive;
     };
     _smartShuffleController.modeNotifier.addListener(_smartShuffleListener!);
+    _initLyricsPreferenceSync();
 
     // Listen to favorite additions/removals to dynamically update notification heart action
     _favListener = () {

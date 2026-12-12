@@ -216,6 +216,27 @@ Win32Window::MessageHandler(HWND hwnd,
     case WM_DWMCOLORIZATIONCOLORCHANGED:
       UpdateTheme(hwnd);
       return 0;
+
+    case WM_GETMINMAXINFO: {
+      // Constrain maximized hidden-titlebar windows to the monitor work area
+      // so the bottom edge never extends behind the Windows taskbar.
+      HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      if (monitor != nullptr) {
+        MONITORINFO monitor_info{};
+        monitor_info.cbSize = sizeof(monitor_info);
+        if (GetMonitorInfo(monitor, &monitor_info)) {
+          RECT work = monitor_info.rcWork;
+          RECT full = monitor_info.rcMonitor;
+          auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);
+          mmi->ptMaxPosition.x = work.left - full.left;
+          mmi->ptMaxPosition.y = work.top - full.top;
+          mmi->ptMaxSize.x = work.right - work.left;
+          mmi->ptMaxSize.y = work.bottom - work.top;
+          return 0;
+        }
+      }
+      break;
+    }
   }
 
   return DefWindowProc(window_handle_, message, wparam, lparam);

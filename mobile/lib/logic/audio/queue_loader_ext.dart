@@ -28,7 +28,9 @@ extension QueueLoaderExt on AudioQueueHandler {
     };
     try {
       player.setLoopMode(loopMode);
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.debug('QueueLoaderExt', 'setLoopMode($loopMode) failed during restore: $e');
+    }
     _userQueue.clear();
     _playbackHistory.clear();
     _actuallyPlayedInSession.clear();

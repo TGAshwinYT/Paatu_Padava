@@ -82,7 +82,9 @@ class FuzzyEngineRouter {
     if (previous != null) {
       try {
         await previous;
-      } catch (_) {}
+      } catch (e) {
+        _logOnce('Previous Rust index build failed ($e)');
+      }
     }
     if (!_canUseRust || epoch != _rebuildEpoch) return;
     try {

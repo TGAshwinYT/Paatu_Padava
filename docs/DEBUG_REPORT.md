@@ -1,4 +1,6 @@
-# Mobile app debug report (static audit)
+# Mobile app debug report (historical static audit)
+
+> **Status (Updated):** This report is a historical snapshot from an earlier static audit. Several file paths and metrics have since changed (for example: `services/player_handler.dart` moved to `services/audio/player_handler.dart`, `ui/screens/settings_screen.dart` moved to `ui/screens/settings/settings_screen.dart`, and empty `catch (_) {}` blocks have been reduced from 107 to 0, with 53 remaining non-empty `catch (_)` fallback blocks). Do not use this file as a current to-do list without re-verifying against `mobile/lib/`.
 
 **Method.** I could NOT run Flutter here (SDK and pub.dev are blocked in my sandbox), so nothing below was compiled or
 executed. I audited all 165 Dart files (56k lines) with scripted scans (async-gap/`mounted`, undisposed

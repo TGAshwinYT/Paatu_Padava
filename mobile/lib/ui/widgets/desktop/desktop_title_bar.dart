@@ -75,10 +75,10 @@ class DesktopTitleBar extends StatelessWidget {
                 },
               ),
               _WindowButton(
-                tooltip: 'Close to Tray',
+                tooltip: DesktopBootstrap.isTrayReady ? 'Close to Tray' : 'Close',
                 icon: Icons.close_rounded,
                 hoverColor: const Color(0xFFE11D48),
-                onPressed: () => windowManager.hide(),
+                onPressed: () => DesktopBootstrap.handleCloseRequest(),
               ),
             ],
           ],

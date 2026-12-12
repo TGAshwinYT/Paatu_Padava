@@ -176,7 +176,14 @@ class MinHash {
         return raw
             .map((arr) => MinHashSignature(arr.toList(growable: false)))
             .toList(growable: false);
-      } catch (_) {}
+      } catch (e) {
+        // Native FFI unavailable or failed; fall back to pure-Dart MinHash.
+        assert(() {
+          // ignore: avoid_print
+          print('[MinHash] Rust batch fallback: $e');
+          return true;
+        }());
+      }
     }
     return texts.map(instance.computeFromText).toList(growable: false);
   }

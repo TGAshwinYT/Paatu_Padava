@@ -434,8 +434,6 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
             onNotification: (notification) {
               if (notification is ScrollStartNotification && notification.dragDetails != null) {
                 _onUserScrollStart();
-              } else if (notification is UserScrollNotification && notification.direction != ScrollDirection.idle) {
-                _onUserScrollStart();
               } else if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
                 _onUserScrollStart();
               } else if (notification is ScrollEndNotification) {

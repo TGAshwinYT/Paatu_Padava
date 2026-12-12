@@ -10,6 +10,7 @@ import '../../domain/models/song.dart';
 import 'catalog_schema.dart';
 import '../platform/artist_sanitizer.dart';
 import '../platform/app_logger.dart';
+import 'catalog_sound_index.dart';
 
 /// Embedded SQLite & In-Memory Movie & Song Master Catalog for Paatu Padava.
 /// Guarantees 0ms local searches, role isolation, populates Artists/Albums tabs, and caps dynamic cache.
@@ -94,6 +95,7 @@ class CatalogDatabase {
           await _seedDatabase(db);
         },
       );
+      await CatalogSoundIndex.hydrateFromDatabase(_db!);
     } catch (e) {
       AppLogger.log('CatalogDatabase', 'SQLite open failure, fallback to in-memory: $e');
       _initInMemoryStore();
@@ -111,6 +113,7 @@ class CatalogDatabase {
     }
     for (final m in CatalogSeedData.initialMovies) { _memMovies[m.id] = m; }
     for (final s in CatalogSeedData.initialSongs) { _memSongs[s.id] = s; }
+    CatalogSoundIndex.indexSongs(CatalogSeedData.initialSongs.map((s) => s.toSong()));
   }
 
   static Future<void> _seedDatabase(Database db) async {
@@ -602,6 +605,7 @@ class CatalogDatabase {
 
     // Cache only in memory to protect device storage from growing
     _memSongs[catalogSong.id] = catalogSong;
+    CatalogSoundIndex.indexSongs([song]);
     if (_memSongs.length > 500) {
       final dynamicKeys = _memSongs.entries.where((e) => e.value.isDynamic).map((e) => e.key).toList();
       for (final k in dynamicKeys.take(100)) {

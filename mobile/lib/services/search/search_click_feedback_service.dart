@@ -13,9 +13,10 @@ class SearchClickFeedbackService {
 
   static const String boxName = 'search_click_feedback';
   static const double halfLifeDays = 14.0;
+  static const int maxQueries = 200;
   static Box? _box;
-  static final Map<String, Map<String, ({int count, int lastTapMs})>> _memoryCounts =
-      <String, Map<String, ({int count, int lastTapMs})>>{};
+  static final Map<String, Map<String, ({int count, int lastTapMs, String title})>> _memoryCounts =
+      <String, Map<String, ({int count, int lastTapMs, String title})>>{};
 
   static Future<void> init() async {
     try {
@@ -24,24 +25,34 @@ class SearchClickFeedbackService {
       for (final key in _box!.keys) {
         final raw = _box!.get(key);
         if (raw is Map) {
-          final parsed = <String, ({int count, int lastTapMs})>{};
+          final parsed = <String, ({int count, int lastTapMs, String title})>{};
           raw.forEach((k, v) {
             if (v is Map) {
               final count = int.tryParse(v['count']?.toString() ?? '');
               final ts = int.tryParse(v['ts']?.toString() ?? '') ?? nowMs;
+              final title = v['title']?.toString() ?? '';
               if (count != null && count > 0) {
-                parsed[k.toString()] = (count: count, lastTapMs: ts);
+                parsed[k.toString()] = (count: count, lastTapMs: ts, title: title);
               }
             } else {
               final count = int.tryParse(v.toString());
               if (count != null && count > 0) {
-                parsed[k.toString()] = (count: count, lastTapMs: nowMs);
+                parsed[k.toString()] = (count: count, lastTapMs: nowMs, title: '');
               }
             }
           });
           if (parsed.isNotEmpty) {
             _memoryCounts[key.toString()] = parsed;
           }
+        }
+      }
+      while (_memoryCounts.length > maxQueries) {
+        final evictedKey = _memoryCounts.keys.first;
+        _memoryCounts.remove(evictedKey);
+        try {
+          await _box?.delete(evictedKey);
+        } catch (e) {
+          debugPrint('[SearchClickFeedbackService] Hive trim delete failed for "$evictedKey": $e');
         }
       }
     } catch (e) {
@@ -73,16 +84,38 @@ class SearchClickFeedbackService {
     if (norm.isEmpty || song.id.isEmpty) return;
 
     final nowMs = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
-    final map = _memoryCounts.putIfAbsent(norm, () => <String, ({int count, int lastTapMs})>{});
+    String? evictedKey;
+    if (!_memoryCounts.containsKey(norm) && _memoryCounts.length >= maxQueries) {
+      evictedKey = _memoryCounts.keys.first;
+      _memoryCounts.remove(evictedKey);
+    }
+    final map = _memoryCounts.putIfAbsent(
+      norm,
+      () => <String, ({int count, int lastTapMs, String title})>{},
+    );
     final prev = map[song.id];
-    map[song.id] = (count: (prev?.count ?? 0) + 1, lastTapMs: nowMs);
+    map[song.id] = (
+      count: (prev?.count ?? 0) + 1,
+      lastTapMs: nowMs,
+      title: song.title.trim().isNotEmpty ? song.title.trim() : (prev?.title ?? ''),
+    );
 
+    _box ??= Hive.isBoxOpen(boxName) ? Hive.box(boxName) : null;
+    if (evictedKey != null) {
+      try {
+        await _box?.delete(evictedKey);
+      } catch (e) {
+        debugPrint('[SearchClickFeedbackService] Hive eviction delete failed for "$evictedKey": $e');
+      }
+    }
     try {
-      _box ??= Hive.isBoxOpen(boxName) ? Hive.box(boxName) : null;
-      final serialized = map.map((k, v) => MapEntry(k, {'count': v.count, 'ts': v.lastTapMs}));
+      final serialized = map.map(
+        (k, v) => MapEntry(k, {'count': v.count, 'ts': v.lastTapMs, 'title': v.title}),
+      );
       await _box?.put(norm, serialized);
     } catch (e) {
       debugPrint('[SearchClickFeedbackService] persist to Hive failed: $e');
+      rethrow;
     }
 
     if (ConnectivityService.currentIsOnline) {
@@ -96,6 +129,25 @@ class SearchClickFeedbackService {
     } catch (e) {
       debugPrint('[SearchClickFeedbackService] backend sync notice: $e');
     }
+  }
+
+  /// Returns the most-tapped canonical track title previously chosen for [query],
+  /// enabling 0ms query-rewrite fast paths (e.g. "punjiri" -> "Punchiri").
+  static String? getLearnedTitle(String query) {
+    final norm = _normQuery(query);
+    if (norm.isEmpty) return null;
+    final map = _memoryCounts[norm];
+    if (map == null || map.isEmpty) return null;
+
+    String? bestTitle;
+    int bestCount = 0;
+    for (final entry in map.values) {
+      if (entry.title.isNotEmpty && entry.count > bestCount) {
+        bestCount = entry.count;
+        bestTitle = entry.title;
+      }
+    }
+    return bestTitle;
   }
 
   @visibleForTesting

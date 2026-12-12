@@ -11,8 +11,8 @@ import '../storage/history_manager.dart';
 import '../storage/settings_manager.dart';
 import '../../data/repositories/song_repository.dart';
 import 'search_models.dart';
+import 'sound_key_scorer.dart';
 import 'query_normalizer.dart';
-import 'search_click_feedback_service.dart';
 
 /// Stage 3 & 4: Multi-factor relevance scoring, deduplication, and deterministic ranking.
 class SearchResultRanker {
@@ -360,8 +360,7 @@ class SearchResultRanker {
       }
     }
 
-    final clickBoost = SearchClickFeedbackService.getClickBoost(intent.cleanQuery, song.id);
-    return (score + clickBoost).clamp(0.0, 1.0);
+    return SoundKeyScorer.combineScore(score, intent.cleanQuery, song);
   }
 
   /// Backward-compatible adapter for scoreSong.
@@ -424,17 +423,8 @@ class SearchResultRanker {
     final bExact = (songB.title.toLowerCase().trim() == queryLower) ? 1 : 0;
     if (aExact != bExact) return bExact.compareTo(aExact);
 
-    bool titleMatches(String title) {
-      final t = title.toLowerCase().trim();
-      if (t == queryLower || t.contains(queryLower) || queryLower.contains(t)) return true;
-      if (t.length >= 3 && queryLower.length >= 3 && (t.length - queryLower.length).abs() <= 2) {
-        return BkTree.levenshteinDistance(t, queryLower, maxDistance: 2) <= 2;
-      }
-      return false;
-    }
-
-    final aTitleMatch = titleMatches(songA.title) ? 1 : 0;
-    final bTitleMatch = titleMatches(songB.title) ? 1 : 0;
+    final aTitleMatch = SoundKeyScorer.titleMatchesOrPhonetic(songA.title, queryLower) ? 1 : 0;
+    final bTitleMatch = SoundKeyScorer.titleMatchesOrPhonetic(songB.title, queryLower) ? 1 : 0;
     if (aTitleMatch != bTitleMatch) return bTitleMatch.compareTo(aTitleMatch);
 
     final aStudio = (songA.source.toLowerCase() == 'saavn') ? 1 : 0;

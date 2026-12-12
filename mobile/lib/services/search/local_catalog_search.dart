@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
+import '../../core/dsa/indic_phonetic_key.dart';
 import '../../domain/models/song.dart';
 import '../storage/catalog_database.dart';
+import '../storage/catalog_sound_index.dart';
 import '../storage/download_manager.dart';
 import '../platform/app_logger.dart';
 import 'search_models.dart';
@@ -13,6 +15,7 @@ class LocalCatalogSearch {
       final downloaded = DownloadManager.getDownloadedSongs();
       if (downloaded.isEmpty || query.trim().isEmpty) return const [];
       final q = query.trim().toLowerCase();
+      final qSound = IndicPhoneticKey.toSoundKey(q);
       final tokens = q.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
 
       final matched = downloaded.where((song) {
@@ -23,6 +26,12 @@ class LocalCatalogSearch {
         if (t.contains(q) || a.contains(q) || alb.contains(q)) return true;
         if (tokens.isNotEmpty && tokens.every((tok) => t.contains(tok) || a.contains(tok) || alb.contains(tok))) {
           return true;
+        }
+        if (qSound.length >= 3) {
+          final sSound = IndicPhoneticKey.toSoundKey('${song.title} ${song.artist}');
+          if (sSound.contains(qSound) || IndicPhoneticKey.isNearSoundMatch(qSound, IndicPhoneticKey.toSoundKey(song.title))) {
+            return true;
+          }
         }
         return false;
       }).toList();
@@ -72,6 +81,20 @@ class LocalCatalogSearch {
           limit: limit,
           language: language,
         );
+      }
+      if (songs.length < 3) {
+        final phoneticHits = CatalogSoundIndex.search(
+          catQuery,
+          limit: limit,
+          language: language,
+        );
+        if (phoneticHits.isNotEmpty) {
+          final seen = songs.map((s) => s.id).toSet();
+          songs = [
+            ...songs,
+            ...phoneticHits.where((s) => seen.add(s.id)),
+          ].take(limit).toList();
+        }
       }
       return songs;
     } catch (e, stack) {

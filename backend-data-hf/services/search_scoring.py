@@ -19,6 +19,11 @@ from services.recommender import (
     extract_language_from_title,
 )
 from services.saavn import search_saavn
+from services.phonetic_search import (
+    CollectiveRewriteCache,
+    generate_variants,
+    phonetic_relevance_boost,
+)
 from services.stream_resolver_backend import clean_song_title
 from utils.location import get_user_search_languages
 
@@ -79,6 +84,8 @@ def score_track_relevance(song: Dict[str, Any], query: str, user_pref_langs: Lis
     # 3. Substring match
     elif q_clean in t_clean:
         score += 45.0
+    else:
+        score += phonetic_relevance_boost(query, raw_title)
 
     # 4. Token Intersection Ratio
     if q_words:
@@ -270,14 +277,18 @@ async def execute_search(
     if not clean_query:
         clean_query = raw_query
 
-    # Handle Tanglish-to-native transliteration / typo mapping
+    # Handle Tanglish-to-native transliteration / typo mapping & collective rewrites
     cq_lower = clean_query.lower()
     did_you_mean_suggestion = None
-    for typo, correction in TANGLISH_TRANSLITERATION_MAP.items():
-        if typo in cq_lower:
-            clean_query = cq_lower.replace(typo, correction)
-            did_you_mean_suggestion = correction
-            break
+    learned_rewrite = CollectiveRewriteCache.get_rewrite(clean_query)
+    if learned_rewrite and learned_rewrite.lower() != cq_lower:
+        did_you_mean_suggestion = learned_rewrite
+    else:
+        for typo, correction in TANGLISH_TRANSLITERATION_MAP.items():
+            if typo in cq_lower:
+                clean_query = cq_lower.replace(typo, correction)
+                did_you_mean_suggestion = correction
+                break
 
     if detected_lang:
         search_languages = detected_lang
@@ -290,9 +301,30 @@ async def execute_search(
     saavn_songs = []
     try:
         target_saavn_lang = detected_lang if detected_lang else search_languages
-        saavn_res = await asyncio.wait_for(search_saavn(clean_query, language=target_saavn_lang), timeout=4.0)
-        if isinstance(saavn_res, list):
-            saavn_songs = saavn_res
+        variants = [] if did_you_mean_suggestion else generate_variants(clean_query, max_variants=2)
+        saavn_queries = [clean_query]
+        if learned_rewrite and learned_rewrite.lower() != cq_lower:
+            saavn_queries.append(learned_rewrite)
+        for v in variants:
+            if v.lower() not in {q.lower() for q in saavn_queries}:
+                saavn_queries.append(v)
+
+        async def _safe_saavn(sq: str) -> List[Dict[str, Any]]:
+            try:
+                res = await asyncio.wait_for(search_saavn(sq, language=target_saavn_lang), timeout=4.0)
+                return res if isinstance(res, list) else []
+            except Exception as inner_err:
+                logger.warning("Saavn variant '%s' notice: %s", sq, inner_err)
+                return []
+
+        batches = await asyncio.gather(*[_safe_saavn(sq) for sq in saavn_queries])
+        seen_ids = set()
+        for batch in batches:
+            for s in batch:
+                sid = s.get("id")
+                if sid and sid not in seen_ids:
+                    seen_ids.add(sid)
+                    saavn_songs.append(s)
     except Exception as se:
         logger.warning("Saavn search notice: %s", se)
 

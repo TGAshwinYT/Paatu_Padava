@@ -186,47 +186,46 @@ pub fn rank_tracks_batch(
     threshold: f64,
 ) -> Vec<TrackRankResult> {
     let mut q_vec = [0.0f64; 8];
-    if !project_text_tokens(query, &mut q_vec) || !normalize_vec(&mut q_vec) {
-        return candidates
-            .iter()
-            .map(|c| TrackRankResult {
-                id: c.id.clone(),
-                score: 0.0,
-            })
-            .collect();
-    }
+    let has_semantic = project_text_tokens(query, &mut q_vec) && normalize_vec(&mut q_vec);
 
     let mut high: Vec<(usize, f64)> = Vec::new();
     let mut rest: Vec<(usize, f64)> = Vec::new();
 
     for (idx, song) in candidates.iter().enumerate() {
-        let mut s_vec = [0.0f64; 8];
-        let combined = format!(
-            "{} {} {} {}",
-            song.title, song.artist, song.album, song.lyric_snippet
-        );
-        project_text_tokens(&combined, &mut s_vec);
-        let artist_lower = song.artist.to_ascii_lowercase();
-        if artist_lower.contains("anirudh") || artist_lower.contains("santhosh narayanan") {
-            s_vec[0] += 0.5;
-        }
-        if artist_lower.contains("ilaiyaraaja")
-            || artist_lower.contains("spb")
-            || artist_lower.contains("janaki")
-        {
-            s_vec[5] += 0.7;
-        }
-        if artist_lower.contains("sid sriram") || artist_lower.contains("pradeep kumar") {
-            s_vec[2] += 0.6;
-            s_vec[3] += 0.5;
-        }
+        let phonetic = crate::normalizer::phonetic_title_score(query, &song.title);
+        let semantic_sim = if has_semantic {
+            let mut s_vec = [0.0f64; 8];
+            let combined = format!(
+                "{} {} {} {}",
+                song.title, song.artist, song.album, song.lyric_snippet
+            );
+            project_text_tokens(&combined, &mut s_vec);
+            let artist_lower = song.artist.to_ascii_lowercase();
+            if artist_lower.contains("anirudh") || artist_lower.contains("santhosh narayanan") {
+                s_vec[0] += 0.5;
+            }
+            if artist_lower.contains("ilaiyaraaja")
+                || artist_lower.contains("spb")
+                || artist_lower.contains("janaki")
+            {
+                s_vec[5] += 0.7;
+            }
+            if artist_lower.contains("sid sriram") || artist_lower.contains("pradeep kumar") {
+                s_vec[2] += 0.6;
+                s_vec[3] += 0.5;
+            }
 
-        let sim = if normalize_vec(&mut s_vec) {
-            let dot: f64 = q_vec.iter().zip(s_vec.iter()).map(|(a, b)| a * b).sum();
-            dot.clamp(0.0, 1.0)
+            if normalize_vec(&mut s_vec) {
+                let dot: f64 = q_vec.iter().zip(s_vec.iter()).map(|(a, b)| a * b).sum();
+                dot.clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
         } else {
             0.0
         };
+
+        let sim = semantic_sim.max(phonetic);
 
         if sim >= threshold {
             high.push((idx, sim));
@@ -324,5 +323,31 @@ mod tests {
         );
         assert_eq!(ranked[0].id, "love_rain");
         assert!(ranked[0].score > ranked[1].score);
+    }
+
+    #[test]
+    fn rank_tracks_batch_ranks_phonetic_title_matches() {
+        let ranked = rank_tracks_batch(
+            "punjiri",
+            &[
+                TrackRankInput {
+                    id: "other".into(),
+                    title: "Random Song".into(),
+                    artist: "Other".into(),
+                    album: "".into(),
+                    lyric_snippet: "".into(),
+                },
+                TrackRankInput {
+                    id: "punchiri".into(),
+                    title: "Punchiri Thanchum".into(),
+                    artist: "Vidyasagar".into(),
+                    album: "".into(),
+                    lyric_snippet: "".into(),
+                },
+            ],
+            0.20,
+        );
+        assert_eq!(ranked[0].id, "punchiri");
+        assert!(ranked[0].score > 0.8);
     }
 }

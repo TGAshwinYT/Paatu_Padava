@@ -17,6 +17,7 @@ import '../../data/repositories/song_repository.dart';
 
 import 'search_models.dart';
 import 'search_cache.dart';
+import 'phonetic_remote_dispatcher.dart';
 import 'query_normalizer.dart';
 import 'search_filter_engine.dart';
 import 'local_catalog_search.dart';
@@ -126,15 +127,13 @@ class SearchProgressiveOrchestrator {
             if (merged.isNotEmpty) saavnFailed = false;
             return merged;
           }
-          final results = await SaavnClient.search(
+          final results = await PhoneticRemoteDispatcher.searchSaavnParallel(
             saavnSearchQuery,
             limit: limit,
             language: effectiveLang,
-          ).timeout(const Duration(seconds: 4), onTimeout: () {
-            saavnFailed = true;
-            return <Song>[];
-          });
-          if (results.isNotEmpty) saavnFailed = false;
+            allowPhoneticExpansion: !forceExactQuery,
+          );
+          saavnFailed = false;
           return results;
         } catch (e) {
           saavnFailed = true;

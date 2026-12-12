@@ -18,6 +18,7 @@ import 'semantic_search_service.dart';
 import 'search_models.dart';
 import 'search_cache.dart';
 import 'catalog_vocabulary_service.dart';
+import 'phonetic_remote_dispatcher.dart';
 import 'query_normalizer.dart';
 import 'local_catalog_search.dart';
 import 'search_result_ranker.dart';
@@ -633,8 +634,8 @@ class RemoteProviderSearch {
   /// Tab search: Songs only with progressive pagination and semantic ranking
   static Future<List<Song>> searchSongsTab(String query, {String? language, int limit = 25, int page = 1}) async {
     try {
-      final songs = await SaavnClient.search(query, limit: limit, page: page, language: language)
-          .timeout(const Duration(seconds: 4), onTimeout: () => <Song>[]);
+      final songs = await PhoneticRemoteDispatcher.searchSaavnParallel(query,
+          limit: limit, page: page, language: language);
       for (final s in songs) {
         if (s.lyrics != null && s.lyrics!.isNotEmpty) {
           LyricsSearchService.instance.indexLyrics(s, s.lyrics!);

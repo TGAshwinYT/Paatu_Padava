@@ -5,7 +5,6 @@ import '../../../domain/models/song.dart';
 import '../../../logic/smart_shuffle_controller.dart';
 import '../../../services/audio/player_handler.dart';
 import '../../../services/storage/favorites_manager.dart';
-import '../../../services/storage/settings_manager.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/cover_art_image.dart';
 import '../../widgets/fluid_mesh_gradient.dart';
@@ -91,28 +90,6 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                   const Text(
                     'Now Playing',
                     style: TextStyle(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w600),
-                  ),
-                  const Spacer(),
-                  ValueListenableBuilder<bool>(
-                    valueListenable: SettingsManager.indicRomanizationNotifier,
-                    builder: (context, isRomanized, _) {
-                      return TextButton.icon(
-                        onPressed: () => SettingsManager.setIndicRomanization(!isRomanized),
-                        icon: Icon(
-                          Icons.translate_rounded,
-                          size: 16,
-                          color: isRomanized ? AppColors.electricCyan : AppColors.textSecondary,
-                        ),
-                        label: Text(
-                          isRomanized ? 'Romanized' : 'Original',
-                          style: TextStyle(
-                            color: isRomanized ? AppColors.electricCyan : AppColors.textSecondary,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      );
-                    },
                   ),
                 ],
               ),

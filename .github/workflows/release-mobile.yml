@@ -16,7 +16,7 @@ on:
         default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
@@ -189,17 +189,12 @@ jobs:
           EOF
           fi
 
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload Android Release Artifacts (Private Workflow Run)
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ steps.version_step.outputs.VERSION }}
-          name: Paatu Padava Mobile ${{ steps.version_step.outputs.VERSION }}
-          body_path: RELEASE_NOTES.md
-          draft: false
-          prerelease: ${{ github.event.inputs.prerelease || false }}
-          generate_release_notes: true
-          files: |
-            release-assets/*
+          name: paatu-padava-android-${{ steps.version_step.outputs.VERSION }}
+          path: release-assets/*
+          retention-days: 30
 
   ios_release:
     name: Build & Attach iOS Release
@@ -246,9 +241,9 @@ jobs:
           cp -r build/ios/iphoneos/Runner.app Payload/
           zip -r "../Paatu-Padava-${{ steps.version_step.outputs.VERSION }}-ios-unsigned.ipa" Payload
 
-      - name: Attach iOS IPA to GitHub Release
-        uses: softprops/action-gh-release@v2
+      - name: Upload iOS IPA Artifact (Private Workflow Run)
+        uses: actions/upload-artifact@v4
         with:
-          tag_name: ${{ steps.version_step.outputs.VERSION }}
-          files: |
-            Paatu-Padava-${{ steps.version_step.outputs.VERSION }}-ios-unsigned.ipa
+          name: paatu-padava-ios-${{ steps.version_step.outputs.VERSION }}
+          path: Paatu-Padava-${{ steps.version_step.outputs.VERSION }}-ios-unsigned.ipa
+          retention-days: 30

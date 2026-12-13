@@ -189,12 +189,27 @@ jobs:
           EOF
           fi
 
-      - name: Upload Android Release Artifacts (Private Workflow Run)
-        uses: actions/upload-artifact@v4
+      - name: Validate Private Release Secret
+        env:
+          PRIVATE_TOKEN: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
+        run: |
+          if [ -z "$PRIVATE_TOKEN" ]; then
+            echo "::error::PRIVATE_RELEASES_TOKEN secret is missing!"
+            exit 1
+          fi
+
+      - name: Upload Android Release to Private Repo
+        uses: softprops/action-gh-release@v2
         with:
-          name: paatu-padava-android-${{ steps.version_step.outputs.VERSION }}
-          path: release-assets/*
-          retention-days: 30
+          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Builds' }}
+          token: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
+          tag_name: ${{ steps.version_step.outputs.VERSION }}
+          name: Paatu Padava Mobile ${{ steps.version_step.outputs.VERSION }}
+          body_path: RELEASE_NOTES.md
+          draft: false
+          prerelease: ${{ github.event.inputs.prerelease || false }}
+          files: |
+            release-assets/*
 
   ios_release:
     name: Build & Attach iOS Release
@@ -241,9 +256,11 @@ jobs:
           cp -r build/ios/iphoneos/Runner.app Payload/
           zip -r "../Paatu-Padava-${{ steps.version_step.outputs.VERSION }}-ios-unsigned.ipa" Payload
 
-      - name: Upload iOS IPA Artifact (Private Workflow Run)
-        uses: actions/upload-artifact@v4
+      - name: Upload iOS IPA to Private Repo
+        uses: softprops/action-gh-release@v2
         with:
-          name: paatu-padava-ios-${{ steps.version_step.outputs.VERSION }}
-          path: Paatu-Padava-${{ steps.version_step.outputs.VERSION }}-ios-unsigned.ipa
-          retention-days: 30
+          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Builds' }}
+          token: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
+          tag_name: ${{ steps.version_step.outputs.VERSION }}
+          files: |
+            Paatu-Padava-${{ steps.version_step.outputs.VERSION }}-ios-unsigned.ipa

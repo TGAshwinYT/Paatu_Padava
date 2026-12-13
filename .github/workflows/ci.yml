@@ -275,9 +275,3 @@ jobs:
           if (-not (Test-Path "$out/PaatuPadava.exe")) { throw "Missing PaatuPadava.exe" }
           if (-not (Test-Path "$out/rust_core.dll")) { throw "Missing rust_core.dll" }
           Get-ChildItem $out -Filter "*.dll" | Select-Object Name, Length
-
-      - name: Upload Windows Release Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: paatu-padava-windows-x64
-          path: mobile/build/windows/x64/runner/Release/

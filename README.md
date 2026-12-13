@@ -22,7 +22,7 @@ pinned: false
 
 ## System Architecture
 
-![Paatu Padava System Architecture](docs/images/system_architecture.svg)
+![Paatu Padava System Architecture](docs/images/system_architecture.jpg)
 
 | Workspace | Stack | Role |
 |---|---|---|

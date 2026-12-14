@@ -166,4 +166,4 @@ async def create_download_streaming_response(
     except Exception as e:
         await client.aclose()
         logger.error("Download stream error: %s", e)
-        raise HTTPException(status_code=500, detail=f"Download streaming error: {str(e)}")
+        raise HTTPException(status_code=500, detail="Download streaming error")

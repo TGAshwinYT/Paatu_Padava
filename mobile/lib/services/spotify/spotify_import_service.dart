@@ -14,6 +14,7 @@ import '../platform/app_logger.dart';
 import '../network/cover_art_resolver.dart';
 import '../../core/app_config.dart';
 import 'spotify_track_key.dart';
+import '../auth/auth_manager.dart';
 import '../platform/battery_optimization_service.dart';
 import '../storage/download_manager.dart';
 
@@ -500,9 +501,14 @@ class SpotifyImportService {
         Uri.parse('${AppConfig.backendUrl}/music/spotify/token'),
         Uri.parse('${AppConfig.backendUrl}/api/music/spotify-token'),
       ];
+      final headers = Map<String, String>.from(_webHeaders);
+      final authToken = AuthManager.token;
+      if (authToken != null && authToken.isNotEmpty) {
+        headers['Authorization'] = 'Bearer $authToken';
+      }
       for (final backendUri in uris) {
         try {
-          final response = await http.get(backendUri, headers: _webHeaders).timeout(const Duration(seconds: 3));
+          final response = await http.get(backendUri, headers: headers).timeout(const Duration(seconds: 3));
           if (response.statusCode == 200) {
             final data = json.decode(response.body) as Map<String, dynamic>;
             final token = data['access_token']?.toString();

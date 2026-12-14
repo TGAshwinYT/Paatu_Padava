@@ -1,5 +1,6 @@
 import uvicorn
 import asyncio
+import logging
 import os
 import socket
 from contextlib import asynccontextmanager
@@ -7,6 +8,7 @@ from dotenv import load_dotenv
 load_dotenv() # Load env vars before importing routers
 from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException, Request, Query, Header
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,10 +19,13 @@ from fastapi_cache.backends.redis import RedisBackend
 from slowapi import Limiter, _rate_limit_exceeded_handler
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from limiter_config import limiter
 
 from connection import check_redis_connection, check_db_connection, engine, AsyncSessionLocal, get_redis, get_db
-from auth_utils import get_current_user_optional
+from auth_utils import get_current_user, get_current_user_optional
+
+logger = logging.getLogger(__name__)
 from base import Base
 from routers import music, music_discovery, music_catalog, auth, playlists, history, users, utils
 from services.youtube import get_trending_youtube
@@ -252,6 +257,18 @@ app = FastAPI(
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    if _is_prod:
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+    return response
 
 app.add_middleware(
     CORSMiddleware,
@@ -277,12 +294,13 @@ app.include_router(utils.router)
 @app.get("/music/spotify-token", include_in_schema=False)
 async def music_spotify_token_alias(
     request: Request,
-    redis_client = Depends(get_redis)
+    user=Depends(get_current_user),
+    redis_client=Depends(get_redis),
 ):
     """
-    Direct alias endpoint for /music/spotify/token proxying to music.get_spotify_token.
+    Direct alias endpoint for /music/spotify/token proxying to music_discovery.get_spotify_token.
     """
-    return await music.get_spotify_token(request, redis_client)
+    return await music_discovery.get_spotify_token(request, user=user, redis_client=redis_client)
 
 @app.get("/music/stream/{song_id}")
 async def music_stream_alias(
@@ -330,7 +348,15 @@ async def music_search_alias(
 
 @app.get("/api/health")
 async def health_check():
-    return {"status": "ok", "message": "Backend is awake!"}
+    db_ok = await check_db_connection()
+    redis_ok = await check_redis_connection()
+    payload = {
+        "status": "ok" if db_ok else "degraded",
+        "message": "Backend is awake!",
+        "db": "ok" if db_ok else "unavailable",
+        "redis": "ok" if redis_ok else "unavailable",
+    }
+    return JSONResponse(status_code=200 if db_ok else 503, content=payload)
 
 @app.get("/api/search/autocomplete")
 async def autocomplete(q: str = ""):

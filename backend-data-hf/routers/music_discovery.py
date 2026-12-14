@@ -7,7 +7,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 from upstash_redis.asyncio import Redis as UpstashRedis
 
-from auth_utils import get_current_user_optional
+from auth_utils import get_current_user, get_current_user_optional
 from connection import get_db, get_redis
 from limiter_config import limiter
 import models
@@ -31,9 +31,10 @@ router = APIRouter(prefix="/api/music", tags=["music-discovery"])
 @router.get("/spotify-token", include_in_schema=False)
 @router.post("/spotify/token", operation_id="post_spotify_token_v1")
 @router.post("/spotify-token", include_in_schema=False)
-@limiter.limit("20/minute")
+@limiter.limit("10/minute")
 async def get_spotify_token(
     request: Request,
+    user: models.User = Depends(get_current_user),
     redis_client: UpstashRedis = Depends(get_redis),
 ):
     """
@@ -94,7 +95,8 @@ async def get_spotify_token(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Spotify token retrieval error: {str(e)}")
+        logger.error("Spotify token retrieval error: %s", e)
+        raise HTTPException(status_code=500, detail="Spotify token retrieval error")
 
 
 @router.get("/spotify/top-hits")

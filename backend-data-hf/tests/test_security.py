@@ -425,6 +425,52 @@ class TestAuthAndRateLimitHardening(_SecurityTestBase):
         self.assertIsNotNone(user)
         self.assertEqual(user.email, "newmobile@example.com")
 
+    def test_refresh_and_reset_tokens_rejected_as_access_tokens(self):
+        import asyncio
+        import auth_utils
+
+        fake_user = User(id=uuid.uuid4(), email="user@example.com", token_version=0, is_verified=True)
+        fake_db = AsyncMock()
+        result_mock = MagicMock()
+        result_mock.scalars.return_value.first.return_value = fake_user
+        fake_db.execute.return_value = result_mock
+
+        refresh_tok = auth_utils.create_refresh_token(
+            subject="user@example.com",
+            token_version=0,
+            jti="jti-123",
+        )
+        reset_tok = auth_utils.create_reset_password_token("user@example.com")
+        access_tok = auth_utils.create_access_token({"sub": "user@example.com", "tv": 0})
+
+        self.assertIsNone(asyncio.run(auth_utils._resolve_user_from_token(refresh_tok, fake_db)))
+        self.assertIsNone(asyncio.run(auth_utils._resolve_user_from_token(reset_tok, fake_db)))
+        resolved = asyncio.run(auth_utils._resolve_user_from_token(access_tok, fake_db))
+        self.assertIsNotNone(resolved)
+        self.assertEqual(resolved.email, "user@example.com")
+
+    def test_security_headers_and_spotify_auth_and_prod_debug_gate(self):
+        client = TestClient(app)
+        root_resp = client.get("/")
+        self.assertEqual(root_resp.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(root_resp.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(root_resp.headers.get("Referrer-Policy"), "no-referrer")
+
+        # /api/music/spotify/token must require authentication
+        spotify_resp = client.get("/api/music/spotify/token")
+        self.assertEqual(spotify_resp.status_code, 401)
+
+        # /api/test-location must return 404 in production
+        app.dependency_overrides[get_current_user] = lambda: User(
+            id=uuid.uuid4(), email="u@example.com", is_verified=True
+        )
+        try:
+            with patch.dict(os.environ, {"ENV": "production"}):
+                prod_resp = client.get("/api/test-location")
+                self.assertEqual(prod_resp.status_code, 404)
+        finally:
+            app.dependency_overrides.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

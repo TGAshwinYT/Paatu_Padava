@@ -3,10 +3,11 @@ import logging
 import os
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 import httpx
 
 from auth_utils import get_current_user
+from limiter_config import get_client_ip
 from models import User
 
 logger = logging.getLogger(__name__)
@@ -174,13 +175,15 @@ async def get_test_location(
     user: User = Depends(get_current_user)
 ):
     """
-    Authenticated debug endpoint: fetches user's IP geolocation data using ip-api.com.
+    Authenticated debug endpoint (disabled in production): fetches user's IP geolocation data.
     Strictly validates client IP via ipaddress to prevent SSRF and parameter injection into outbound requests.
     """
+    if os.getenv("ENV", os.getenv("ENVIRONMENT", "")).lower() == "production":
+        raise HTTPException(status_code=404, detail="Not found")
+
     target_ip = ""
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        raw_ip = forwarded_for.split(",")[0].strip()
+    raw_ip = get_client_ip(request)
+    if raw_ip:
         try:
             parsed = ipaddress.ip_address(raw_ip)
             # Only allow global public IP addresses; reject private, loopback, link-local, multicast, etc.

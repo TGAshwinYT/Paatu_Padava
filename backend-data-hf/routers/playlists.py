@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, Request, status, Depends
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+import logging
 import uuid
 import models
 from connection import get_db
@@ -14,6 +15,7 @@ from services.spotify_import import (
     resolve_spotify_tracks_batch,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/playlists", tags=["playlists"])
 
 class CreatePlaylistRequest(BaseModel):
@@ -343,4 +345,5 @@ async def import_spotify_playlist(request: Request, data: SpotifyImportRequest):
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Import failed: {str(e)}")
+        logger.error("Spotify import failed: %s", e)
+        raise HTTPException(status_code=500, detail="Import failed")

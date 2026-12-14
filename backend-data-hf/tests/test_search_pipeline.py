@@ -75,7 +75,7 @@ class TestSearchPipelineAndTrust(unittest.IsolatedAsyncioTestCase):
     async def test_cryptographic_token_verification_success(self):
         """Test cryptographic JWT token verification with valid signature."""
         user_id = 999
-        payload = {"sub": str(user_id), "email": "artist@paatupaadava.com"}
+        payload = {"sub": str(user_id), "email": "artist@paatupaadava.com", "type": "access"}
         valid_token = jwt.encode(payload, SECRET_KEY, algorithm="HS256")
 
         mock_db = AsyncMock()

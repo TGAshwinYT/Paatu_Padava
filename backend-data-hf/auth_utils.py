@@ -157,6 +157,8 @@ async def _resolve_user_from_token(
     # 1. Attempt verification with application SECRET_KEY
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+        if payload.get("type") != "access":
+            return None
         email = payload.get("sub") or payload.get("email")
         sub = payload.get("id") or (payload.get("sub") if "@" not in str(payload.get("sub", "")) else None)
         token_version = payload.get("tv")

@@ -8,12 +8,15 @@ def get_allowed_origins() -> List[str]:
     (ALLOWED_ORIGINS / FRONTEND_URL) while explicitly stripping wildcard '*'
     because allow_credentials=True forbids wildcard origins.
     """
-    origins: List[str] = [
-        "http://localhost:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5173",
-        "http://127.0.0.1:5174",
-    ]
+    is_prod = os.getenv("ENV", os.getenv("ENVIRONMENT", "")).lower() == "production"
+    origins: List[str] = []
+    if not is_prod:
+        origins.extend([
+            "http://localhost:5173",
+            "http://localhost:5174",
+            "http://127.0.0.1:5173",
+            "http://127.0.0.1:5174",
+        ])
     env_origins = os.getenv("ALLOWED_ORIGINS", "")
     if env_origins:
         for o in env_origins.split(","):

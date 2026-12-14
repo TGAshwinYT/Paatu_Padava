@@ -12,7 +12,7 @@ dependencies:
 
   # Supabase Auth, Database & Google Sign-In
   supabase_flutter: ^2.6.0
-  google_sign_in: ^6.2.1
+  google_sign_in: ^7.2.0
 
   # Package Info & Versioning
   package_info_plus: ^10.2.2

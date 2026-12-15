@@ -12,6 +12,7 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
 
     final next = PartySyncCoordinator.isActive ? null : nextTrack;
     if (next == null || _isDisposed) {
+      unawaited(_crossfadeEngine.invalidateStandby());
       final currentPlayingIdx = getSafeCurrentIndex() ?? 0;
       while (_playlistSource.length > currentPlayingIdx + 1) {
         try {
@@ -43,6 +44,16 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
     final song = next.toSong();
     final source = await _buildAudioSource(song, allowNetworkResolve: false);
     if (source == null || token != _sessionToken || _isDisposed) return;
+
+    if (SettingsManager.crossfadeSeconds > 0 &&
+        SettingsManager.isDualPlayerCrossfadeEnabled &&
+        !PartySyncCoordinator.isActive) {
+      final standbySource = await _buildAudioSource(song, allowNetworkResolve: false);
+      if (token != _sessionToken || _isDisposed) return;
+      if (standbySource != null) {
+        unawaited(_crossfadeEngine.preloadStandby(songId: next.id, source: standbySource));
+      }
+    }
 
     // 1. Trim played sources prior to currently playing index so window is always [playing, next]
     final currentPlaying = getSafeCurrentIndex() ?? 0;

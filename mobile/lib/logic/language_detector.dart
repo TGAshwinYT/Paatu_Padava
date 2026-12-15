@@ -7,56 +7,56 @@ import '../services/storage/settings_manager.dart';
 class LanguageDetector {
   LanguageDetector._();
 
-  static const Map<String, String> composerLanguageMap = {
-    'a r rahman': 'tamil',
-    'ar rahman': 'tamil',
-    'anirudh': 'tamil',
-    'anirudh ravichander': 'tamil',
-    'yuvan': 'tamil',
-    'yuvan shankar raja': 'tamil',
-    'harris jayaraj': 'tamil',
-    'ilaiyaraaja': 'tamil',
-    'ilayaraja': 'tamil',
-    'santhosh narayanan': 'tamil',
-    'gv prakash': 'tamil',
-    'gv prakash kumar': 'tamil',
-    'g v prakash kumar': 'tamil',
-    'd imman': 'tamil',
-    'imman': 'tamil',
-    'deva': 'tamil',
-    'vidyasagar': 'tamil',
-    'hiphop tamizha': 'tamil',
-    'ghibran': 'tamil',
-    'sam cs': 'tamil',
-    'm s viswanathan': 'tamil',
-    'kv mahadevan': 'tamil',
-    'justin prabhakaran': 'tamil',
-    'leon james': 'tamil',
-    'dhibu ninan thomas': 'tamil',
-    'sean roldan': 'tamil',
-    'keeravaani': 'telugu',
-    'm m keeravaani': 'telugu',
-    'thaman': 'telugu',
-    'thaman s': 'telugu',
-    'devi sri prasad': 'telugu',
-    'dsp': 'telugu',
-    'pritam': 'hindi',
-    'vishal shekhar': 'hindi',
-    'ajay atul': 'hindi',
-    'amit trivedi': 'hindi',
-    'sachin jigar': 'hindi',
-    'meet bros': 'hindi',
-    'shankar ehsaan loy': 'hindi',
-    'himesh reshammiya': 'hindi',
-    'anu malik': 'hindi',
-    'mithoon': 'hindi',
-    'sushin shyam': 'malayalam',
-    'shaan rahman': 'malayalam',
-    'deepak dev': 'malayalam',
-    'bijibal': 'malayalam',
-    'jassie gift': 'malayalam',
-    'jakes bejoy': 'malayalam',
-    'hesham abdul wahab': 'malayalam',
+  static const Map<String, Set<String>> composerLanguagesMap = {
+    'a r rahman': {'tamil', 'hindi', 'telugu', 'malayalam'},
+    'ar rahman': {'tamil', 'hindi', 'telugu', 'malayalam'},
+    'anirudh': {'tamil', 'hindi', 'telugu'},
+    'anirudh ravichander': {'tamil', 'hindi', 'telugu'},
+    'yuvan': {'tamil', 'telugu'},
+    'yuvan shankar raja': {'tamil', 'telugu'},
+    'harris jayaraj': {'tamil', 'telugu', 'hindi'},
+    'ilaiyaraaja': {'tamil', 'telugu', 'malayalam', 'kannada', 'hindi'},
+    'ilayaraja': {'tamil', 'telugu', 'malayalam', 'kannada', 'hindi'},
+    'santhosh narayanan': {'tamil', 'telugu'},
+    'gv prakash': {'tamil', 'telugu', 'hindi'},
+    'gv prakash kumar': {'tamil', 'telugu', 'hindi'},
+    'g v prakash kumar': {'tamil', 'telugu', 'hindi'},
+    'd imman': {'tamil', 'telugu'},
+    'imman': {'tamil', 'telugu'},
+    'deva': {'tamil'},
+    'vidyasagar': {'tamil', 'malayalam', 'telugu'},
+    'hiphop tamizha': {'tamil'},
+    'ghibran': {'tamil', 'telugu'},
+    'sam cs': {'tamil', 'malayalam', 'telugu'},
+    'm s viswanathan': {'tamil', 'malayalam'},
+    'kv mahadevan': {'tamil', 'telugu'},
+    'justin prabhakaran': {'tamil', 'malayalam', 'telugu'},
+    'leon james': {'tamil', 'telugu'},
+    'dhibu ninan thomas': {'tamil'},
+    'sean roldan': {'tamil'},
+    'keeravaani': {'telugu', 'hindi', 'tamil'},
+    'm m keeravaani': {'telugu', 'hindi', 'tamil'},
+    'thaman': {'telugu', 'tamil'},
+    'thaman s': {'telugu', 'tamil'},
+    'devi sri prasad': {'telugu', 'tamil', 'hindi'},
+    'dsp': {'telugu', 'tamil', 'hindi'},
+    'pritam': {'hindi'},
+    'vishal shekhar': {'hindi'},
+    'ajay atul': {'hindi', 'marathi'},
+    'amit trivedi': {'hindi'},
+    'sachin jigar': {'hindi'},
+    'meet bros': {'hindi'},
+    'shankar ehsaan loy': {'hindi', 'tamil'},
+    'himesh reshammiya': {'hindi'},
+    'anu malik': {'hindi'},
+    'mithoon': {'hindi'},
+    'sushin shyam': {'malayalam'},
+    'shaan rahman': {'malayalam'},
+    'deepak dev': {'malayalam'},
+    'bijibal': {'malayalam'},
+    'jassie gift': {'malayalam', 'tamil'},
+    'jakes bejoy': {'malayalam', 'telugu', 'tamil'},
+    'hesham abdul wahab': {'malayalam', 'telugu'},
   };
 
   static const Map<String, String> _regionalKeywords = {
@@ -104,7 +104,16 @@ class LanguageDetector {
     if (RegExp(r'[\u0C00-\u0C7F]').hasMatch(text)) return 'telugu';
     if (RegExp(r'[\u0D00-\u0D7F]').hasMatch(text)) return 'malayalam';
     if (RegExp(r'[\u0C80-\u0CFF]').hasMatch(text)) return 'kannada';
+    if (RegExp(r'[\u0A00-\u0A7F]').hasMatch(text)) return 'punjabi';
     return null;
+  }
+
+  static String _pickPreferredOrFirst(Set<String> langs) {
+    for (final pref in SettingsManager.preferredLanguages) {
+      final norm = normalizeLanguage(pref);
+      if (norm != null && langs.contains(norm)) return norm;
+    }
+    return langs.first;
   }
 
   /// Infers the primary language of [song].
@@ -114,18 +123,27 @@ class LanguageDetector {
     final explicit = normalizeLanguage(song.language);
     if (explicit != null) return explicit;
 
+    final titleScript = detectIndicScript(song.title);
+    if (titleScript != null) return titleScript;
+
     final combined = '${song.title} ${song.artist} ${song.album}';
     final scriptLang = detectIndicScript(combined);
     if (scriptLang != null) return scriptLang;
 
-    final artistLower = song.artist.toLowerCase();
+    final artistLower = '${song.artist} ${song.composer ?? ''}'.toLowerCase();
     for (final entry in _artistLanguages.entries) {
       if (artistLower.contains(entry.key)) {
-        return entry.value.first;
+        return entry.value.length == 1
+            ? entry.value.first
+            : _pickPreferredOrFirst(entry.value);
       }
     }
-    for (final entry in composerLanguageMap.entries) {
-      if (artistLower.contains(entry.key)) return entry.value;
+    for (final entry in composerLanguagesMap.entries) {
+      if (artistLower.contains(entry.key)) {
+        return entry.value.length == 1
+            ? entry.value.first
+            : _pickPreferredOrFirst(entry.value);
+      }
     }
 
     final lower = combined.toLowerCase();
@@ -142,7 +160,7 @@ class LanguageDetector {
     return 'english';
   }
 
-  /// Returns `true` if [candidate] is compatible with [targetLang].
+  /// Returns `true` if [candidate] is strictly compatible with [targetLang].
   static bool isLanguageCompatible(Song candidate, String targetLang) {
     final normTarget = normalizeLanguage(targetLang);
     if (normTarget == null) return true;
@@ -150,25 +168,44 @@ class LanguageDetector {
     final explicit = normalizeLanguage(candidate.language);
     if (explicit != null) return explicit == normTarget;
 
-    final artistLower = candidate.artist.toLowerCase();
-    for (final entry in _artistLanguages.entries) {
-      if (artistLower.contains(entry.key)) {
-        if (entry.value.contains(normTarget)) return true;
-        if (normTarget == 'english' && !entry.value.contains('english')) return false;
-        if (normTarget != 'english' && entry.value.contains('english') && entry.value.length == 1) {
-          return false;
-        }
+    final combined =
+        '${candidate.title} ${candidate.artist} ${candidate.album}';
+    final detected = detectIndicScript(combined);
+    if (detected != null) {
+      if (detected == 'hindi' && normTarget == 'marathi') {
+        return true;
       }
+      return detected == normTarget;
     }
 
     if (normTarget == 'english') {
       return inferSongLanguage(candidate) == 'english';
     }
 
-    final detected = detectIndicScript('${candidate.title} ${candidate.artist}');
-    if (detected != null && detected != normTarget) {
-      return false;
+    final artistAndComposer =
+        '${candidate.artist} ${candidate.composer ?? ''}'.toLowerCase();
+    for (final entry in _artistLanguages.entries) {
+      if (artistAndComposer.contains(entry.key) &&
+          entry.value.contains(normTarget)) {
+        return true;
+      }
     }
-    return true;
+
+    for (final entry in composerLanguagesMap.entries) {
+      if (artistAndComposer.contains(entry.key) &&
+          entry.value.contains(normTarget)) {
+        return true;
+      }
+    }
+
+    final lower = combined.toLowerCase();
+    for (final entry in _regionalKeywords.entries) {
+      if (lower.contains(entry.key) && entry.value == normTarget) {
+        return true;
+      }
+    }
+    if (lower.contains(normTarget)) return true;
+
+    return false;
   }
 }

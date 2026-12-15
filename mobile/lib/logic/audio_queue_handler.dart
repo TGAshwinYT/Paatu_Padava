@@ -20,6 +20,8 @@ import '../services/network/dynamic_scraper_config_service.dart';
 import '../services/storage/playback_persistence_service.dart';
 import '../services/platform/error_handler.dart';
 import '../services/audio/player_handler.dart';
+import '../services/audio/active_player_facade.dart';
+import '../services/player/desktop_audio_adapter.dart';
 import '../services/platform/app_logger.dart';
 import '../services/storage/catalog_database.dart';
 import '../services/platform/battery_optimization_service.dart';
@@ -57,7 +59,9 @@ part 'audio/queue_listeners_ext.dart';
 ///
 /// Priority Order: [Current Track] -> [_userQueue] -> [Remaining _contextQueue]
 class AudioQueueHandler {
-  final AudioPlayer player;
+  final ActivePlayerFacade playerFacade;
+  final bool _ownsFacade;
+  AudioPlayer get player => playerFacade.activePlayer;
   final StreamResolver streamResolver;
   final SmartShufflePermutator _shufflePermutator = SmartShufflePermutator();
 
@@ -149,7 +153,12 @@ class AudioQueueHandler {
   bool isPartyDrivenLoad = false;
   int _fadeToken = 0;
   int _lastCrossfadeTimeMs = 0;
-  late final CrossfadeEngine _crossfadeEngine = CrossfadeEngine(primaryPlayer: player);
+  late final CrossfadeEngine _crossfadeEngine = CrossfadeEngine(
+    primaryPlayer: player,
+    facade: playerFacade,
+    standbyFactory: DesktopAudioAdapter.createPlayer,
+  );
+  CrossfadeEngine get crossfadeEngine => _crossfadeEngine;
   bool _hasRetriedCurrentTrack = false;
   bool _hasDownscaledCurrentTrack = false;
   Timer? _bufferStallTimer;
@@ -211,14 +220,17 @@ class AudioQueueHandler {
   VoidCallback? _connectivityListener;
 
   AudioQueueHandler({
-    required this.player,
+    required AudioPlayer player,
+    ActivePlayerFacade? playerFacade,
     StreamResolver? streamResolver,
     this.onSongChanged,
     this.onQueueProgress,
     this.onPlayStateChanged,
     this.onIdleRelease,
     this.onError,
-  }) : streamResolver = streamResolver ?? DefaultStreamResolver() {
+  })  : playerFacade = playerFacade ?? ActivePlayerFacade(initialPlayer: player),
+        _ownsFacade = playerFacade == null,
+        streamResolver = streamResolver ?? DefaultStreamResolver() {
     _initStreamListeners();
     SettingsManager.volumeNormalizationNotifier.addListener(_onNormalizationChanged);
     _connectivityListener = () => _onConnectivityChanged();
@@ -578,6 +590,9 @@ class AudioQueueHandler {
     _volumeWatchdogTimer?.cancel();
     _preloadDebounceTimer?.cancel();
     _crossfadeEngine.dispose();
+    if (_ownsFacade) {
+      playerFacade.dispose();
+    }
     cancelIdleTimer();
     _cancelBufferStallWatchdog();
     _sequenceStateSub?.cancel();

@@ -71,7 +71,7 @@ class PlayerControls extends StatelessWidget {
 
         // Play / Pause
         StreamBuilder<PlayerState>(
-          stream: audioHandler.player.playerStateStream,
+          stream: audioHandler.playerFacade.playerStateStream,
           builder: (context, snapshot) {
             final playerState = snapshot.data;
             final processing = playerState?.processingState;
@@ -146,7 +146,7 @@ class PlayerControls extends StatelessWidget {
 
         // Loop Mode
         StreamBuilder<LoopMode>(
-          stream: audioHandler.player.loopModeStream,
+          stream: audioHandler.playerFacade.loopModeStream,
           builder: (context, snapshot) {
             final loop = snapshot.data ?? LoopMode.off;
             final isLooping = loop != LoopMode.off;

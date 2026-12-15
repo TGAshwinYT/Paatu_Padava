@@ -1,20 +1,111 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:just_audio/just_audio.dart';
 import '../../domain/models/song.dart';
 import '../../services/audio/player_handler.dart';
-import '../../services/storage/favorites_manager.dart';
 import '../../services/party/party_sync_coordinator.dart';
 import '../screens/player/full_player_screen.dart';
 import 'artist_picker_sheet.dart';
 import 'cover_art_image.dart';
 import 'desktop/desktop_shell_scope.dart';
+import 'player/mini_player_actions.dart';
 import '../theme/app_theme.dart';
 
-class MiniPlayer extends StatelessWidget {
+class MiniPlayer extends StatefulWidget {
   final bool? hasBottomNav;
 
   const MiniPlayer({Key? key, this.hasBottomNav}) : super(key: key);
+
+  @override
+  State<MiniPlayer> createState() => _MiniPlayerState();
+}
+
+class _MiniPlayerState extends State<MiniPlayer>
+    with SingleTickerProviderStateMixin {
+  static const double _dragScale = 0.85;
+  static const double _swipeVelocityThreshold = 600.0;
+
+  final ValueNotifier<double> _dragOffset = ValueNotifier<double>(0.0);
+  late final AnimationController _snapController;
+  late final CurvedAnimation _snapCurve;
+  double _snapStartOffset = 0.0;
+  double _gestureDisplacement = 0.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _snapController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _snapCurve = CurvedAnimation(
+      parent: _snapController,
+      curve: Curves.easeOutCubic,
+    );
+    _snapCurve.addListener(_onSnapTick);
+  }
+
+  void _onSnapTick() {
+    _dragOffset.value =
+        lerpDouble(_snapStartOffset, 0.0, _snapCurve.value) ?? 0.0;
+  }
+
+  void _animateSnapBack() {
+    _snapStartOffset = _dragOffset.value;
+    if (_snapStartOffset == 0.0) return;
+    _snapController.forward(from: 0.0);
+  }
+
+  void _handleHorizontalDragStart(DragStartDetails details) {
+    if (_snapController.isAnimating) {
+      _snapController.stop();
+    }
+    _gestureDisplacement = 0.0;
+  }
+
+  void _handleHorizontalDragUpdate(
+    DragUpdateDetails details,
+    double maxDragOffset,
+  ) {
+    final scaledDelta = details.delta.dx * _dragScale;
+    _gestureDisplacement += scaledDelta;
+    _dragOffset.value =
+        (_dragOffset.value + scaledDelta).clamp(-maxDragOffset, maxDragOffset);
+  }
+
+  void _handleHorizontalDragEnd(
+    DragEndDetails details,
+    double swipeThreshold,
+  ) {
+    final velocity = details.primaryVelocity ?? 0.0;
+    final displacement = _gestureDisplacement;
+    if (velocity.abs() > _swipeVelocityThreshold) {
+      HapticFeedback.mediumImpact();
+      if (velocity < 0) {
+        audioHandler.skipToNext();
+      } else {
+        audioHandler.skipToPrevious();
+      }
+    } else if (displacement < -swipeThreshold) {
+      HapticFeedback.mediumImpact();
+      audioHandler.skipToNext();
+    } else if (displacement > swipeThreshold) {
+      HapticFeedback.mediumImpact();
+      audioHandler.skipToPrevious();
+    }
+    _gestureDisplacement = 0.0;
+    _animateSnapBack();
+  }
+
+  @override
+  void dispose() {
+    _snapCurve.removeListener(_onSnapTick);
+    _snapCurve.dispose();
+    _snapController.dispose();
+    _dragOffset.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,8 +120,8 @@ class MiniPlayer extends StatelessWidget {
           return const SizedBox.shrink();
         }
 
-        final needsBottomSafeArea = hasBottomNav == false ||
-            (hasBottomNav == null && (ModalRoute.of(context)?.canPop ?? false));
+        final needsBottomSafeArea = widget.hasBottomNav == false ||
+            (widget.hasBottomNav == null && (ModalRoute.of(context)?.canPop ?? false));
         final bottomPadding = needsBottomSafeArea
             ? (MediaQuery.paddingOf(context).bottom > 0
                 ? MediaQuery.paddingOf(context).bottom + 4.0
@@ -39,32 +130,45 @@ class MiniPlayer extends StatelessWidget {
 
         return Padding(
           padding: EdgeInsets.fromLTRB(12.0, 6.0, 12.0, bottomPadding),
-          child: GestureDetector(
-            onTap: () {
-              Navigator.of(context, rootNavigator: true).push(
-                PageRouteBuilder(
-                  pageBuilder: (context, anim1, anim2) => const FullPlayerScreen(),
-                  transitionsBuilder: (context, anim1, anim2, child) {
-                    const begin = Offset(0.0, 1.0);
-                    const end = Offset.zero;
-                    const curve = Curves.easeOutCubic;
-                    var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
-                    return SlideTransition(position: anim1.drive(tween), child: child);
-                  },
-                ),
-              );
-            },
-            onHorizontalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0.0;
-              if (velocity < -250) {
-                HapticFeedback.lightImpact();
-                audioHandler.skipToNext();
-              } else if (velocity > 250) {
-                HapticFeedback.lightImpact();
-                audioHandler.skipToPrevious();
-              }
-            },
-            child: Container(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final cardWidth = constraints.hasBoundedWidth
+                  ? constraints.maxWidth
+                  : (MediaQuery.sizeOf(context).width - 24.0).clamp(200.0, 900.0);
+              final swipeThreshold = (cardWidth * 0.22).clamp(64.0, 110.0);
+              final maxDragOffset = (cardWidth * 0.45).clamp(110.0, 220.0);
+
+              return GestureDetector(
+                onTap: () {
+                  Navigator.of(context, rootNavigator: true).push(
+                    PageRouteBuilder(
+                      pageBuilder: (context, anim1, anim2) => const FullPlayerScreen(),
+                      transitionsBuilder: (context, anim1, anim2, child) {
+                        const begin = Offset(0.0, 1.0);
+                        const end = Offset.zero;
+                        const curve = Curves.easeOutCubic;
+                        var tween = Tween(begin: begin, end: end).chain(CurveTween(curve: curve));
+                        return SlideTransition(position: anim1.drive(tween), child: child);
+                      },
+                    ),
+                  );
+                },
+                onHorizontalDragStart: _handleHorizontalDragStart,
+                onHorizontalDragUpdate: (details) =>
+                    _handleHorizontalDragUpdate(details, maxDragOffset),
+                onHorizontalDragEnd: (details) =>
+                    _handleHorizontalDragEnd(details, swipeThreshold),
+                onHorizontalDragCancel: _animateSnapBack,
+                child: ValueListenableBuilder<double>(
+              valueListenable: _dragOffset,
+              builder: (context, offset, child) {
+                return Transform.translate(
+                  key: const ValueKey('mini_player_swipe_transform'),
+                  offset: Offset(offset, 0),
+                  child: child,
+                );
+              },
+              child: Container(
               height: 66,
               decoration: BoxDecoration(
                 color: const Color(0xFF1A152B).withValues(alpha: 0.96),
@@ -202,80 +306,9 @@ class MiniPlayer extends StatelessWidget {
                             ),
 
                             // Favorite Button
-                            ValueListenableBuilder<List<Song>>(
-                              valueListenable: FavoritesManager.favoritesNotifier,
-                              builder: (context, _, __) {
-                                final isFav = FavoritesManager.isFavorite(song.id);
-                                final isCompact = AppDimensions.isCompact(context);
-                                return IconButton(
-                                  visualDensity: isCompact ? VisualDensity.compact : VisualDensity.standard,
-                                  padding: isCompact ? EdgeInsets.zero : const EdgeInsets.all(8.0),
-                                  icon: Icon(
-                                    isFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                                    size: isCompact ? 20 : 22,
-                                    color: isFav ? const Color(0xFFEC4899) : Colors.white60,
-                                  ),
-                                  onPressed: () {
-                                    HapticFeedback.lightImpact();
-                                    FavoritesManager.toggleFavorite(song);
-                                  },
-                                );
-                              },
-                            ),
-
-                            // Play / Pause
-                            StreamBuilder<PlayerState>(
-                              stream: audioHandler.player.playerStateStream,
-                              builder: (context, snapshot) {
-                                final state = snapshot.data;
-                                final playing = state?.playing ?? false;
-                                final processing = state?.processingState;
-                                final isCompact = AppDimensions.isCompact(context);
-
-                                if (processing == ProcessingState.loading || processing == ProcessingState.buffering) {
-                                  return Padding(
-                                    padding: EdgeInsets.all(isCompact ? 6.0 : 12.0),
-                                    child: SizedBox(
-                                      width: isCompact ? 18 : 20,
-                                      height: isCompact ? 18 : 20,
-                                      child: const CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFA855F7)),
-                                    ),
-                                  );
-                                }
-
-                                return IconButton(
-                                  visualDensity: isCompact ? VisualDensity.compact : VisualDensity.standard,
-                                  padding: isCompact ? EdgeInsets.zero : const EdgeInsets.all(8.0),
-                                  icon: Icon(
-                                    playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                                    color: Colors.white,
-                                    size: isCompact ? 26 : 28,
-                                  ),
-                                  onPressed: () {
-                                    HapticFeedback.lightImpact();
-                                    if (playing) {
-                                      audioHandler.pause();
-                                    } else {
-                                      audioHandler.play();
-                                    }
-                                  },
-                                );
-                              },
-                            ),
-
-                            // Next
-                            IconButton(
-                              visualDensity: AppDimensions.isCompact(context) ? VisualDensity.compact : VisualDensity.standard,
-                              padding: AppDimensions.isCompact(context) ? EdgeInsets.zero : const EdgeInsets.all(8.0),
-                              icon: Icon(
-                                Icons.skip_next_rounded,
-                                color: Colors.white70,
-                                size: AppDimensions.isCompact(context) ? 24 : 26,
-                              ),
-                              onPressed: () {
-                                HapticFeedback.lightImpact();
-                                audioHandler.skipToNext();
-                              },
+                            MiniPlayerActions(
+                              song: song,
+                              audioHandler: audioHandler,
                             ),
                           ],
                         ),
@@ -285,6 +318,9 @@ class MiniPlayer extends StatelessWidget {
                 ),
               ),
             ),
+            ),
+          );
+            },
           ),
         );
       },

@@ -28,6 +28,11 @@ extension PlayerControlsExt on PaatuAudioHandler {
       _broadcastState();
       return;
     }
+    if (_queueHandler.crossfadeEngine.isCrossfading) {
+      await _queueHandler.crossfadeEngine.resumeCrossfade();
+      _broadcastState();
+      return;
+    }
     _player.play().catchError((e) {
       AppLogger.debug('PaatuAudioHandler', 'Player play error: $e');
     });
@@ -39,7 +44,11 @@ extension PlayerControlsExt on PaatuAudioHandler {
   }
 
   Future<void> _pauseImpl({bool isPartyDriven = false}) async {
-    await _player.pause();
+    if (_queueHandler.crossfadeEngine.isCrossfading) {
+      await _queueHandler.crossfadeEngine.pauseCrossfade();
+    } else {
+      await _player.pause();
+    }
     _queueHandler.persistCurrentSession();
     _queueHandler.startIdleTimer();
     _broadcastState();
@@ -72,6 +81,10 @@ extension PlayerControlsExt on PaatuAudioHandler {
   }
 
   Future<void> _seekImpl(Duration position, {bool isPartyDriven = false}) async {
+    if (_queueHandler.crossfadeEngine.isCrossfading) {
+      await _queueHandler.crossfadeEngine
+          .cancelCrossfade(promoteCommittedStandby: true);
+    }
     await _player.seek(position);
     _broadcastState();
     if (PartySyncCoordinator.isHost && !isPartyDriven) {

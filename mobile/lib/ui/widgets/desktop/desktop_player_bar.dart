@@ -236,7 +236,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
               onPressed: audioHandler.skipToNext,
             ),
             StreamBuilder<LoopMode>(
-              stream: audioHandler.player.loopModeStream,
+              stream: audioHandler.playerFacade.loopModeStream,
               initialData: audioHandler.player.loopMode,
               builder: (context, snap) {
                 final mode = snap.data ?? LoopMode.off;
@@ -258,7 +258,7 @@ class _DesktopPlayerBarState extends State<DesktopPlayerBar> {
         SizedBox(
           height: 22,
           child: StreamBuilder<Duration?>(
-            stream: audioHandler.player.durationStream,
+            stream: audioHandler.playerFacade.durationStream,
             initialData: audioHandler.player.duration,
             builder: (context, durSnap) {
               final total = durSnap.data ?? audioHandler.player.duration ?? Duration.zero;

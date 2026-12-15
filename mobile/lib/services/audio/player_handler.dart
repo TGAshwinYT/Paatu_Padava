@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../logic/audio_queue_handler.dart';
+import '../../logic/language_detector.dart';
 import '../../logic/stream_resolver.dart';
 import '../../logic/smart_shuffle_controller.dart';
 import '../../logic/queue/queue_tuner_controller.dart';
@@ -32,6 +33,7 @@ import '../storage/playlist_manager.dart';
 import '../platform/app_logger.dart';
 import '../party/party_sync_coordinator.dart';
 import 'sleep_timer_service.dart';
+import 'active_player_facade.dart';
 import '../storage/blacklist_manager.dart';
 import '../network/lyrics_client.dart';
 import '../storage/smart_cache_service.dart';
@@ -47,6 +49,7 @@ part '../player/player_playback_ext.dart';
 part '../player/player_controls_ext.dart';
 part '../player/player_media_browser_ext.dart';
 part '../player/player_party_ext.dart';
+part '../player/player_handler_init_ext.dart';
 
 /// Context describing where audio playback originated from (e.g. Playlist, Album, Mix, Liked Songs).
 class PlaybackContext {
@@ -126,7 +129,8 @@ class YouTubeByteStreamSource extends StreamAudioSource {
 /// App-lifetime audio background service handler coordinating playback,
 /// queue mutations, notification actions, and lock screen media session.
 class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler, WidgetsBindingObserver {
-  final AudioPlayer _player;
+  late final ActivePlayerFacade _playerFacade;
+  AudioPlayer get _player => _playerFacade.activePlayer;
 
   late final AudioQueueHandler _queueHandler;
   late final SmartShuffleController _smartShuffleController;
@@ -171,6 +175,8 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   VoidCallback? _favListener;
   VoidCallback? _smartShuffleListener;
   VoidCallback? _lyricsPrefListener;
+  VoidCallback? _queueSyncListener;
+  VoidCallback? _blacklistListener;
   Timer? _lyricsDebounceTimer;
   Timer? _duckFadeTimer;
   int _duckFadeToken = 0;
@@ -179,7 +185,8 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   bool _cachedIsFav = false;
   String? _cachedFavSongId;
 
-  AudioPlayer get player => _player;
+  ActivePlayerFacade get playerFacade => _playerFacade;
+  AudioPlayer get player => _playerFacade.activePlayer;
   AudioQueueHandler get queueHandler => _queueHandler;
   SmartShuffleController get smartShuffleController => _smartShuffleController;
   QueueTunerController get queueTunerController => _queueTunerController;
@@ -273,67 +280,8 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
     _favoriteControlOutlined,
   ];
 
-  PaatuAudioHandler({AudioPlayer? player})
-      : _player = player ?? DesktopAudioAdapter.createPlayer() {
-    _queueHandler = AudioQueueHandler(
-      player: _player,
-      onSongChanged: (song) => _onActiveTrackChanged(song),
-      onPlayStateChanged: (_) => _broadcastState(),
-      onQueueProgress: (idx, total) => _broadcastState(),
-      onIdleRelease: () => _handleIdleRelease(),
-    );
-
-    _smartShuffleController = SmartShuffleController(queueHandler: _queueHandler);
-    _queueTunerController = QueueTunerController(queueHandler: _queueHandler);
-
-    // Keep legacy boolean notifier in sync with Smart mode
-    _smartShuffleListener = () {
-      isSmartShuffleNotifier.value = _smartShuffleController.isSmartActive;
-    };
-    _smartShuffleController.modeNotifier.addListener(_smartShuffleListener!);
-    _initLyricsPreferenceSync();
-
-    // Listen to favorite additions/removals to dynamically update notification heart action
-    _favListener = () {
-      _updateCachedFav();
-      _broadcastState();
-    };
-    FavoritesManager.favoritesNotifier.addListener(_favListener!);
-
-    // Synchronize host queue mutations to all connected party speakers
-    _queueHandler.queueNotifier.addListener(() {
-      if (PartySyncCoordinator.isHost) {
-        PartySyncCoordinator.notifyHostQueueUpdated(
-          _queueHandler.queue,
-          _queueHandler.currentIndex,
-        );
-      }
-    });
-
-    // Auto-skip if current song or artist is blacklisted by user
-    void checkBlacklistOnActive() {
-      final cur = currentSong;
-      if (cur != null && BlacklistManager.isBlacklisted(cur)) {
-        skipToNext();
-      }
-    }
-    BlacklistManager.blacklistedSongsNotifier.addListener(checkBlacklistOnActive);
-    BlacklistManager.blacklistedArtistsNotifier.addListener(checkBlacklistOnActive);
-
-    // Connect 5-band equalizer directly to native audio session ID (Android-only)
-    DesktopAudioAdapter.bindEqualizer(_player);
-
-    try {
-      WidgetsBinding.instance.addObserver(this);
-    } catch (e) {
-      AppLogger.debug('PaatuAudioHandler', 'Could not register WidgetsBinding observer: $e');
-    }
-
-    // Initialize Predictive Smart Cache for queue and radio streams
-    SmartCacheService.instance.init();
-
-    _audioSessionInitFuture = _initAudioSession();
-    _initStreams();
+  PaatuAudioHandler({AudioPlayer? player}) {
+    _initHandlerImpl(player);
   }
 
   Future<void>? _audioSessionInitFuture;
@@ -504,6 +452,18 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
 
   bool _isPrefetchingRecommendations = false;
   Future<void>? _inFlightPrefetchFuture;
+  final List<Song> _autoplayPool = <Song>[];
+  String? _autoplayPoolKey;
+  int _autoplayPoolEpoch = 0;
+
+  void clearAutoplayPool() {
+    _autoplayPoolEpoch++;
+    _autoplayPool.clear();
+    _autoplayPoolKey = null;
+  }
+
+  @visibleForTesting
+  List<Song> get autoplayPoolForTest => List.unmodifiable(_autoplayPool);
 
   @override
   Future<void> setSpeed(double speed) => _player.setSpeed(speed);

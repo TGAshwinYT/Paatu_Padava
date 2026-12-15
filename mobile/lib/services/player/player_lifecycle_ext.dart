@@ -35,42 +35,55 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
 
   /// Single centralized position dispatcher fanning out to metrics and stream listeners
   void _onPositionTickImpl(Duration pos) {
+    final engine = _queueHandler.crossfadeEngine;
+    final useStandbyTimeline =
+        engine.isCrossfading && engine.isSwapCommitted;
+    final effectivePlayer =
+        useStandbyTimeline ? (_playerFacade.standbyPlayer ?? _player) : _player;
+    final effectivePos = useStandbyTimeline
+        ? (_playerFacade.standbyPlayer?.position ?? Duration.zero)
+        : pos;
+
     // 1. Telemetry / Scrobble milestone (15s minimum listen, threshold reached)
-    final posSec = pos.inSeconds;
+    final posSec = effectivePos.inSeconds;
     if (!_hasRecordedListen && posSec >= 15 && currentSong != null) {
       _hasRecordedListen = true;
     }
 
     if (!_hasRecordedHistory && currentSong != null) {
       final song = currentSong!;
-      final totalSec = _player.duration?.inSeconds ?? song.duration;
-      final thresholdSec = (totalSec > 0 && totalSec < 60) ? (totalSec * 0.5) : 30.0;
+      final totalSec = effectivePlayer.duration?.inSeconds ?? song.duration;
+      final thresholdSec =
+          (totalSec > 0 && totalSec < 60) ? (totalSec * 0.5) : 30.0;
       if (posSec >= thresholdSec) {
         _hasRecordedHistory = true;
         final track = TrackEntity.fromSong(song);
         HistoryManager.addToHistory(track);
         QueueCooldownManager.recordPlayed(song);
-        AppLogger.log('PlayerHandler', 'Scrobble milestone reached: Recorded play to HistoryManager and QueueCooldownManager for "${song.title}".');
+        AppLogger.log('PlayerHandler',
+            'Scrobble milestone reached: Recorded play to HistoryManager and QueueCooldownManager for "${song.title}".');
       }
     }
 
     final now = DateTime.now().millisecondsSinceEpoch;
-    final isPlaying = _player.playing;
+    final isPlaying = effectivePlayer.playing;
 
     // 2. High-precision lyrics fan-out (~50ms interval / 20 Hz)
-    if (_lyricsPositionController != null && _lyricsPositionController!.hasListener) {
+    if (_lyricsPositionController != null &&
+        _lyricsPositionController!.hasListener) {
       if (now - _lastLyricsEmitMs >= 50 || !isPlaying) {
         _lastLyricsEmitMs = now;
-        _lyricsPositionController!.add(pos);
+        _lyricsPositionController!.add(effectivePos);
       }
     }
 
     // 3. Throttled UI position fan-out (100ms foreground / 1500ms background)
-    if (_throttledPositionController != null && _throttledPositionController!.hasListener) {
+    if (_throttledPositionController != null &&
+        _throttledPositionController!.hasListener) {
       final intervalMs = _isAppInBackground ? 1500 : 100;
       if (now - _lastThrottledEmitMs >= intervalMs || !isPlaying) {
         _lastThrottledEmitMs = now;
-        _throttledPositionController!.add(pos);
+        _throttledPositionController!.add(effectivePos);
       }
     }
   }

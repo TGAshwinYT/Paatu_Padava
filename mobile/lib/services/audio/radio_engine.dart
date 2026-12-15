@@ -17,61 +17,65 @@ import '../youtube_client.dart';
 import '../storage/catalog_database.dart';
 
 class RadioEngine {
-  static Set<String> get knownMusicDirectors => _knownMusicDirectors;
-  static final Set<String> _knownMusicDirectors = {
-    'a r rahman',
-    'ar rahman',
-    'anirudh',
-    'anirudh ravichander',
-    'yuvan',
-    'yuvan shankar raja',
-    'harris jayaraj',
-    'ilaiyaraaja',
-    'ilayaraja',
-    'santhosh narayanan',
-    'gv prakash',
-    'gv prakash kumar',
-    'g v prakash kumar',
-    'd imman',
-    'imman',
-    'deva',
-    'vidyasagar',
-    'keeravaani',
-    'm m keeravaani',
-    'pritam',
-    'vishal shekhar',
-    'ajay atul',
-    'amit trivedi',
-    'hiphop tamizha',
-    'ghibran',
-    'sam cs',
-    'thaman',
-    'thaman s',
-    'devi sri prasad',
-    'dsp',
-    'sushin shyam',
-    'shaan rahman',
-    'deepak dev',
-    'bijibal',
-    'jassie gift',
-    'm s viswanathan',
-    'kv mahadevan',
-    'ravichandran',
-    'siddharth vipin',
-    'justin prabhakaran',
-    'leon james',
-    'dhibu ninan thomas',
-    'sean roldan',
-    'sachin jigar',
-    'meet bros',
-    'shankar ehsaan loy',
-    'himesh reshammiya',
-    'anu malik',
-    'mithoon',
-    'jakes bejoy',
-    'hesham abdul wahab',
-    'govind vasantha',
+  static const Map<String, String> composerAliasMap = {
+    'a r rahman': 'ar_rahman',
+    'ar rahman': 'ar_rahman',
+    'anirudh': 'anirudh_ravichander',
+    'anirudh ravichander': 'anirudh_ravichander',
+    'yuvan': 'yuvan_shankar_raja',
+    'yuvan shankar raja': 'yuvan_shankar_raja',
+    'harris jayaraj': 'harris_jayaraj',
+    'ilaiyaraaja': 'ilayaraja',
+    'ilayaraja': 'ilayaraja',
+    'santhosh narayanan': 'santhosh_narayanan',
+    'gv prakash': 'gv_prakash',
+    'gv prakash kumar': 'gv_prakash',
+    'g v prakash kumar': 'gv_prakash',
+    'd imman': 'd_imman',
+    'imman': 'd_imman',
+    'deva': 'deva',
+    'vidyasagar': 'vidyasagar',
+    'keeravaani': 'mm_keeravaani',
+    'm m keeravaani': 'mm_keeravaani',
+    'mm keeravaani': 'mm_keeravaani',
+    'pritam': 'pritam',
+    'vishal shekhar': 'vishal_shekhar',
+    'ajay atul': 'ajay_atul',
+    'amit trivedi': 'amit_trivedi',
+    'hiphop tamizha': 'hiphop_tamizha',
+    'ghibran': 'ghibran',
+    'sam cs': 'sam_cs',
+    'thaman': 'thaman_s',
+    'thaman s': 'thaman_s',
+    'devi sri prasad': 'devi_sri_prasad',
+    'dsp': 'devi_sri_prasad',
+    'sushin shyam': 'sushin_shyam',
+    'shaan rahman': 'shaan_rahman',
+    'deepak dev': 'deepak_dev',
+    'bijibal': 'bijibal',
+    'jassie gift': 'jassie_gift',
+    'm s viswanathan': 'ms_viswanathan',
+    'ms viswanathan': 'ms_viswanathan',
+    'kv mahadevan': 'kv_mahadevan',
+    'k v mahadevan': 'kv_mahadevan',
+    'ravichandran': 'ravichandran',
+    'siddharth vipin': 'siddharth_vipin',
+    'justin prabhakaran': 'justin_prabhakaran',
+    'leon james': 'leon_james',
+    'dhibu ninan thomas': 'dhibu_ninan_thomas',
+    'sean roldan': 'sean_roldan',
+    'sachin jigar': 'sachin_jigar',
+    'meet bros': 'meet_bros',
+    'shankar ehsaan loy': 'shankar_ehsaan_loy',
+    'himesh reshammiya': 'himesh_reshammiya',
+    'anu malik': 'anu_malik',
+    'mithoon': 'mithoon',
+    'jakes bejoy': 'jakes_bejoy',
+    'hesham abdul wahab': 'hesham_abdul_wahab',
+    'govind vasantha': 'govind_vasantha',
   };
+
+  static Set<String> get knownMusicDirectors => composerAliasMap.keys.toSet();
 
   /// Extracts the 4-digit release year from album or title metadata if available.
   static int? extractReleaseYear(Song song) {
@@ -82,40 +86,37 @@ class RadioEngine {
     return null;
   }
 
-  /// Determines if two songs share a music director or composer.
-  static bool isSharedMusicDirectorOrComposer(Song a, Song b) {
-    Set<String> extractArtists(Song s) {
-      final raw = '${s.artist}, ${s.primaryArtist}';
-      return raw
-          .toLowerCase()
-          .split(RegExp(r'[,&/|;]|\bfeat\.?\b|\bft\.?\b|\bwith\b'))
-          .map((e) => QueueCooldownManager.normalizeArtistKey(e))
-          .where((e) => e.isNotEmpty)
-          .toSet();
-    }
+  /// Extracts canonical composer identifiers from [s.composer] and known directors in [s.artist].
+  static Set<String> extractCanonicalComposers(Song s) {
+    final result = <String>{};
+    final splitRegex = RegExp(r'[,&/|;]|\bfeat\.?\b|\bft\.?\b|\bwith\b');
 
-    final artistsA = extractArtists(a);
-    final artistsB = extractArtists(b);
-    final intersection = artistsA.intersection(artistsB);
-
-    if (intersection.isEmpty) return false;
-
-    for (final shared in intersection) {
-      if (_knownMusicDirectors.contains(shared)) return true;
-      for (final md in _knownMusicDirectors) {
-        if (shared == md || shared.contains(md) || md.contains(shared)) {
-          return true;
+    if (s.composer != null && s.composer!.trim().isNotEmpty) {
+      for (final raw in s.composer!.toLowerCase().split(splitRegex)) {
+        final norm = QueueCooldownManager.normalizeArtistKey(raw);
+        if (norm.isNotEmpty) {
+          result.add(composerAliasMap[norm] ?? norm);
         }
       }
     }
 
-    final primaryA = QueueCooldownManager.normalizeArtistKey(a.primaryArtist);
-    final primaryB = QueueCooldownManager.normalizeArtistKey(b.primaryArtist);
-    if (primaryA.isNotEmpty && primaryA == primaryB && _knownMusicDirectors.contains(primaryA)) {
-      return true;
+    final artistRaw = '${s.artist}, ${s.primaryArtist}';
+    for (final raw in artistRaw.toLowerCase().split(splitRegex)) {
+      final norm = QueueCooldownManager.normalizeArtistKey(raw);
+      if (norm.isEmpty) continue;
+      final canonical = composerAliasMap[norm];
+      if (canonical != null) {
+        result.add(canonical);
+      }
     }
+    return result;
+  }
 
-    return false;
+  /// Determines if two songs share a music director or composer.
+  static bool isSharedMusicDirectorOrComposer(Song a, Song b) {
+    final composersA = extractCanonicalComposers(a);
+    final composersB = extractCanonicalComposers(b);
+    return composersA.intersection(composersB).isNotEmpty;
   }
 
   /// 1. CANDIDATE GENERATION:
@@ -350,7 +351,6 @@ class RadioEngine {
 
       accepted.add(c.copyWith(
         isSmartRecommended: true,
-        language: targetLang ?? c.language,
       ));
     }
 

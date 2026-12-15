@@ -2,7 +2,7 @@ part of '../audio_queue_handler.dart';
 
 extension QueueListenersExt on AudioQueueHandler {
   void _initStreamListenersImpl() {
-    _sequenceStateSub = player.sequenceStateStream.listen((sequenceState) {
+    _sequenceStateSub = playerFacade.sequenceStateStream.listen((sequenceState) {
       if (sequenceState == null) return;
       final currentSource = sequenceState.currentSource;
       if (currentSource != null && currentSource.tag != null) {
@@ -22,8 +22,14 @@ extension QueueListenersExt on AudioQueueHandler {
       }
     });
 
-    _currentIndexSub = player.currentIndexStream.listen((index) {
-      if (index == null || _isDisposed || _isTransitioning || PartySyncCoordinator.isActive) return;
+    _currentIndexSub = playerFacade.currentIndexStream.listen((index) {
+      if (index == null ||
+          _isDisposed ||
+          _isTransitioning ||
+          _crossfadeEngine.isCrossfading ||
+          PartySyncCoordinator.isActive) {
+        return;
+      }
       if (index > 0) {
         String? playingId;
         if (index < _playlistSource.length) {
@@ -42,7 +48,7 @@ extension QueueListenersExt on AudioQueueHandler {
       }
     });
 
-    _positionSub = player.positionStream.listen((pos) {
+    _positionSub = playerFacade.positionStream.listen((pos) {
       if (pos > Duration.zero && player.playing) {
         _lastCompletedTrackId = null;
 
@@ -71,7 +77,7 @@ extension QueueListenersExt on AudioQueueHandler {
           AppLogger.log('AudioQueueHandler', '25% milestone reached: Candidate generation check (upcoming count: $upcomingCount).');
 
           final remainingUpcoming = upcomingCount;
-          if (remainingUpcoming <= 2 &&
+          if (remainingUpcoming < 5 &&
               !PartySyncCoordinator.isJoiner &&
               SettingsManager.isAutoplayEnabled &&
               !SleepTimerService.instance.isActive &&
@@ -79,8 +85,8 @@ extension QueueListenersExt on AudioQueueHandler {
             final active = currentSong;
             if (active != null) {
               final seed = _lastCompletedSeedSong ?? active;
-              AppLogger.log('AudioQueueHandler', 'Triggered recommendation pre-fetch for seed "${seed.title}"');
-              audioHandler.prefetchNextRecommendations(seed);
+              AppLogger.log('AudioQueueHandler', 'Triggered sliding-window autoplay check for seed "${seed.title}" (upcoming=$remainingUpcoming)');
+              audioHandler.topUpFromAutoplayPoolOrPrefetch(seed);
             }
           }
         }
@@ -111,7 +117,7 @@ extension QueueListenersExt on AudioQueueHandler {
     });
 
     try {
-      _playbackEventSub = player.playbackEventStream.listen(
+      _playbackEventSub = playerFacade.playbackEventStream.listen(
         (_) {},
         onError: (Object e, StackTrace st) async {
           AppLogger.recordError(e, st, context: 'AudioQueueHandler.playbackEventStream');
@@ -122,7 +128,7 @@ extension QueueListenersExt on AudioQueueHandler {
       AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
     }
 
-    _playerStateSub = player.playerStateStream.listen((state) {
+    _playerStateSub = playerFacade.playerStateStream.listen((state) {
       onPlayStateChanged?.call(state.playing);
 
       if (state.playing) {
@@ -168,9 +174,20 @@ extension QueueListenersExt on AudioQueueHandler {
   }
 
   Future<void> _onTrackCompleted(Song? current) async {
+    if (SleepTimerService.instance.stopAtEndOfTrack) {
+      if (_crossfadeEngine.isCrossfading) {
+        await _crossfadeEngine.cancelCrossfade(
+          snapActiveToFull: false,
+          promoteCommittedStandby: _crossfadeEngine.isSwapCommitted,
+        );
+      }
+      SleepTimerService.instance.triggerSleepNow();
+      return;
+    }
     if (_isHandlingCompleted ||
         _isAdvancing ||
         _isTransitioning ||
+        _crossfadeEngine.isCrossfading ||
         (_currentTrack != null && _lastCompletedTrackId == _currentTrack!.id)) {
       AppLogger.log(
         'AudioQueueHandler',

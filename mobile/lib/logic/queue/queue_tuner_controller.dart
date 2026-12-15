@@ -109,7 +109,7 @@ class QueueTunerController {
         return _rankForDiscover(seedSong, pool);
 
       case QueueTunerMode.composer:
-        return await _rankForComposer(seedSong, pool);
+        return await _rankForComposer(seedSong, pool, targetLang: targetLang);
     }
   }
 
@@ -269,7 +269,11 @@ class QueueTunerController {
   }
 
   // ================= 4. Composer Flow (Music Director Focus) ================= //
-  static Future<List<Song>> _rankForComposer(Song seedSong, List<Song> pool) async {
+  static Future<List<Song>> _rankForComposer(
+    Song seedSong,
+    List<Song> pool, {
+    String? targetLang,
+  }) async {
     final seedIsDevotional = TrackQualityFilter.isDevotionalSong(seedSong);
     final scored = <MapEntry<double, Song>>[];
     final matchingComposer = <Song>[];
@@ -285,24 +289,27 @@ class QueueTunerController {
       }
     }
 
-    // If candidate pool has fewer than 4 composer tracks, fetch directly from Saavn
+    // If candidate pool has fewer than 5 composer tracks, fetch directly from Saavn
     if (matchingComposer.length < 5) {
       try {
         final director = _resolveMusicDirectorName(seedSong);
         if (director.isNotEmpty) {
-          final lang = seedSong.language ?? 'tamil';
+          final lang = targetLang ?? LanguageDetector.inferSongLanguage(seedSong);
           final searchRes = await SaavnClient.search('$director $lang hits', limit: 10, language: lang);
           for (final s in searchRes) {
             if (!s.isSameSongOrDub(seedSong) &&
                 (seedIsDevotional || !TrackQualityFilter.isDevotionalSong(s)) &&
+                RadioEngine.isSharedMusicDirectorOrComposer(seedSong, s) &&
+                (targetLang == null ||
+                    LanguageDetector.isLanguageCompatible(s, targetLang)) &&
                 !matchingComposer.any((m) => m.isSameSongOrDub(s))) {
               matchingComposer.add(s);
             }
           }
         }
       } catch (e) {
-      AppLogger.debug('QueueTunerController', 'Handled exception: $e');
-    }
+        AppLogger.debug('QueueTunerController', 'Handled exception: $e');
+      }
     }
 
     for (final c in matchingComposer) {
@@ -319,14 +326,16 @@ class QueueTunerController {
   }
 
   static String _resolveMusicDirectorName(Song s) {
-    final raw = '${s.artist}, ${s.primaryArtist}'.toLowerCase();
-    for (final md in [
-      'anirudh', 'ar rahman', 'a r rahman', 'yuvan', 'harris jayaraj',
-      'ilaiyaraaja', 'ilayaraja', 'santhosh narayanan', 'gv prakash',
-      'd imman', 'deva', 'vidyasagar', 'keeravaani', 'pritam', 'thaman',
-      'devi sri prasad', 'sushin shyam', 'shaan rahman', 'jakes bejoy'
-    ]) {
-      if (raw.contains(md)) return md;
+    if (s.composer != null && s.composer!.trim().isNotEmpty) {
+      final first = s.composer!.split(',').first.trim();
+      if (first.isNotEmpty) return first;
+    }
+    final splitRegex = RegExp(r'[,&/|;]|\bfeat\.?\b|\bft\.?\b|\bwith\b');
+    for (final raw in '${s.artist}, ${s.primaryArtist}'.toLowerCase().split(splitRegex)) {
+      final norm = QueueCooldownManager.normalizeArtistKey(raw);
+      if (norm.isNotEmpty && RadioEngine.composerAliasMap.containsKey(norm)) {
+        return raw.trim();
+      }
     }
     return s.primaryArtist;
   }

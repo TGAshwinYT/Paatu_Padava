@@ -193,7 +193,7 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
               ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 400),
                 child: StreamBuilder<Duration?>(
-                  stream: audioHandler.player.durationStream,
+                  stream: audioHandler.playerFacade.durationStream,
                   initialData: audioHandler.player.duration,
                   builder: (context, durSnap) {
                     final total = durSnap.data ?? audioHandler.player.duration ?? Duration.zero;
@@ -280,7 +280,7 @@ class _DesktopFullPlayerViewState extends State<DesktopFullPlayerView> {
                     onPressed: audioHandler.skipToNext,
                   ),
                   StreamBuilder<LoopMode>(
-                    stream: audioHandler.player.loopModeStream,
+                    stream: audioHandler.playerFacade.loopModeStream,
                     initialData: audioHandler.player.loopMode,
                     builder: (_, snap) {
                       final mode = snap.data ?? LoopMode.off;

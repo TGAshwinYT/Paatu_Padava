@@ -13,6 +13,7 @@ import '../../widgets/lyrics/bgm_pulse_indicator.dart';
 import '../../widgets/lyrics/karaoke_line_text.dart';
 import '../../widgets/lyrics/karaoke_vocal_slider.dart';
 import '../../widgets/lyrics/lyrics_playback_bar.dart';
+import '../../widgets/lyrics/sync_to_lyric_pill.dart';
 import '../../widgets/lyrics/wrong_lyrics_sheet.dart';
 import '../../widgets/lyrics/lyrics_top_bar.dart';
 import '../../widgets/lyrics/lyrics_empty_states.dart';
@@ -51,7 +52,6 @@ class _LyricsScreenState extends State<LyricsScreen> {
   final ValueNotifier<Duration> _activePositionNotifier = ValueNotifier<Duration>(Duration.zero);
 
   StreamSubscription<Duration>? _posSub;
-  Timer? _userScrollResumeTimer;
 
   int _activeIndex = -1;
   bool _isUserScrolling = false;
@@ -86,7 +86,6 @@ class _LyricsScreenState extends State<LyricsScreen> {
   void dispose() {
     _playingSub?.cancel();
     _posSub?.cancel();
-    _userScrollResumeTimer?.cancel();
     _scrollController.dispose();
     _activeIndexNotifier.dispose();
     _activePositionNotifier.dispose();
@@ -156,7 +155,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
 
     // Pause/resume position listener based on playback state to eliminate background battery drain
     _playingSub?.cancel();
-    _playingSub = audioHandler.player.playingStream.listen((isPlaying) {
+    _playingSub = audioHandler.playerFacade.playingStream.listen((isPlaying) {
       if (!mounted) return;
       if (isPlaying) {
         if (_posSub?.isPaused == true) {
@@ -237,19 +236,18 @@ class _LyricsScreenState extends State<LyricsScreen> {
   }
 
   void _onUserScrollStart() {
-    _isUserScrolling = true;
-    _userScrollResumeTimer?.cancel();
+    if (!_isUserScrolling && mounted) {
+      setState(() => _isUserScrolling = true);
+    }
   }
 
-  void _onUserScrollEnd() {
-    if (!_isUserScrolling) return;
-    _userScrollResumeTimer?.cancel();
-    _userScrollResumeTimer = Timer(const Duration(seconds: 10), () {
-      if (mounted) {
-        setState(() => _isUserScrolling = false);
-        _scrollToActive(_activeIndex);
-      }
-    });
+  void _syncToCurrentLyric() {
+    if (mounted && _isUserScrolling) {
+      setState(() => _isUserScrolling = false);
+    } else {
+      _isUserScrolling = false;
+    }
+    _scrollToActive(_activeIndex, immediate: true);
   }
 
   /// Seeking on line tap applies exact line timestamp
@@ -258,8 +256,11 @@ class _LyricsScreenState extends State<LyricsScreen> {
     final clampedSeek = line.timestamp < Duration.zero ? Duration.zero : line.timestamp;
 
     audioHandler.seek(clampedSeek);
-    _isUserScrolling = false;
-    _userScrollResumeTimer?.cancel();
+    if (_isUserScrolling && mounted) {
+      setState(() => _isUserScrolling = false);
+    } else {
+      _isUserScrolling = false;
+    }
     _scrollToActive(idx);
   }
 
@@ -335,6 +336,20 @@ class _LyricsScreenState extends State<LyricsScreen> {
                     child: _buildSyncAdjusterPill(context),
                   ),
 
+                // 4b. Floating "Sync to Lyric" Pill when user scrolls away
+                Positioned(
+                  bottom: (_isFullscreen ? 28.0 : 116.0) +
+                      (_showSyncAdjuster && _isLrc ? 68.0 : 0.0),
+                  left: 16,
+                  right: 16,
+                  child: Center(
+                    child: SyncToLyricPill(
+                      visible: _isLrc && _isUserScrolling,
+                      onTap: _syncToCurrentLyric,
+                    ),
+                  ),
+                ),
+
                 // 5. Glassmorphic Bottom Playback Controls (Hidden in Fullscreen)
                 if (!_isFullscreen)
                   Positioned(
@@ -392,7 +407,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
       children: [
         // 1. Apple Music Full-Screen Fluid Mesh Gradient (paused during playback pause or backgrounding)
         StreamBuilder<bool>(
-          stream: audioHandler.player.playingStream,
+          stream: audioHandler.playerFacade.playingStream,
           initialData: audioHandler.player.playing,
           builder: (context, snapshot) {
             final isPlaying = snapshot.data ?? false;
@@ -499,8 +514,6 @@ class _LyricsScreenState extends State<LyricsScreen> {
           _onUserScrollStart();
         } else if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
           _onUserScrollStart();
-        } else if (notification is ScrollEndNotification) {
-          _onUserScrollEnd();
         }
         return false;
       },
@@ -565,7 +578,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
                                           valueListenable: _activePositionNotifier,
                                           builder: (context, pos, _) {
                                             return StreamBuilder<bool>(
-                                              stream: audioHandler.player.playingStream,
+                                              stream: audioHandler.playerFacade.playingStream,
                                               initialData: audioHandler.player.playing,
                                               builder: (_, playSnap) {
                                                 return KaraokeLineText(

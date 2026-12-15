@@ -17,6 +17,16 @@ extension QueueSkipExt on AudioQueueHandler {
     try {
       if (isUserInitiated) {
         _lastCompletedTrackId = null;
+        if (_crossfadeEngine.isCrossfading) {
+          await _crossfadeEngine.cancelCrossfade();
+        } else if (SettingsManager.crossfadeSeconds > 0 &&
+            SettingsManager.isDualPlayerCrossfadeEnabled &&
+            !PartySyncCoordinator.isActive &&
+            player.playing) {
+          await _crossfadeEngine
+              .smoothFadeVolumeTo(player, 0.0, durationMs: 250)
+              .timeout(const Duration(milliseconds: 400), onTimeout: () {});
+        }
       }
 
       if (_currentTrack != null) {

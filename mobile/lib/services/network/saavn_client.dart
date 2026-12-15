@@ -70,11 +70,20 @@ class SaavnClient {
     // Check primary_artists, music_directors, or singers roles first.
     String? resolvedArtist;
     String? resolvedArtistId;
+    String? resolvedComposer;
     final artistMap = more['artistMap'] ?? item['artistMap'];
     if (artistMap is Map) {
       final primary = artistMap['primary_artists'] as List<dynamic>? ?? [];
       final singers = artistMap['singers'] as List<dynamic>? ?? [];
       final musicDirs = artistMap['music_directors'] as List<dynamic>? ?? [];
+
+      final composerNames = musicDirs
+          .map((a) => a['name']?.toString().trim() ?? '')
+          .where((n) => n.isNotEmpty && ArtistSanitizer.isGenuineArtist(n))
+          .toList();
+      if (composerNames.isNotEmpty) {
+        resolvedComposer = composerNames.join(', ');
+      }
 
       // Prioritize genuine music directors and playback singers over actors
       final genuineMusicians = [...musicDirs, ...singers].where((a) {
@@ -117,6 +126,14 @@ class SaavnClient {
       }
     }
 
+    final rawMusic = more['music']?.toString() ?? item['music']?.toString();
+    if (resolvedComposer == null &&
+        rawMusic != null &&
+        rawMusic.trim().isNotEmpty &&
+        ArtistSanitizer.isGenuineArtist(rawMusic)) {
+      resolvedComposer = Song.sanitize(rawMusic);
+    }
+
     return Song(
       id: item['id']?.toString() ?? '',
       title: Song.sanitize(item['song'] ?? item['title'] ?? item['name'], fallback: 'Unknown Title'),
@@ -129,6 +146,7 @@ class SaavnClient {
       duration: int.tryParse((more['duration'] ?? item['duration'])?.toString() ?? '0') ?? 0,
       source: 'saavn',
       language: rawLang?.toLowerCase().trim(),
+      composer: resolvedComposer,
       playCount: int.tryParse((more['play_count'] ?? item['play_count'])?.toString() ?? ''),
     );
   }

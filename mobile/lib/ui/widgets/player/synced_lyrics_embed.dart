@@ -9,6 +9,7 @@ import '../../../services/network/lyrics_client.dart';
 import '../../screens/player/lyrics_screen.dart';
 import '../lyrics/karaoke_line_text.dart';
 import '../lyrics/bgm_pulse_indicator.dart';
+import '../lyrics/sync_to_lyric_pill.dart';
 
 class SyncedLyricsEmbed extends StatefulWidget {
   final String lyrics;
@@ -37,7 +38,6 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
   final ValueNotifier<Duration> _activePositionNotifier = ValueNotifier<Duration>(Duration.zero);
   bool _isPlaying = false;
   bool _isUserScrolling = false;
-  Timer? _userScrollResumeTimer;
   bool _isLrc = false;
 
   @override
@@ -129,7 +129,6 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
     WidgetsBinding.instance.removeObserver(this);
     _playingSub?.cancel();
     _posSub?.cancel();
-    _userScrollResumeTimer?.cancel();
     _scrollController.dispose();
     _activePositionNotifier.dispose();
     audioHandler.lyricsOffsetMsNotifier.removeListener(_onOffsetChanged);
@@ -163,7 +162,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
 
     _playingSub?.cancel();
     _isPlaying = audioHandler.player.playing;
-    _playingSub = audioHandler.player.playingStream.listen((isPlaying) {
+    _playingSub = audioHandler.playerFacade.playingStream.listen((isPlaying) {
       if (!mounted) return;
       if (_isPlaying != isPlaying) {
         setState(() => _isPlaying = isPlaying);
@@ -238,25 +237,27 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
   }
 
   void _onUserScrollStart() {
-    _isUserScrolling = true;
-    _userScrollResumeTimer?.cancel();
+    if (!_isUserScrolling && mounted) {
+      setState(() => _isUserScrolling = true);
+    }
   }
 
-  void _onUserScrollEnd() {
-    if (!_isUserScrolling) return;
-    _userScrollResumeTimer?.cancel();
-    _userScrollResumeTimer = Timer(const Duration(seconds: 10), () {
-      if (mounted) {
-        setState(() => _isUserScrolling = false);
-        _scrollToActive(_activeIndex);
-      }
-    });
+  void _syncToCurrentLyric() {
+    if (_isUserScrolling && mounted) {
+      setState(() => _isUserScrolling = false);
+    } else {
+      _isUserScrolling = false;
+    }
+    _scrollToActive(_activeIndex, immediate: true);
   }
 
   void _seekToLine(LyricLine line, int idx) {
     audioHandler.seek(line.timestamp);
-    _isUserScrolling = false;
-    _userScrollResumeTimer?.cancel();
+    if (_isUserScrolling && mounted) {
+      setState(() => _isUserScrolling = false);
+    } else {
+      _isUserScrolling = false;
+    }
     _scrollToActive(idx);
   }
 
@@ -438,8 +439,6 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
                 _onUserScrollStart();
               } else if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
                 _onUserScrollStart();
-              } else if (notification is ScrollEndNotification) {
-                _onUserScrollEnd();
               }
               return false;
             },
@@ -511,6 +510,17 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
                 _buildDualLyricsToggle(),
                 if (widget.showFullscreenButton) _buildFullscreenPill(),
               ],
+            ),
+          ),
+          Positioned(
+            bottom: 12,
+            left: 12,
+            right: 12,
+            child: Center(
+              child: SyncToLyricPill(
+                visible: _isUserScrolling && _lines.isNotEmpty,
+                onTap: _syncToCurrentLyric,
+              ),
             ),
           ),
         ],

@@ -51,7 +51,7 @@ extension PlayerStreamsExt on PaatuAudioHandler {
   }
 
   void _initStreamsImpl() {
-    _playbackEventSub = _player.playbackEventStream.listen(
+    _playbackEventSub = _playerFacade.playbackEventStream.listen(
       (event) {
         if (_player.duration != null && _player.duration!.inMilliseconds > 0) {
           if (currentSong != null && currentSong!.duration == 0) {
@@ -72,7 +72,7 @@ extension PlayerStreamsExt on PaatuAudioHandler {
     );
 
     try {
-      _durationSub = _player.durationStream.listen((dur) {
+      _durationSub = _playerFacade.durationStream.listen((dur) {
         if (dur != null && dur.inMilliseconds > 0) {
           if (currentSong != null && currentSong!.duration == 0) {
             currentSong!.duration = dur.inSeconds;
@@ -90,7 +90,7 @@ extension PlayerStreamsExt on PaatuAudioHandler {
       AppLogger.recordError(e, st, context: 'PaatuAudioHandler duration stream subscription');
     }
 
-    _playerStateSub = _player.playerStateStream.listen((state) {
+    _playerStateSub = _playerFacade.playerStateStream.listen((state) {
       if (state.playing) {
         _isForegroundDowngraded = false;
         if (SleepTimerService.instance.hasExpired) {
@@ -104,8 +104,8 @@ extension PlayerStreamsExt on PaatuAudioHandler {
       _broadcastState();
     });
 
-    // Unified Position Hub: single subscription to player.positionStream fanning out to metrics & UI controllers
-    _positionHubSub = _player.positionStream.listen(
+    // Unified Position Hub: single subscription to active player's positionStream fanning out to metrics & UI controllers
+    _positionHubSub = _playerFacade.positionStream.listen(
       _onPositionTick,
       onError: (e, st) {
         AppLogger.recordError(e, st, context: 'Position hub stream error');
@@ -139,6 +139,15 @@ extension PlayerStreamsExt on PaatuAudioHandler {
       FavoritesManager.favoritesNotifier.removeListener(_favListener!);
       _favListener = null;
     }
+    if (_queueSyncListener != null) {
+      _queueHandler.queueNotifier.removeListener(_queueSyncListener!);
+      _queueSyncListener = null;
+    }
+    if (_blacklistListener != null) {
+      BlacklistManager.blacklistedSongsNotifier.removeListener(_blacklistListener!);
+      BlacklistManager.blacklistedArtistsNotifier.removeListener(_blacklistListener!);
+      _blacklistListener = null;
+    }
     if (_smartShuffleListener != null) {
       _smartShuffleController.modeNotifier.removeListener(_smartShuffleListener!);
       _smartShuffleListener = null;
@@ -149,5 +158,6 @@ extension PlayerStreamsExt on PaatuAudioHandler {
     }
     _smartShuffleController.dispose();
     _queueHandler.dispose();
+    await _playerFacade.dispose();
   }
 }

@@ -58,7 +58,7 @@ class _PlayerScrubberState extends State<PlayerScrubber> {
               _isDragging ? Duration(milliseconds: _dragPositionMs.toInt()) : position;
 
           return StreamBuilder<Duration>(
-            stream: audioHandler.player.bufferedPositionStream,
+            stream: audioHandler.playerFacade.bufferedPositionStream,
             initialData: audioHandler.player.bufferedPosition,
             builder: (context, bufSnap) {
               final isDownloaded = widget.song.isDownloaded ||

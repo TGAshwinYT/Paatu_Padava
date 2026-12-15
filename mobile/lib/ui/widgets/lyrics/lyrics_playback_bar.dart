@@ -137,7 +137,7 @@ class _LyricsPlaybackBarState extends State<LyricsPlaybackBar> {
 
                   // Play / Pause
                   StreamBuilder<PlayerState>(
-                    stream: audioHandler.player.playerStateStream,
+                    stream: audioHandler.playerFacade.playerStateStream,
                     builder: (context, snapshot) {
                       final playerState = snapshot.data;
                       final playing = playerState?.playing ?? false;
@@ -192,7 +192,7 @@ class _LyricsPlaybackBarState extends State<LyricsPlaybackBar> {
 
                   // Loop mode
                   StreamBuilder<LoopMode>(
-                    stream: audioHandler.player.loopModeStream,
+                    stream: audioHandler.playerFacade.loopModeStream,
                     builder: (context, snapshot) {
                       final loop = snapshot.data ?? LoopMode.off;
                       final isLooping = loop != LoopMode.off;

@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import '../platform/app_logger.dart';
 import '../audio/equalizer_service.dart';
+import '../audio/active_player_facade.dart';
 
 /// Platform adapter isolating desktop (`just_audio_media_kit`) player setup
 /// and Android-only `AudioSession` / `EqualizerService` boundaries so
@@ -34,6 +35,25 @@ class DesktopAudioAdapter {
         ),
       ),
       androidApplyAudioAttributes: true,
+    );
+  }
+
+  /// Binds Android's hardware 5-band equalizer to [ActivePlayerFacade] so it
+  /// reattaches automatically when active/standby players swap roles.
+  static void bindEqualizerFacade(ActivePlayerFacade facade) {
+    if (isDesktop) return;
+    int? initialSessionId;
+    try {
+      initialSessionId = facade.activePlayer.androidAudioSessionId;
+    } catch (e) {
+      AppLogger.debug(
+        'PaatuAudioHandler',
+        'Android audio session ID not available: $e',
+      );
+    }
+    EqualizerService.bindToPlayerSession(
+      facade.androidAudioSessionIdStream,
+      initialSessionId: initialSessionId,
     );
   }
 

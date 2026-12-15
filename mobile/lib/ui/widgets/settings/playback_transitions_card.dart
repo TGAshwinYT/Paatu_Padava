@@ -70,7 +70,7 @@ class PlaybackTransitionsCard extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  seconds == 0 ? 'Off' : '${seconds}s',
+                  seconds == 0 ? 'Gapless (Off)' : '${seconds}s',
                   style: textTheme.labelMedium?.copyWith(color: AppColors.neonViolet, fontWeight: FontWeight.bold),
                 ),
               ],

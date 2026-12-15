@@ -193,7 +193,7 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
               children: [
                 // 1. Background Mesh: Isolated in RepaintBoundary and paused when playback stops
                 StreamBuilder<bool>(
-                  stream: audioHandler.player.playingStream,
+                  stream: audioHandler.playerFacade.playingStream,
                   initialData: audioHandler.player.playing,
                   builder: (context, snapshot) {
                     final isPlaying = snapshot.data ?? false;

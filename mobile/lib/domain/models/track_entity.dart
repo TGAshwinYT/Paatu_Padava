@@ -52,6 +52,7 @@ class TrackEntity {
   String source; // 'saavn', 'youtube', 'offline'
   String? lyrics;
   final String? language;
+  final String? composer;
   final String? matchedLyricSnippet;
   final int? playCount;
   final bool isSmartRecommended;
@@ -76,6 +77,7 @@ class TrackEntity {
     this.source = 'saavn',
     this.lyrics,
     this.language,
+    this.composer,
     this.matchedLyricSnippet,
     this.playCount,
     this.isSmartRecommended = false,
@@ -370,6 +372,7 @@ class TrackEntity {
         'localFilePath': localFilePath,
         'localCoverPath': normalizedLocalCover ?? localCoverPath,
         'language': language,
+        'composer': composer,
         'matchedLyricSnippet': matchedLyricSnippet,
         'isSmartRecommended': isSmartRecommended,
         'isUserEnqueued': isUserEnqueued,
@@ -404,6 +407,7 @@ class TrackEntity {
       localFilePath: item.extras?['localFilePath']?.toString(),
       localCoverPath: resolvedLocalCover,
       language: item.extras?['language']?.toString(),
+      composer: item.extras?['composer']?.toString(),
       isSmartRecommended: item.extras?['isSmartRecommended'] == true,
       isUserEnqueued: item.extras?['isUserEnqueued'] == true,
       addedBy: item.extras?['addedBy']?.toString(),
@@ -429,6 +433,7 @@ class TrackEntity {
       'source': source,
       'lyrics': lyrics,
       'language': language,
+      'composer': composer,
       'matchedLyricSnippet': matchedLyricSnippet,
       'playCount': playCount,
       'isSmartRecommended': isSmartRecommended,
@@ -457,6 +462,7 @@ class TrackEntity {
       source: map['source']?.toString() ?? 'saavn',
       lyrics: map['lyrics'] != null ? sanitize(map['lyrics']) : null,
       language: map['language']?.toString(),
+      composer: map['composer']?.toString(),
       matchedLyricSnippet: map['matchedLyricSnippet']?.toString(),
       playCount: int.tryParse(map['playCount']?.toString() ?? map['play_count']?.toString() ?? ''),
       isSmartRecommended: map['isSmartRecommended'] == true || map['is_smart_recommended'] == true,
@@ -482,6 +488,7 @@ class TrackEntity {
       duration: catalogSong.duration is int ? catalogSong.duration as int : 0,
       source: catalogSong.source?.toString() ?? 'saavn',
       language: catalogSong.language?.toString(),
+      composer: catalogSong.composer?.toString(),
     );
   }
 
@@ -507,6 +514,7 @@ class TrackEntity {
     String? source,
     String? lyrics,
     String? language,
+    String? composer,
     String? matchedLyricSnippet,
     int? playCount,
     bool? isSmartRecommended,
@@ -532,6 +540,7 @@ class TrackEntity {
       source: source ?? this.source,
       lyrics: lyrics ?? this.lyrics,
       language: language ?? this.language,
+      composer: composer ?? this.composer,
       matchedLyricSnippet: matchedLyricSnippet ?? this.matchedLyricSnippet,
       playCount: playCount ?? this.playCount,
       isSmartRecommended: isSmartRecommended ?? this.isSmartRecommended,

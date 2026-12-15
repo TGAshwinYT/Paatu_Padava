@@ -164,6 +164,10 @@ class StreamProxyClient {
                 .timeout(const Duration(seconds: 4));
             final extracted = _extractStreamUrlFromResponse(res);
             if (extracted != null) return extracted;
+            if (res.statusCode == 429) {
+              AppLogger.log('StreamResolver', 'Rate limited (429) on stream endpoint; skipping fallbacks');
+              return null;
+            }
             if (res.statusCode == 401) {
               hit401 = true;
               break;
@@ -190,6 +194,10 @@ class StreamProxyClient {
                     .timeout(reqTimeout);
                 final extracted = _extractStreamUrlFromResponse(res);
                 if (extracted != null) return extracted;
+                if (res.statusCode == 429) {
+                  AppLogger.log('StreamResolver', 'Rate limited (429) on refreshed stream endpoint; skipping fallbacks');
+                  return null;
+                }
               } catch (e) {
                 AppLogger.debug('StreamResolver', 'Handled exception: $e');
               }
@@ -211,6 +219,10 @@ class StreamProxyClient {
                     .timeout(const Duration(seconds: 4));
                 final extracted = _extractStreamUrlFromResponse(res);
                 if (extracted != null) return extracted;
+                if (res.statusCode == 429) {
+                  AppLogger.log('StreamResolver', 'Rate limited (429) on guest stream endpoint; skipping fallbacks');
+                  return null;
+                }
               } catch (e) {
                 AppLogger.debug('StreamResolver', 'Handled exception: $e');
               }
@@ -228,6 +240,10 @@ class StreamProxyClient {
       for (final searchUri in searchUris) {
         try {
           final sRes = await http.get(searchUri, headers: {'Accept': 'application/json'}).timeout(const Duration(seconds: 4));
+          if (sRes.statusCode == 429) {
+            AppLogger.log('StreamResolver', 'Rate limited (429) on backend search fallback; stopping retries');
+            break;
+          }
           if (sRes.statusCode == 200) {
             final data = jsonDecode(sRes.body);
             final List items = (data is Map && data['results'] is List)

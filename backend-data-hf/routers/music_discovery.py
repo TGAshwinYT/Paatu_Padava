@@ -3,6 +3,7 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from limiter_config import limiter, get_client_ip, Request
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 from upstash_redis.asyncio import Redis as UpstashRedis
@@ -142,7 +143,10 @@ async def get_consolidated_home_feed(
 
 
 @router.get("/search")
+@limiter.limit("45/minute")
+@limiter.limit("300/minute", key_func=get_client_ip)
 async def search_tracks(
+    request: Request,
     query: Optional[str] = Query(None),
     q: Optional[str] = Query(None),
     user: models.User = Depends(get_current_user_optional),
@@ -168,7 +172,10 @@ async def search_tracks(
 
 
 @router.get("/search/suggestions")
+@limiter.limit("100/minute")
+@limiter.limit("400/minute", key_func=get_client_ip)
 async def search_suggestions(
+    request: Request,
     query: str = Query(..., min_length=1),
     user: models.User = Depends(get_current_user_optional),
 ):
@@ -181,7 +188,9 @@ async def search_suggestions(
 
 
 @router.get("/search/artists")
-async def search_artists(query: str = Query(..., min_length=1)):
+@limiter.limit("45/minute")
+@limiter.limit("300/minute", key_func=get_client_ip)
+async def search_artists(request: Request, query: str = Query(..., min_length=1)):
     """Search specifically for artists for onboarding/preferences."""
     try:
         return await youtube.search_artists_youtube(query, limit=10)

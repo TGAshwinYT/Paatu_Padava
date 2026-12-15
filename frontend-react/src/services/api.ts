@@ -64,6 +64,27 @@ api.interceptors.response.use(
     const status = error.response ? error.response.status : null;
     const url = originalRequest?.url || '';
 
+    if (status === 429) {
+      const rawRetry = error.response?.headers?.['retry-after'];
+      const parsed = Number.parseInt(String(rawRetry ?? ''), 10);
+      const retryAfterSec = Number.isFinite(parsed) && parsed > 0 ? Math.min(parsed, 60) : 2;
+      const isGet = (originalRequest?.method || 'get').toLowerCase() === 'get';
+      if (isGet && !originalRequest?._retry429 && retryAfterSec <= 5) {
+        originalRequest._retry429 = true;
+        await new Promise((resolve) => setTimeout(resolve, retryAfterSec * 1000));
+        return api(originalRequest);
+      }
+      window.dispatchEvent(
+        new CustomEvent('paatu:rate-limit', {
+          detail: {
+            retryAfter: retryAfterSec,
+            message: `Too many requests. Please wait ${retryAfterSec}s and try again.`,
+          },
+        })
+      );
+      return Promise.reject(error);
+    }
+
     // Ignore 401s from login/register/refresh endpoints to avoid loops
     const isAuthEndpoint =
       url.includes('/api/auth/login') ||

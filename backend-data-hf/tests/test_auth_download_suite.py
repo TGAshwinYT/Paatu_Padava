@@ -70,9 +70,12 @@ class TestAuthEndpointsIntegration(unittest.TestCase):
 
     def setUp(self):
         self.client = TestClient(app)
+        self._prev_limiter_enabled = app.state.limiter.enabled
+        app.state.limiter.enabled = False
 
     def tearDown(self):
         app.dependency_overrides.clear()
+        app.state.limiter.enabled = self._prev_limiter_enabled
 
     def test_login_google_only_user_returns_401_not_500(self):
         """A user registered exclusively via Google OAuth has hashed_password=None.
@@ -330,9 +333,12 @@ class TestSecurityAndUtilsEndpoints(unittest.TestCase):
 
     def setUp(self):
         self.client = TestClient(app)
+        self._prev_limiter_enabled = app.state.limiter.enabled
+        app.state.limiter.enabled = False
 
     def tearDown(self):
         app.dependency_overrides.clear()
+        app.state.limiter.enabled = self._prev_limiter_enabled
 
     def test_liked_songs_limit_capped(self):
         """Limit parameter on /api/music/liked must reject values > 100 with 422 validation error."""

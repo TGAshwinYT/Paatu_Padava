@@ -300,7 +300,7 @@ async def google_login(
             
         # Create token with token_version
         user_tv = getattr(user, "token_version", 1) or 1
-        access_token = create_access_token(data={"sub": user.email, "tv": user_tv})
+        access_token = create_access_token(data={"sub": user.email, "uid": str(user.id), "tv": user_tv})
         jti = secrets.token_urlsafe(18)
         await _store_refresh_jti(user.id, jti, redis_client)
         refresh_token = create_refresh_token(user.email, user_tv, jti)
@@ -554,7 +554,7 @@ async def login(
 
     # 4. Create token with token_version for session tracking
     user_tv = getattr(user, "token_version", 1) or 1
-    access_token = create_access_token(data={"sub": user.email, "tv": user_tv})
+    access_token = create_access_token(data={"sub": user.email, "uid": str(user.id), "tv": user_tv})
     jti = secrets.token_urlsafe(18)
     await _store_refresh_jti(user.id, jti, redis_client)
     refresh_token = create_refresh_token(user.email, user_tv, jti)
@@ -766,7 +766,7 @@ async def refresh_token(
             detail="Refresh token already used or revoked. Please log in again."
         )
 
-    new_access = create_access_token(data={"sub": user.email, "tv": user_tv})
+    new_access = create_access_token(data={"sub": user.email, "uid": str(user.id), "tv": user_tv})
     new_jti = secrets.token_urlsafe(18)
     await _store_refresh_jti(user.id, new_jti, redis_client)
     new_refresh = create_refresh_token(user.email, user_tv, new_jti)

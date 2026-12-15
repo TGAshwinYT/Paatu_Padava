@@ -1,4 +1,5 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Request
+from limiter_config import limiter, get_client_ip
 import httpx
 import asyncio
 
@@ -12,7 +13,9 @@ async def get_song_lyrics(song_id: str):
     return {"lyrics": "Synced lyrics are available via /lyrics/synced", "isSynced": False}
 
 @router.get("/lyrics/synced")
-async def get_synced_lyrics(title: str = Query(...), artist: str = Query(...)):
+@limiter.limit("45/minute")
+@limiter.limit("300/minute", key_func=get_client_ip)
+async def get_synced_lyrics(request: Request, title: str = Query(...), artist: str = Query(...)):
     """
     Fetch synced lyrics (LRC) using the synced lyrics service.
     """
@@ -36,7 +39,10 @@ async def get_synced_lyrics(title: str = Query(...), artist: str = Query(...)):
         )
 
 @router.get("/lyrics")
+@limiter.limit("45/minute")
+@limiter.limit("300/minute", key_func=get_client_ip)
 async def get_lrclib_lyrics_endpoint(
+    request: Request,
     title: str = Query(None), 
     artist: str = Query(None),
     track_name: str = Query(None),

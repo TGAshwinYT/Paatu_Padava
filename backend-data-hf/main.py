@@ -114,11 +114,11 @@ from sqlalchemy import text
 from redis import asyncio as aioredis
 from fastapi_cache import FastAPICache
 from fastapi_cache.backends.redis import RedisBackend
-from slowapi import Limiter, _rate_limit_exceeded_handler
+from slowapi import Limiter
 from slowapi.util import get_remote_address
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
-from limiter_config import limiter
+from limiter_config import limiter, get_client_ip, rate_limit_exceeded_handler
 
 from connection import check_redis_connection, check_db_connection, engine, AsyncSessionLocal, get_redis, get_db
 from auth_utils import get_current_user, get_current_user_optional
@@ -347,7 +347,7 @@ app = FastAPI(
     openapi_url=None if _is_prod else "/openapi.json",
 )
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
 
@@ -422,7 +422,10 @@ async def music_stream_alias(
     )
 
 @app.get("/music/search")
+@limiter.limit("45/minute")
+@limiter.limit("300/minute", key_func=get_client_ip)
 async def music_search_alias(
+    request: Request,
     query: Optional[str] = Query(None),
     q: Optional[str] = Query(None),
     user = Depends(get_current_user_optional),
@@ -431,11 +434,10 @@ async def music_search_alias(
     """
     Direct alias endpoint for /music/search supporting both query and q parameter formats.
     """
-    from routers import music as music_router
     effective_q = (query or q or "").strip()
     if not effective_q:
         return []
-    return await music_router.search_tracks(query=effective_q, q=effective_q, user=user, db=db)
+    return await music_discovery.search_tracks(request=request, query=effective_q, q=effective_q, user=user, db=db)
 
 @app.get("/api/health")
 async def health_check():
@@ -457,7 +459,9 @@ async def readiness_check(request: Request):
     return JSONResponse(status_code=200 if db_ok else 503, content=payload)
 
 @app.get("/api/search/autocomplete")
-async def autocomplete(q: str = ""):
+@limiter.limit("100/minute")
+@limiter.limit("400/minute", key_func=get_client_ip)
+async def autocomplete(request: Request, q: str = ""):
     """
     Instant in-memory artist autocomplete.
     """

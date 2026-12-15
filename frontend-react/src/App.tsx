@@ -44,6 +44,7 @@ const KeyboardShortcutsModal = lazy(() => import('./components/KeyboardShortcuts
 const AppContent = () => {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isShortcutsModalOpen, setIsShortcutsModalOpen] = useState(false);
+  const [rateLimitBanner, setRateLimitBanner] = useState<string | null>(null);
   const { isOpen: isPlaylistModalOpen, song, closeModal } = usePlaylistModal();
   const isMobile = useMobile();
   const { 
@@ -70,6 +71,21 @@ const AppContent = () => {
     return () => {
       window.removeEventListener('paatu:toggle-shortcuts-modal', handleToggleModal);
       window.removeEventListener('paatu:escape-pressed', handleEscape);
+    };
+  }, []);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const handleRateLimit = (e: Event) => {
+      const detail = (e as CustomEvent<{ message?: string }>).detail;
+      setRateLimitBanner(detail?.message || 'Too many requests. Please wait a moment and try again.');
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => setRateLimitBanner(null), 4000);
+    };
+    window.addEventListener('paatu:rate-limit', handleRateLimit);
+    return () => {
+      window.removeEventListener('paatu:rate-limit', handleRateLimit);
+      if (timer) clearTimeout(timer);
     };
   }, []);
 
@@ -107,6 +123,14 @@ const AppContent = () => {
 
   return (
     <div className="flex flex-col h-screen bg-black text-white overflow-hidden font-display">
+      {rateLimitBanner && (
+        <div
+          role="status"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-amber-500/95 text-black text-sm font-medium px-4 py-2 rounded-full shadow-lg"
+        >
+          {rateLimitBanner}
+        </div>
+      )}
       {/* Top Work Area: Sidebar + Main Content */}
       <div className="flex-1 flex overflow-hidden p-2 pb-1 gap-2 min-h-0">
         <Sidebar />

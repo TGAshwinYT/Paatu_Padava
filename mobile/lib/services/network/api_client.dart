@@ -30,6 +30,21 @@ class SearchResultBundle {
 }
 
 class ApiClient {
+  static final ValueNotifier<String?> rateLimitNotice = ValueNotifier<String?>(null);
+
+  static int _parseRetryAfterSeconds(http.Response response, {int fallback = 2}) {
+    final raw = response.headers['retry-after'] ?? response.headers['Retry-After'];
+    final parsed = int.tryParse(raw?.trim() ?? '');
+    if (parsed == null || parsed <= 0) return fallback;
+    return parsed > 60 ? 60 : parsed;
+  }
+
+  static void _notifyRateLimit(int retryAfterSeconds) {
+    final msg = 'Too many requests. Please wait ${retryAfterSeconds}s and try again.';
+    rateLimitNotice.value = msg;
+    AppLogger.log('ApiClient', 'HTTP 429 rate-limited (Retry-After: ${retryAfterSeconds}s)');
+  }
+
   static String get baseUrl => AppConfig.backendUrl;
 
   static Map<String, String> get _headers {
@@ -192,7 +207,15 @@ class ApiClient {
         'query': clean,
         'language': targetLang,
       });
-      final response = await UnifiedHttpClient.get(uri, headers: _headers, timeout: const Duration(seconds: 8));
+      var response = await UnifiedHttpClient.get(uri, headers: _headers, timeout: const Duration(seconds: 8));
+      if (response.statusCode == 429) {
+        final retryAfter = _parseRetryAfterSeconds(response);
+        _notifyRateLimit(retryAfter);
+        if (retryAfter <= 3) {
+          await Future.delayed(Duration(seconds: retryAfter));
+          response = await UnifiedHttpClient.get(uri, headers: _headers, timeout: const Duration(seconds: 8));
+        }
+      }
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
@@ -264,6 +287,10 @@ class ApiClient {
     try {
       final uri = Uri.parse('$baseUrl/api/music/search/suggestions').replace(queryParameters: {'query': clean});
       final response = await UnifiedHttpClient.get(uri, headers: _headers, timeout: const Duration(seconds: 4));
+      if (response.statusCode == 429) {
+        _notifyRateLimit(_parseRetryAfterSeconds(response));
+        return await YouTubeClient.getSearchSuggestions(clean);
+      }
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         if (data is List && data.isNotEmpty) {
@@ -471,6 +498,10 @@ class ApiClient {
       });
 
       final response = await UnifiedHttpClient.get(uri, headers: _headers, timeout: const Duration(milliseconds: 2500));
+      if (response.statusCode == 429) {
+        _notifyRateLimit(_parseRetryAfterSeconds(response));
+        return fallbackPlainLyrics ?? song.lyrics;
+      }
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final synced = data['syncedLyrics']?.toString();

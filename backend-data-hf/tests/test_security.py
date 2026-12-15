@@ -604,6 +604,88 @@ class TestAuthAndRateLimitHardening(_SecurityTestBase):
         self.assertNotIn("http.fragment", data)
 
 
+class TestRateLimiting(unittest.TestCase):
+
+    def _make_request(self, headers: dict, client_host: str = "198.51.100.10"):
+        from starlette.requests import Request
+        raw_headers = [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in headers.items()]
+        scope = {
+            "type": "http",
+            "method": "GET",
+            "path": "/api/search/autocomplete",
+            "headers": raw_headers,
+            "client": (client_host, 12345),
+        }
+        return Request(scope)
+
+    def test_get_rate_limit_key_variants(self):
+        import hashlib
+        import jwt as pyjwt
+        from auth_utils import create_access_token, create_refresh_token, create_reset_password_token
+        from limiter_config import get_rate_limit_key
+        from services.stream_security import create_signed_media_token
+
+        # 1. Valid access token with uid -> user:<uid> (no raw email)
+        tok_uid = create_access_token({"sub": "alice@example.com", "uid": "user-uuid-123", "tv": 1})
+        req1 = self._make_request({"Authorization": f"Bearer {tok_uid}", "X-Forwarded-For": "203.0.113.5"})
+        self.assertEqual(get_rate_limit_key(req1), "user:user-uuid-123")
+
+        # 2. Valid access token without uid -> hashed sub (never raw email)
+        tok_no_uid = create_access_token({"sub": "bob@example.com", "tv": 1})
+        req2 = self._make_request({"Authorization": f"Bearer {tok_no_uid}", "X-Forwarded-For": "203.0.113.5"})
+        expected_hash = hashlib.sha256(b"bob@example.com").hexdigest()[:16]
+        key2 = get_rate_limit_key(req2)
+        self.assertEqual(key2, f"user:{expected_hash}")
+        self.assertNotIn("bob@example.com", key2)
+
+        # 3. Refresh / reset / Supabase / invalid tokens -> ip:<ip>
+        ref_tok = create_refresh_token("alice@example.com", 1, "jti-123")
+        rst_tok = create_reset_password_token("alice@example.com")
+        supa_tok = pyjwt.encode({"sub": "supa-123", "aud": "authenticated"}, "other-secret", algorithm="HS256")
+        for bad_tok in (ref_tok, rst_tok, supa_tok, "not-a-jwt"):
+            req = self._make_request({"Authorization": f"Bearer {bad_tok}", "X-Forwarded-For": "203.0.113.7"})
+            self.assertEqual(get_rate_limit_key(req), "ip:203.0.113.7")
+
+        # 4. Missing auth -> ip:<ip>
+        req_anon = self._make_request({"X-Forwarded-For": "203.0.113.9"})
+        self.assertEqual(get_rate_limit_key(req_anon), "ip:203.0.113.9")
+
+        # 5. Valid signed guest token + matching X-Session-ID -> guest:<sid>
+        sid = "guest_session_abc12345"
+        guest_tok = create_signed_media_token(subject=sid, purpose="guest_session", session_id=sid)
+        req_guest = self._make_request({"X-Session-ID": sid, "X-Guest-Token": guest_tok, "X-Forwarded-For": "203.0.113.9"})
+        self.assertEqual(get_rate_limit_key(req_guest), f"guest:{sid}")
+
+    def test_stacked_ip_backstop_returns_429_and_retry_after(self):
+        from auth_utils import create_access_token
+
+        prev_enabled = app.state.limiter.enabled
+        app.state.limiter.enabled = True
+        try:
+            client = TestClient(app)
+            shared_ip = f"198.51.100.{int.from_bytes(os.urandom(1), 'big') % 200 + 20}"
+            user_tokens = [
+                create_access_token({"sub": f"u{i}@example.com", "uid": f"uid-{shared_ip}-{i}", "tv": 1})
+                for i in range(10)
+            ]
+            hit_429 = None
+            # /api/search/autocomplete has 100/min per user and 400/min per IP.
+            # 10 users * 41 requests = 410 requests -> each user is at ~41 (<100), IP crosses 400.
+            for idx in range(410):
+                tok = user_tokens[idx % len(user_tokens)]
+                res = client.get(
+                    "/api/search/autocomplete?q=a",
+                    headers={"Authorization": f"Bearer {tok}", "X-Forwarded-For": shared_ip},
+                )
+                if res.status_code == 429:
+                    hit_429 = res
+                    break
+            self.assertIsNotNone(hit_429, "Expected 429 from stacked per-IP backstop across distinct users")
+            self.assertIn("retry-after", {k.lower() for k in hit_429.headers.keys()})
+        finally:
+            app.state.limiter.enabled = prev_enabled
+
+
 if __name__ == "__main__":
     unittest.main()
 

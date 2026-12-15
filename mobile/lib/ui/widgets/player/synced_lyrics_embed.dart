@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import '../../../domain/models/song.dart';
 import '../../../domain/models/lyrics_state.dart';
 import '../../../services/audio/player_handler.dart';

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../domain/models/user_playlist.dart';
 import '../../../services/storage/download_manager.dart';
 import '../../../services/storage/playlist_manager.dart';
 

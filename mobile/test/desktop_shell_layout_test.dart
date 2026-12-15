@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 import 'package:paatu_padava_mobile/ui/theme/app_theme.dart';

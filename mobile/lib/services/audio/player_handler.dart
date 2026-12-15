@@ -161,11 +161,18 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   bool _isAppInBackground = false;
   bool _isAppTaskRemoved = false;
   bool _resumeOnInterruptionEnd = false;
+  // Cancelled in _disposeAudioHandlerImpl (player_streams_ext.dart).
+  // ignore: cancel_subscriptions
   StreamSubscription? _becomingNoisySub;
+  // ignore: cancel_subscriptions
   StreamSubscription<AudioInterruptionEvent>? _interruptionSub;
+  // ignore: cancel_subscriptions
   StreamSubscription<PlayerState>? _playerStateSub;
+  // ignore: cancel_subscriptions
   StreamSubscription? _playbackEventSub;
+  // ignore: cancel_subscriptions
   StreamSubscription<Duration?>? _durationSub;
+  // ignore: cancel_subscriptions
   StreamSubscription<Duration>? _positionHubSub;
   int _playSongRequestId = 0;
   StreamController<Duration>? _throttledPositionController;

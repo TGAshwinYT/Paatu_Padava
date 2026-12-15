@@ -483,7 +483,11 @@ class RadioEngine {
   }) {
     final targetLang = (targetLanguage != null && targetLanguage.isNotEmpty)
         ? targetLanguage.toLowerCase()
-        : (seedSong.language?.toLowerCase() ?? 'tamil');
+        : (seedSong.language?.toLowerCase().trim().isNotEmpty == true
+            ? seedSong.language!.toLowerCase().trim()
+            : (SettingsManager.sameLanguageLock
+                ? LanguageDetector.inferSongLanguage(seedSong)
+                : null));
 
     final filtered = applyHardFiltering(
       seedSong: seedSong,

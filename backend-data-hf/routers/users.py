@@ -77,7 +77,7 @@ async def delete_me(
         return {"message": "Account deleted successfully"}
     except Exception as e:
         await db.rollback()
-        print(f"DELETE ERROR: {str(e)}")
+        logger.error("Account delete error for user %s: %s", user.id, e)
         raise HTTPException(status_code=500, detail="Failed to delete account")
 
 @router.get("/me/followed-artists")

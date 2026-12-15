@@ -1,3 +1,4 @@
+import logging
 from typing import List, Optional, Dict, Any
 from sqlalchemy.future import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -5,6 +6,8 @@ from sqlalchemy import func, text, delete
 import uuid
 from models import ListeningHistory, SearchHistory, SearchClickHistory
 from connection import AsyncSessionLocal
+
+logger = logging.getLogger(__name__)
 
 class HistoryRepository:
     """
@@ -25,7 +28,7 @@ class HistoryRepository:
                 await db.execute(cleanup_query, {"uid": user_id, "days": safe_days})
                 await db.commit()
         except Exception as e:
-            print(f"Background cleanup failed for user {user_id}: {e}")
+            logger.warning("Background cleanup failed for user %s: %s", user_id, e)
 
     @staticmethod
     async def record_listen(
@@ -250,5 +253,5 @@ class HistoryRepository:
             sorted_artists = sorted(freq.items(), key=lambda x: x[1], reverse=True)
             return [art for art, _ in sorted_artists[:limit]]
         except Exception as e:
-            print(f"Failed to extract top artists: {e}")
+            logger.warning("Failed to extract top artists: %s", e)
             return []

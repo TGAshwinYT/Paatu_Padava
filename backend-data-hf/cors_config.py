@@ -1,5 +1,8 @@
+import logging
 import os
 from typing import List
+
+logger = logging.getLogger(__name__)
 
 
 def get_allowed_origins() -> List[str]:
@@ -27,5 +30,11 @@ def get_allowed_origins() -> List[str]:
     frontend_url = os.getenv("FRONTEND_URL", "").strip().rstrip("/")
     if frontend_url and frontend_url != "*" and frontend_url not in origins:
         origins.append(frontend_url)
+
+    if is_prod and not origins:
+        logger.warning(
+            "[CORS] ENV=production is active but ALLOWED_ORIGINS/FRONTEND_URL is empty; "
+            "cross-origin browser requests will be blocked."
+        )
 
     return origins

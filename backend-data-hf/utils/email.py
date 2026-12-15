@@ -1,5 +1,16 @@
+import logging
 import os
 import httpx
+
+logger = logging.getLogger(__name__)
+
+
+def _mask_email(email: str) -> str:
+    local, sep, domain = email.partition("@")
+    if not sep or not local:
+        return "***"
+    return f"{local[0]}***@{domain}"
+
 
 def send_password_reset_email(to_email: str, otp: str) -> bool:
     """
@@ -9,7 +20,7 @@ def send_password_reset_email(to_email: str, otp: str) -> bool:
     webhook_url = os.getenv("GOOGLE_SCRIPT_URL")
 
     if not webhook_url:
-        print("Error: GOOGLE_SCRIPT_URL environment variable is not set.")
+        logger.error("GOOGLE_SCRIPT_URL environment variable is not set.")
         return False
 
     try:
@@ -25,15 +36,15 @@ def send_password_reset_email(to_email: str, otp: str) -> bool:
         if response.status_code == 200:
             result = response.json()
             if result.get("status") == "success":
-                print(f"Success: Password reset email sent via Webhook to {to_email}")
+                logger.info("Password reset email sent via Webhook to %s", _mask_email(to_email))
                 return True
             else:
-                print(f"Webhook error: {result.get('message', 'Unknown error')}")
+                logger.warning("Webhook email error: %s", result.get("message", "Unknown error"))
         else:
-            print(f"Server error: Received status code {response.status_code}")
+            logger.warning("Webhook email server error: status=%s", response.status_code)
             
         return False
         
     except Exception as e:
-        print(f"Exception while sending email via Webhook: {str(e)}")
+        logger.error("Exception while sending email via Webhook: %s", e)
         return False

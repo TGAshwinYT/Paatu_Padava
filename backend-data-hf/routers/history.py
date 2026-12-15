@@ -1,3 +1,4 @@
+import logging
 import uuid
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +19,7 @@ class HistoryCreate(BaseModel):
     language: Optional[str] = None
     query: Optional[str] = Field(default=None, max_length=200)
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/history", tags=["history"])
 
 async def run_history_cleanup(user_id: str):
@@ -56,7 +58,7 @@ async def add_listen_history(
         return {"message": f"{msg} (Cleanup scheduled)"}
     except Exception as e:
         await db.rollback()
-        print(f"History Error: {e}")
+        logger.error("History Error: %s", e)
         raise HTTPException(status_code=500, detail="Failed to track history")
 
 @router.post("/search")
@@ -103,7 +105,7 @@ async def delete_history_item(
         return {"message": "Item removed from history"}
     except Exception as e:
         await db.rollback()
-        print(f"Delete Error: {e}")
+        logger.error("History Delete Error: %s", e)
         raise HTTPException(status_code=500, detail="Failed to delete history item")
 
 @router.delete("/date/{date_string}")

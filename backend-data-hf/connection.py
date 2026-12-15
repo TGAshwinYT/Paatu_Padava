@@ -1,3 +1,4 @@
+import logging
 import os
 from dotenv import load_dotenv
 from upstash_redis.asyncio import Redis as UpstashRedis
@@ -6,13 +7,14 @@ from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sess
 from sqlalchemy.orm import DeclarativeBase
 
 load_dotenv()
+logger = logging.getLogger(__name__)
 
 # Redis Setup (REST API for Firewall Bypass)
 REDIS_REST_URL = os.getenv("UPSTASH_REDIS_REST_URL", "")
 REDIS_REST_TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN", "")
 
 if not REDIS_REST_URL or not REDIS_REST_TOKEN:
-    print("WARNING: UPSTASH_REDIS_REST credentials not found in environment variables!")
+    logger.warning("UPSTASH_REDIS_REST credentials not found in environment variables.")
 
 
 class DummyRedis:
@@ -63,22 +65,18 @@ async def get_redis():
 async def check_redis_connection():
     """Verify Redis connectivity"""
     if not REDIS_REST_URL or not REDIS_REST_TOKEN:
-        print("[*] Redis: Not configured (UPSTASH_REDIS_REST credentials missing), skipping connection test.")
+        logger.info("Redis not configured (UPSTASH_REDIS_REST credentials missing), skipping check.")
         return False
     try:
-        # Diagnostic: Log the host to help identify network blocks
-        display_url = REDIS_REST_URL
-        print(f"[*] Attempting to connect to Redis REST URL: {display_url}")
-        
-        # Consuming the async generator
+        logger.debug("Checking Redis REST connection: %s", REDIS_REST_URL)
         async for client in get_redis():
             await client.ping()
-            print("[SUCCESS] Redis (REST): Connected!")
+            logger.info("Redis (REST) connected.")
             return True
     except Exception as e:
-        print(f"[ERROR] Redis: Connection failed: {str(e)}")
+        logger.error("Redis connection failed: %s", e)
         if "10061" in str(e):
-            print("[TIP] 'Errno 10061' usually means port 6379 is blocked by your firewall/network OR the port in your dashboard is different. Please verify the port on Upstash!")
+            logger.warning("Port 6379 may be blocked; verify Upstash REST endpoint configuration.")
         return False
 
 import ssl
@@ -92,11 +90,11 @@ if DB_URL_RAW:
         parsed = urlparse(DB_URL_RAW)
         safe_host = parsed.hostname or "unknown"
         safe_db = parsed.path.lstrip('/') or "unknown"
-        print(f"[*] PostgreSQL target configured: host={safe_host}, database={safe_db}")
+        logger.info("PostgreSQL target configured: host=%s, database=%s", safe_host, safe_db)
     except Exception:
-        print("[*] PostgreSQL DATABASE_URL is configured.")
+        logger.info("PostgreSQL DATABASE_URL is configured.")
 else:
-    print("[ERROR] DATABASE_URL is missing or empty!")
+    logger.error("DATABASE_URL is missing or empty!")
 
 DB_URL = DB_URL_RAW.replace("postgresql://", "postgresql+asyncpg://")
 
@@ -112,8 +110,7 @@ else:
 
 # 2. Inject the custom context into the engine
 if not DB_URL or DB_URL == "postgresql+asyncpg://":
-    print("[ERROR] DATABASE_URL is missing or empty!")
-    print("[INFO] Please add DATABASE_URL (along with Redis credentials) to your environment.")
+    logger.error("DATABASE_URL is missing or empty; DB-dependent routes will fail until configured.")
     # Provide a placeholder to prevent immediate SQLAlchemy crash, 
     # but the app will still fail gracefully during check_db_connection
     DB_URL = "postgresql+asyncpg://missing_db_url_check_hf_secrets"
@@ -157,8 +154,8 @@ async def check_db_connection():
         async with engine.connect() as conn:
             # Task 2 Fix: Wrap raw SQL in text() for SQLAlchemy 2.0 compatibility
             await conn.execute(text("SELECT 1"))
-            print("[SUCCESS] Supabase/Postgres: Connected!")
+            logger.info("PostgreSQL connection healthy.")
         return True
     except Exception as e:
-        print(f"[ERROR] Supabase/Postgres: Connection failed: {e}")
+        logger.error("PostgreSQL connection failed: %s", e)
         return False

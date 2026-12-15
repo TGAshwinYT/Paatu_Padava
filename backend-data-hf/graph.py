@@ -1,5 +1,8 @@
+import logging
 from collections import deque
 from typing import List, Dict, Any, Set
+
+logger = logging.getLogger(__name__)
 
 class MusicGraph:
     """
@@ -62,9 +65,8 @@ class MusicGraph:
                         song_lang = str(song_data.get('language', '')).lower().strip()
                         target_lang = str(current_language).lower().strip() if current_language else None
                         
-                        # X-Ray Debugging Log
                         if target_lang:
-                            print(f"[GRAPH DEBUG] Checking '{song_data.get('name', 'Unknown')}': Expected '{target_lang}', Found '{song_lang}'")
+                            logger.debug("[GRAPH DEBUG] Checking '%s': expected='%s', found='%s'", song_data.get('name', 'Unknown'), target_lang, song_lang)
 
                         # Language-aware filtering
                         if target_lang and song_lang != target_lang:

@@ -471,6 +471,138 @@ class TestAuthAndRateLimitHardening(_SecurityTestBase):
         finally:
             app.dependency_overrides.clear()
 
+    def test_liveness_and_readiness_endpoints(self):
+        client = TestClient(app)
+        live = client.get("/api/health")
+        self.assertEqual(live.status_code, 200)
+        self.assertEqual(live.json()["status"], "ok")
+
+        with patch("main.check_db_connection", AsyncMock(return_value=True)), \
+             patch("main.check_redis_connection", AsyncMock(return_value=True)):
+            ready_ok = client.get("/api/ready")
+            self.assertEqual(ready_ok.status_code, 200)
+            self.assertEqual(ready_ok.json()["status"], "ok")
+
+        with patch("main.check_db_connection", AsyncMock(return_value=False)), \
+             patch("main.check_redis_connection", AsyncMock(return_value=True)):
+            ready_down = client.get("/api/ready")
+            self.assertEqual(ready_down.status_code, 503)
+            self.assertEqual(ready_down.json()["status"], "degraded")
+
+    def test_production_cors_excludes_localhost(self):
+        from cors_config import get_allowed_origins
+
+        with patch.dict(
+            os.environ,
+            {
+                "ENV": "production",
+                "ALLOWED_ORIGINS": "https://paatupadava.vercel.app/",
+                "FRONTEND_URL": "",
+            },
+            clear=False,
+        ):
+            origins = get_allowed_origins()
+            self.assertEqual(origins, ["https://paatupadava.vercel.app"])
+            self.assertFalse(any("localhost" in o or "127.0.0.1" in o for o in origins))
+
+    def test_uvicorn_access_filter_strips_query_strings(self):
+        import logging
+        from main import _RedactAccessQueryFilter
+
+        flt = _RedactAccessQueryFilter()
+        rec = logging.LogRecord(
+            name="uvicorn.access",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=1,
+            msg='%s - "%s %s HTTP/%s" %d',
+            args=("127.0.0.1:1234", "GET", "/api/music/stream/abc?st=secret_token&sig=xyz", "1.1", 200),
+            exc_info=None,
+        )
+        self.assertTrue(flt.filter(rec))
+        self.assertEqual(rec.args[2], "/api/music/stream/abc")
+        formatted = rec.getMessage()
+        self.assertNotIn("secret_token", formatted)
+
+    def test_sentry_scrubbers_and_email_masking(self):
+        from main import _sentry_before_send, _sentry_before_breadcrumb
+        from utils.email import _mask_email
+
+        self.assertEqual(_mask_email("ashwin@example.com"), "a***@example.com")
+        self.assertEqual(_mask_email("invalid"), "***")
+
+        event = {
+            "request": {
+                "url": "https://tgashwinyt-paatu-padava.hf.space/api/music/stream/123?st=secret&sid=456",
+                "query_string": "st=secret&sid=456",
+                "headers": {
+                    "Authorization": "Bearer super_secret_jwt",
+                    "Cookie": "session=abc",
+                    "Accept": "application/json",
+                },
+            }
+        }
+        scrubbed_event = _sentry_before_send(event, {})
+        self.assertEqual(
+            scrubbed_event["request"]["url"],
+            "https://tgashwinyt-paatu-padava.hf.space/api/music/stream/123",
+        )
+        self.assertNotIn("query_string", scrubbed_event["request"])
+        self.assertEqual(scrubbed_event["request"]["headers"]["Authorization"], "[Filtered]")
+        self.assertEqual(scrubbed_event["request"]["headers"]["Cookie"], "[Filtered]")
+        self.assertEqual(scrubbed_event["request"]["headers"]["Accept"], "application/json")
+
+        crumb = {
+            "category": "httpx",
+            "data": {
+                "url": "https://api.example.com/v1/track?api_key=leak123",
+                "http.url": "https://api.example.com/v1/track?token=leak456#frag",
+                "http.query": "api_key=leak123",
+                "http.fragment": "frag",
+                "query_string": "api_key=leak123",
+                "http.method": "GET",
+            },
+        }
+        scrubbed_crumb = _sentry_before_breadcrumb(crumb, {})
+        self.assertEqual(scrubbed_crumb["data"]["url"], "https://api.example.com/v1/track")
+        self.assertEqual(scrubbed_crumb["data"]["http.url"], "https://api.example.com/v1/track")
+        self.assertNotIn("http.query", scrubbed_crumb["data"])
+        self.assertNotIn("http.fragment", scrubbed_crumb["data"])
+        self.assertNotIn("query_string", scrubbed_crumb["data"])
+        self.assertEqual(scrubbed_crumb["data"]["http.method"], "GET")
+
+    def test_real_sentry_httpx_breadcrumb_scrubs_query_and_fragment(self):
+        import httpx
+        import sentry_sdk
+        from sentry_sdk.integrations.httpx import HttpxIntegration
+        from main import _build_sentry_init_kwargs, _sentry_before_breadcrumb
+
+        captured = []
+
+        def _capture_crumb(crumb, hint):
+            scrubbed = _sentry_before_breadcrumb(crumb, hint)
+            captured.append(scrubbed)
+            return scrubbed
+
+        init_kwargs = _build_sentry_init_kwargs("")
+        init_kwargs["before_breadcrumb"] = _capture_crumb
+        init_kwargs["integrations"] = [HttpxIntegration()]
+
+        transport = httpx.MockTransport(lambda req: httpx.Response(200, json={"ok": True}))
+        client = sentry_sdk.Client(**init_kwargs)
+        with sentry_sdk.new_scope() as scope:
+            scope.set_client(client)
+            with httpx.Client(transport=transport) as http_client:
+                http_client.get("https://api.example.com/music/stream?st=supersecret&sig=123#frag")
+
+        self.assertTrue(captured, "Expected at least one httpx breadcrumb")
+        data = captured[-1].get("data", {})
+        joined = repr(data)
+        self.assertNotIn("supersecret", joined)
+        self.assertNotIn("sig=123", joined)
+        self.assertNotIn("http.query", data)
+        self.assertNotIn("http.fragment", data)
+
 
 if __name__ == "__main__":
     unittest.main()

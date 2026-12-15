@@ -1,7 +1,10 @@
+import logging
 import syncedlyrics
 import asyncio
 import httpx
 from typing import Optional, Dict, List
+
+logger = logging.getLogger(__name__)
 
 async def get_synced_lyrics(song_name: str, artist: str) -> Optional[str]:
     """
@@ -14,7 +17,7 @@ async def get_synced_lyrics(song_name: str, artist: str) -> Optional[str]:
         lrc_content = await loop.run_in_executor(None, syncedlyrics.search, query)
         return lrc_content
     except Exception as e:
-        print(f"Error fetching synced lyrics for {query}: {str(e)}")
+        logger.warning("Error fetching synced lyrics for %s: %s", query, e)
         return None
 
 async def get_lrclib_lyrics(title: str, artist: str) -> Dict:
@@ -39,7 +42,7 @@ async def get_lrclib_lyrics(title: str, artist: str) -> Dict:
                     elif plain:
                         return {"syncedLyrics": None, "plainLyrics": plain}
         except Exception as e:
-            print(f"LRCLIB Search Error: {e}")
+            logger.warning("LRCLIB Search Error: %s", e)
             
     return {"syncedLyrics": None, "plainLyrics": "Lyrics not available for this track."}
 
@@ -76,7 +79,7 @@ async def search_tracks_by_lyrics(query: str, limit: int = 3) -> List[Dict[str, 
                     break
             return hits
         except Exception as e:
-            print(f"LRCLIB Lyric-to-Song Search Error: {e}")
+            logger.warning("LRCLIB Lyric-to-Song Search Error: %s", e)
             return []
 
 async def get_synced_lyrics_lrclib(title: Optional[str] = None, artist: Optional[str] = None, duration: int = 0) -> Dict:
@@ -102,7 +105,7 @@ async def get_synced_lyrics_lrclib(title: Optional[str] = None, artist: Optional
             # Fallback for any other status (404, 500, etc)
             return await get_lrclib_lyrics(title, artist)
         except Exception as e:
-            print(f"LRCLIB Get Error: {e}")
+            logger.warning("LRCLIB Get Error: %s", e)
             return await get_lrclib_lyrics(title, artist)
     
     # Should not be reachable given the returns above, but for safety:

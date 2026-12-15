@@ -53,6 +53,59 @@ jobs:
         run: |
           python -m unittest discover -s tests
 
+  docker-smoke-test:
+    name: Docker Smoke Test (Dockerfile /api/health)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Production Container
+        run: docker build -t paatu-backend-smoke:ci .
+
+      - name: Boot Container & Poll /api/health (up to 90s)
+        run: |
+          CONTAINER_ID=$(docker run -d -p 7860:7860 \
+            -e JWT_SECRET="ci_testing_jwt_secret_minimum_32_characters_long" \
+            -e SUPABASE_JWT_SECRET="ci_testing_supabase_jwt_secret_minimum_32_characters" \
+            -e DATABASE_URL="postgresql://mock_user:mock_pass@localhost:5432/mock_db" \
+            -e SAAVN_API_URL="https://saavn.sumit.co/api" \
+            -e ALLOWED_ORIGINS="https://paatupadava.vercel.app" \
+            -e FRONTEND_URL="https://paatupadava.vercel.app" \
+            paatu-backend-smoke:ci)
+
+          cleanup() {
+            echo "--- Container logs ---"
+            docker logs "$CONTAINER_ID" || true
+            docker rm -f "$CONTAINER_ID" >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+
+          READY=0
+          for i in $(seq 1 45); do
+            STATUS=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:7860/api/health || echo "000")
+            if [ "$STATUS" = "200" ]; then
+              echo "Container healthy on attempt $i"
+              READY=1
+              break
+            fi
+            RUNNING=$(docker inspect -f '{{.State.Running}}' "$CONTAINER_ID" || echo "false")
+            if [ "$RUNNING" != "true" ]; then
+              echo "::error::Container exited prematurely!"
+              exit 1
+            fi
+            sleep 2
+          done
+
+          if [ "$READY" -ne 1 ]; then
+            echo "::error::Timed out waiting 90s for /api/health"
+            exit 1
+          fi
+
+          if docker logs "$CONTAINER_ID" 2>&1 | grep -q "Traceback (most recent call last)"; then
+            echo "::error::Python Traceback detected in container logs!"
+            exit 1
+          fi
+
   frontend-build:
     name: Frontend Build (React 19 / Vite + WASM)
     runs-on: ubuntu-latest

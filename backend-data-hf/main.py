@@ -2,10 +2,108 @@ import uvicorn
 import asyncio
 import logging
 import os
+import re
 import socket
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit, urlunsplit
 from dotenv import load_dotenv
-load_dotenv() # Load env vars before importing routers
+load_dotenv()  # Load env vars before configuring logging/routers
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+)
+for _noisy_logger in ("httpx", "httpx2", "httpcore", "httpcore2", "urllib3", "yt_dlp"):
+    logging.getLogger(_noisy_logger).setLevel(logging.WARNING)
+
+
+class _RedactAccessQueryFilter(logging.Filter):
+    """Strips query strings from uvicorn.access log paths so signed URLs/tokens are never logged."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if isinstance(record.args, tuple) and len(record.args) >= 3 and isinstance(record.args[2], str):
+            path = record.args[2]
+            q_idx = path.find("?")
+            if q_idx != -1:
+                args = list(record.args)
+                args[2] = path[:q_idx]
+                record.args = tuple(args)
+        elif isinstance(record.msg, str) and "?" in record.msg:
+            record.msg = re.sub(r"\?[^\s\"']+", "", record.msg)
+        return True
+
+
+logging.getLogger("uvicorn.access").addFilter(_RedactAccessQueryFilter())
+
+
+def _strip_url_query(url_val: str) -> str:
+    try:
+        parts = urlsplit(url_val)
+        return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))
+    except Exception:
+        return url_val.split("?", 1)[0].split("#", 1)[0]
+
+
+def _sentry_before_send(event: dict, hint: dict) -> dict:
+    req = event.get("request")
+    if isinstance(req, dict):
+        req.pop("query_string", None)
+        if isinstance(req.get("url"), str):
+            req["url"] = _strip_url_query(req["url"])
+        headers = req.get("headers")
+        if isinstance(headers, dict):
+            for sensitive in ("authorization", "cookie", "set-cookie", "x-api-key", "x-guest-token"):
+                for k in list(headers.keys()):
+                    if k.lower() == sensitive:
+                        headers[k] = "[Filtered]"
+    return event
+
+
+def _sentry_before_breadcrumb(crumb: dict, hint: dict) -> dict:
+    data = crumb.get("data")
+    if isinstance(data, dict):
+        for q_key in ("http.query", "query_string", "http.fragment", "fragment"):
+            data.pop(q_key, None)
+        for url_key in ("url", "http.url"):
+            if isinstance(data.get(url_key), str):
+                data[url_key] = _strip_url_query(data[url_key])
+    return crumb
+
+
+def _build_sentry_init_kwargs(dsn: str) -> dict:
+    """Builds sentry_sdk.init options compatible with both sentry-sdk v2 and v3."""
+    import sentry_sdk.consts as sentry_consts
+
+    opts = {
+        "dsn": dsn,
+        "max_request_body_size": "never",
+        "traces_sample_rate": 0.05,
+        "before_send": _sentry_before_send,
+        "before_breadcrumb": _sentry_before_breadcrumb,
+    }
+    if "data_collection" in sentry_consts.DEFAULT_OPTIONS:
+        opts["data_collection"] = {
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "url_query_params": {"mode": "off"},
+            "http_bodies": [],
+            "stack_frame_variables": False,
+        }
+    else:
+        opts["send_default_pii"] = False
+        opts["include_local_variables"] = False
+    return opts
+
+
+_sentry_dsn = os.getenv("SENTRY_DSN", "").strip()
+if _sentry_dsn:
+    try:
+        import sentry_sdk
+
+        sentry_sdk.init(**_build_sentry_init_kwargs(_sentry_dsn))
+    except ImportError:
+        logging.getLogger(__name__).warning("[SENTRY] SENTRY_DSN set but sentry-sdk is not installed.")
+
 from typing import Optional
 from fastapi import FastAPI, Depends, HTTPException, Request, Query, Header
 from fastapi.responses import JSONResponse
@@ -65,9 +163,9 @@ async def populate_artist_trie():
             for a in liked_res.scalars().all():
                 if a and len(a.strip()) > 1:
                     artist_trie.insert(a.strip())
-        print(f"[TRIE] Artist autocomplete trie populated successfully ({len(curated)} curated + DB entries)!")
+        logger.info("[TRIE] Artist autocomplete trie populated (%d curated + DB entries).", len(curated))
     except Exception as e:
-        print(f"[TRIE] Curated artists populated, DB supplement deferred: {e}")
+        logger.warning("[TRIE] Curated artists populated, DB supplement deferred: %s", e)
 
 # Ensure tables are created (Simple approach for development)
 async def create_tables():
@@ -77,7 +175,7 @@ async def create_tables():
             # We must alter hashed_password to drop NOT NULL if it existed
             await conn.execute(text("ALTER TABLE users ALTER COLUMN hashed_password DROP NOT NULL"))
         except Exception as e:
-            print(f"Migration Note (hashed_password): {e}")
+            logger.debug("Migration Note (hashed_password): %s", e)
 
         try:
             await conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS google_id TEXT UNIQUE"))
@@ -118,19 +216,19 @@ async def create_tables():
             """))
             await conn.execute(text("ALTER TABLE search_click_history ADD COLUMN IF NOT EXISTS language TEXT"))
         except Exception as e:
-            print(f"Migration Note: {e}")
+            logger.debug("Migration Note: %s", e)
 
 async def load_initial_graph_data():
     """
     Background task to populate the recommendation graph without blocking startup.
     """
-    print("[INIT] Populating Music Recommendation Graph in background...")
+    logger.info("[INIT] Populating Music Recommendation Graph in background...")
     # Map for connections
     song_ids = []
     total_added = 0
     
     try:
-        print("[GRAPH] Loading trending songs from YouTube Charts")
+        logger.info("[GRAPH] Loading trending songs from YouTube Charts")
         # Fetch trending data from YouTube
         trending_songs = await get_trending_youtube('ZZ') # 'ZZ' for global
         
@@ -154,9 +252,9 @@ async def load_initial_graph_data():
                 recommendation_graph.add_connection(limit_ids[i], limit_ids[j])
                 
     except Exception as e:
-        print(f"[WARNING] Could not pre-load graph data from YouTube: {e}")
+        logger.warning("[GRAPH] Could not pre-load graph data from YouTube: %s", e)
 
-    print(f"[GRAPH] Successfully pre-loaded {total_added} songs into the recommendation engine!")
+    logger.info("[GRAPH] Pre-loaded %d songs into the recommendation engine.", total_added)
 
 async def recommender_background_worker():
     """
@@ -166,17 +264,17 @@ async def recommender_background_worker():
     await asyncio.sleep(2) # Give DB connections a moment to settle
     while True:
         try:
-            print("[RECOMMENDER] Rebuilding personal recommender model in background...")
+            logger.info("[RECOMMENDER] Rebuilding personal recommender model in background...")
             async with AsyncSessionLocal() as session:
                 await personal_recommender.rebuild(session)
         except Exception as e:
-            print(f"[RECOMMENDER] Background rebuild error: {e}")
+            logger.warning("[RECOMMENDER] Background rebuild error: %s", e)
         await asyncio.sleep(1200)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup logic
-    print("[INIT] Starting Paatu Padava Backend Lifespan...")
+    logger.info("[INIT] Starting Paatu Padava Backend Lifespan...")
     
     # 0. Diagnostic DNS Check (Derived dynamically from DATABASE_URL / DB_HOST)
     db_raw = os.getenv("DATABASE_URL", "")
@@ -191,9 +289,9 @@ async def lifespan(app: FastAPI):
 
     try:
         socket.gethostbyname(target_host)
-        print(f"[DNS] {target_host} resolved successfully.")
+        logger.info("[DNS] %s resolved successfully.", target_host)
     except socket.gaierror:
-        print(f"[CRITICAL] DNS Resolution failed for {target_host}.")
+        logger.error("[CRITICAL] DNS Resolution failed for %s.", target_host)
 
     # 1. Database & Tables
     try:
@@ -201,38 +299,31 @@ async def lifespan(app: FastAPI):
         await check_db_connection()
     except Exception as e:
         err_msg = str(e)
-        print(f"[CRITICAL ERROR] Database initialization failed: {err_msg}")
+        logger.error("[CRITICAL ERROR] Database initialization failed: %s", err_msg)
         if "tenant" in err_msg.lower() or "not found" in err_msg.lower():
-            print("\n" + "="*70)
-            print(" [SUPABASE NOTICE] Tenant/User Not Found")
-            print(" Your Supabase project is currently PAUSED (standard after 7 days of inactivity)")
-            print(" or the project reference in DATABASE_URL has changed.")
-            print(" -> To restore: Visit https://supabase.com/dashboard and click 'Restore Project'.")
-            print(" -> The app will continue running with offline/cold-start search & streaming.")
-            print("="*70 + "\n")
+            logger.warning("[SUPABASE NOTICE] Tenant/User Not Found — Supabase project may be PAUSED; running with offline/cold-start fallback.")
         else:
-            print("[TIP] The server will continue to start, but DB-dependent features will fail.")
+            logger.warning("[TIP] Server continuing startup, but DB-dependent features will fail.")
 
     await check_redis_connection()
     
     # 2. Redis Cache Initialization (fastapi-cache2)
     redis_url = os.getenv("REDIS_URL", "")
     if redis_url:
-        print(f"[INIT] Testing Redis Cache URL: {redis_url.split('@')[-1]}")
+        logger.info("[INIT] Testing Redis Cache URL: %s", redis_url.split("@")[-1])
         try:
             redis = aioredis.from_url(redis_url, socket_connect_timeout=2)
             await redis.ping()
             FastAPICache.init(RedisBackend(redis), prefix="paatu-cache")
-            print("[SUCCESS] FastAPICache initialized with Redis!")
+            logger.info("[SUCCESS] FastAPICache initialized with Redis.")
         except Exception as e:
-            print(f"[WARNING] Redis connection test failed ({e}), falling back to InMemoryBackend...")
+            logger.warning("[WARNING] Redis connection test failed (%s), falling back to InMemoryBackend.", e)
             from fastapi_cache.backends.inmemory import InMemoryBackend
             FastAPICache.init(InMemoryBackend(), prefix="paatu-cache")
-            print("[FALLBACK] FastAPICache initialized with InMemoryBackend!")
     else:
         from fastapi_cache.backends.inmemory import InMemoryBackend
         FastAPICache.init(InMemoryBackend(), prefix="paatu-cache")
-        print("[INIT] FastAPICache initialized with InMemoryBackend (REDIS_URL not configured).")
+        logger.info("[INIT] FastAPICache initialized with InMemoryBackend (REDIS_URL not configured).")
     
     # 3. Populate Autocomplete Trie (curated regional artists + database history)
     await populate_artist_trie()
@@ -245,7 +336,7 @@ async def lifespan(app: FastAPI):
     
     yield
     # Shutdown logic
-    print("[INIT] Shutting down Paatu Padava Backend...")
+    logger.info("[INIT] Shutting down Paatu Padava Backend...")
 
 _is_prod = os.getenv("ENV", os.getenv("ENVIRONMENT", "")).lower() == "production"
 app = FastAPI(
@@ -348,11 +439,18 @@ async def music_search_alias(
 
 @app.get("/api/health")
 async def health_check():
+    """Zero-I/O liveness probe for container HEALTHCHECK and uptime pingers."""
+    return {"status": "ok", "message": "Backend is awake!"}
+
+
+@app.get("/api/ready")
+@limiter.limit("12/minute")
+async def readiness_check(request: Request):
+    """Rate-limited readiness probe verifying PostgreSQL and Redis connectivity."""
     db_ok = await check_db_connection()
     redis_ok = await check_redis_connection()
     payload = {
         "status": "ok" if db_ok else "degraded",
-        "message": "Backend is awake!",
         "db": "ok" if db_ok else "unavailable",
         "redis": "ok" if redis_ok else "unavailable",
     }

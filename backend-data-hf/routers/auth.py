@@ -18,11 +18,14 @@ from email_utils import send_verification_email
 from utils.email import send_password_reset_email
 from limiter_config import limiter
 from utils.location import SUPPORTED_LANGUAGES
+import logging
 import uuid
 import random
 import time
 import json
 import secrets
+
+logger = logging.getLogger(__name__)
 import logging
 from typing import Annotated, Dict, Any, List, Optional
 from pydantic import BaseModel, EmailStr, StringConstraints, field_validator
@@ -623,7 +626,7 @@ async def get_user_artists_details(user: User = Depends(get_current_user), db: A
                         "image": best_match.get("image") or ""
                     }
             except Exception as inner_e:
-                print(f"Warning: Failed to fetch info for artist {name}: {inner_e}")
+                logger.warning("Failed to fetch info for artist %s: %s", name, inner_e)
             
             # Fallback for individual artist failures
             return {"id": name, "name": name, "image": ""}

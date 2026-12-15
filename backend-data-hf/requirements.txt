@@ -20,3 +20,4 @@ jinja2>=3.1.2
 slowapi>=0.1.9
 ytmusicapi>=1.5.0
 yt-dlp==2025.10.22
+sentry-sdk>=2.0.0

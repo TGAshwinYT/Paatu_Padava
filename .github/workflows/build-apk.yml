@@ -23,7 +23,7 @@ jobs:
           PRIVATE_TOKEN: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
         run: |
           if [ -z "$PRIVATE_TOKEN" ]; then
-            echo "::error::PRIVATE_RELEASES_TOKEN secret is missing! Create a private repo (e.g. TGAshwinYT/Paatu_Padava_Builds) and add a fine-grained PAT with Contents Read/Write as PRIVATE_RELEASES_TOKEN."
+            echo "::error::PRIVATE_RELEASES_TOKEN secret is missing! Create a private repo (e.g. TGAshwinYT/Paatu_Padava_Build) and add a fine-grained PAT with Contents Read/Write as PRIVATE_RELEASES_TOKEN."
             exit 1
           fi
           if [[ "${{ github.ref }}" == refs/tags/* ]]; then
@@ -32,12 +32,12 @@ jobs:
             TAG="build-${{ github.run_number }}"
           fi
           echo "tag=$TAG" >> $GITHUB_OUTPUT
-          echo "Target private repo: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Builds' }} @ $TAG"
+          echo "Target private repo: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Build' }} @ $TAG"
 
       - name: Create Private Release
         uses: softprops/action-gh-release@v2
         with:
-          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Builds' }}
+          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Build' }}
           token: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
           tag_name: ${{ steps.meta.outputs.tag }}
           name: "Paatu Padava ${{ steps.meta.outputs.tag }}"
@@ -205,7 +205,7 @@ jobs:
       - name: Upload APKs to Private Repo Release
         uses: softprops/action-gh-release@v2
         with:
-          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Builds' }}
+          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Build' }}
           token: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
           tag_name: ${{ needs.prepare-private-release.outputs.tag }}
           files: |
@@ -330,7 +330,7 @@ jobs:
       - name: Upload iOS Builds to Private Repo Release
         uses: softprops/action-gh-release@v2
         with:
-          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Builds' }}
+          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Build' }}
           token: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
           tag_name: ${{ needs.prepare-private-release.outputs.tag }}
           files: |
@@ -404,7 +404,7 @@ jobs:
       - name: Upload Windows Bundle to Private Repo Release
         uses: softprops/action-gh-release@v2
         with:
-          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Builds' }}
+          repository: ${{ vars.PRIVATE_RELEASES_REPO || 'TGAshwinYT/Paatu_Padava_Build' }}
           token: ${{ secrets.PRIVATE_RELEASES_TOKEN }}
           tag_name: ${{ needs.prepare-private-release.outputs.tag }}
           files: |

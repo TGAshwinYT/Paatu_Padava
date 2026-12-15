@@ -25,6 +25,14 @@
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https://*.saavncdn.com https://*.googlevideo.com https://*.audius.co https://*; connect-src 'self' https://*.supabase.co https://*.hf.space https://*.saavncdn.com https://*.googlevideo.com https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+        },
+        {
+          "key": "Reporting-Endpoints",
+          "value": "csp-endpoint=\"https://tgashwinyt-paatu-padava.hf.space/api/csp-report\""
+        },
+        {
+          "key": "Content-Security-Policy-Report-Only",
+          "value": "default-src 'self'; script-src 'self' https://accounts.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https://*.saavncdn.com https://*.ytimg.com https://i.ytimg.com https://*.googleusercontent.com https://*.scdn.co https://*.spotifycdn.com https://images.unsplash.com https://ui-avatars.com; media-src 'self' blob: https://tgashwinyt-paatu-padava.hf.space https://*.saavncdn.com https://*.googlevideo.com https://*.audius.co https://cdn.pixabay.com; connect-src 'self' https://tgashwinyt-paatu-padava.hf.space https://*.saavncdn.com https://*.googlevideo.com https://accounts.google.com https://api.spotify.com; frame-src https://accounts.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; report-uri https://tgashwinyt-paatu-padava.hf.space/api/csp-report; report-to csp-endpoint"
         }
       ]
     },

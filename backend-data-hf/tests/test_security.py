@@ -686,6 +686,72 @@ class TestRateLimiting(unittest.TestCase):
             app.state.limiter.enabled = prev_enabled
 
 
+class TestCspReportEndpoint(_SecurityTestBase):
+
+    def test_legacy_csp_report_sanitizes_queries_and_newlines(self):
+        import json
+        payload = json.dumps({
+            "csp-report": {
+                "violated-directive": "script-src\nFAKE LOG",
+                "blocked-uri": "https://evil.example.com/script.js?token=secret123#frag",
+                "document-uri": "https://paatupadava.vercel.app/login?code=oauth_secret",
+            }
+        })
+        with self.assertLogs("routers.utils", level="WARNING") as cm:
+            res = self.client.post(
+                "/api/csp-report",
+                content=payload,
+                headers={"Content-Type": "application/csp-report"},
+            )
+        self.assertEqual(res.status_code, 204)
+        joined = "\n".join(cm.output)
+        self.assertIn("script-src\\nFAKE LOG", joined)
+        self.assertIn("https://evil.example.com/script.js", joined)
+        self.assertNotIn("secret123", joined)
+        self.assertNotIn("oauth_secret", joined)
+
+    def test_reporting_api_json_array_and_extension_filtering(self):
+        import json
+        payload = json.dumps([
+            {
+                "type": "csp-violation",
+                "body": {
+                    "effectiveDirective": "img-src",
+                    "blockedURL": "chrome-extension://abcdef/icon.png",
+                    "documentURL": "https://paatupadava.vercel.app/",
+                },
+            },
+            {
+                "type": "csp-violation",
+                "body": {
+                    "effectiveDirective": "media-src",
+                    "blockedURL": "https://dn1.audius.example/stream/123?sig=leak",
+                    "documentURL": "https://paatupadava.vercel.app/home?tab=1",
+                },
+            },
+        ])
+        with self.assertLogs("routers.utils", level="WARNING") as cm:
+            res = self.client.post(
+                "/api/csp-report",
+                content=payload,
+                headers={"Content-Type": "application/reports+json"},
+            )
+        self.assertEqual(res.status_code, 204)
+        joined = "\n".join(cm.output)
+        self.assertNotIn("chrome-extension://", joined)
+        self.assertIn("https://dn1.audius.example/stream/123", joined)
+        self.assertNotIn("sig=leak", joined)
+
+    def test_csp_report_rejects_oversized_payload(self):
+        oversized = b"{" + b"a" * 9000 + b"}"
+        res = self.client.post(
+            "/api/csp-report",
+            content=oversized,
+            headers={"Content-Type": "application/json"},
+        )
+        self.assertEqual(res.status_code, 413)
+
+
 if __name__ == "__main__":
     unittest.main()
 

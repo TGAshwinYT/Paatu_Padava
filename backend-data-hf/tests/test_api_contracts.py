@@ -43,6 +43,7 @@ class TestBackendAPIContracts(unittest.TestCase):
         """Verify baseline utility endpoints exist."""
         self.assertIn("/api/health", self.route_paths)
         self.assertIn("/api/ready", self.route_paths)
+        self.assertIn("/api/csp-report", self.route_paths)
         self.assertIn("/api/search/autocomplete", self.route_paths)
         self.assertIn("/", self.route_paths)
 

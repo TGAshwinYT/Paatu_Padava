@@ -1,0 +1,3 @@
+# Temporary vulnerability allowlist for pip-audit.
+# Format: <VULN_ID> <YYYY-MM-DD_EXPIRY> <reason>
+# Expired entries are ignored automatically and fail CI if the vulnerability remains.

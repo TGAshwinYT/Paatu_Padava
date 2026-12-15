@@ -36,12 +36,12 @@ jobs:
         working-directory: backend-data-hf
         run: |
           pip install --upgrade pip
-          pip install -r requirements.txt pip-audit
+          pip install -r requirements.txt
 
-      - name: Run Dependency Vulnerability Audit (pip-audit)
-        working-directory: backend-data-hf
-        continue-on-error: true
-        run: pip-audit -r requirements.txt
+      - name: Check Backend Lockfile Drift (requirements.in vs requirements.txt)
+        run: |
+          pip install -r backend-data-hf/requirements-ci.txt
+          python scripts/compile_backend_reqs.py --check
 
       - name: Run Backend Unit Tests
         working-directory: backend-data-hf
@@ -150,11 +150,6 @@ jobs:
       - name: Run Unit Tests
         working-directory: frontend-react
         run: npm run test
-
-      - name: Run npm Security Audit
-        working-directory: frontend-react
-        continue-on-error: true
-        run: npm audit --audit-level=high
 
       - name: Run ESLint
         working-directory: frontend-react

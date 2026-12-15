@@ -1,0 +1,9 @@
+{
+  "$schema": "https://github.com/IBM/audit-ci/raw/main/docs/schema.json",
+  "high": true,
+  "skip-dev": true,
+  "allowlist": [
+    // Add temporary GHSA IDs here with expiry comments, e.g.:
+    // "GHSA-xxxx-xxxx-xxxx" // Expires 2026-06-01: waiting on upstream fix
+  ]
+}

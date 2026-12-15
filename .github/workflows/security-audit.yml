@@ -1,0 +1,81 @@
+name: Security & Dependency Audits
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      compile_lockfile:
+        description: 'Compile Linux Python 3.13 requirements.txt artifact'
+        type: boolean
+        default: false
+
+jobs:
+  backend-audit:
+    name: Backend pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: 'pip'
+          cache-dependency-path: backend-data-hf/requirements-ci.txt
+
+      - name: Install Pinned Audit Tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend-data-hf/requirements-ci.txt
+
+      - name: Run pip-audit with Expiry Allowlist
+        run: python scripts/run_pip_audit.py
+
+  frontend-audit:
+    name: Frontend audit-ci
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: frontend-react/package-lock.json
+
+      - name: Install Locked Frontend Dependencies
+        working-directory: frontend-react
+        run: npm ci
+
+      - name: Run audit-ci (High+)
+        working-directory: frontend-react
+        run: npx audit-ci --config audit-ci.jsonc
+
+  compile-linux-lockfile:
+    name: Compile Linux Backend Lockfile (Fallback)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.compile_lockfile == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install Pinned uv
+        run: pip install -r backend-data-hf/requirements-ci.txt
+
+      - name: Compile Hashed requirements.txt
+        run: python scripts/compile_backend_reqs.py
+
+      - name: Upload Compiled requirements.txt
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-requirements-txt
+          path: backend-data-hf/requirements.txt
+          retention-days: 7

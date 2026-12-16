@@ -56,7 +56,7 @@ class DefaultStreamResolver implements StreamResolver {
     SaavnClient? saavnClient,
   })  : _youtubeClient = youtubeClient ?? sharedYoutubeClient;
 
-  static const Duration _overallTimeout = Duration(seconds: 12);
+  static const Duration _overallTimeout = Duration(seconds: 15);
   static const Duration _stageTimeout = Duration(seconds: 3);
   static const Duration cacheTtl = StreamCacheStore.cacheTtl;
 

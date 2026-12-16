@@ -85,6 +85,12 @@ class _CoverArtImageState extends State<CoverArtImage> {
     }
 
     final songId = effectiveSong.id;
+    final localCover = _normalizePath(effectiveSong.localCoverPath) ??
+        _normalizePath(DownloadManager.getLocalCoverPath(songId));
+    if (localCover != null && File(localCover).existsSync()) {
+      return;
+    }
+
     final cached = CoverArtResolver.getCachedCover(songId);
     if (cached != null && cached.isNotEmpty && !CoverArtResolver.isPlaylistCover(cached)) {
       _resolvedUrl = cached;
@@ -137,28 +143,38 @@ class _CoverArtImageState extends State<CoverArtImage> {
         (widget.memCacheHeight == null ? (layoutDim * dpr).clamp(64.0, 1024.0).round() : null);
     final int? effectiveCacheHeight = widget.memCacheHeight;
 
-    // 0. Local offline artwork: If song is downloaded or local cover exists on disk, load directly from file
-    final candidateLocal = _normalizePath(widget.song?.localCoverPath) ??
-        (widget.song != null ? _normalizePath(DownloadManager.getLocalCoverPath(widget.song!.id)) : null) ??
-        _normalizePath(widget.coverUrl) ??
-        _normalizePath(rawUrl);
-
-    if (candidateLocal != null && (candidateLocal.startsWith('/') || candidateLocal.contains(':\\') || candidateLocal.contains(':/'))) {
-      final localFile = File(candidateLocal);
-      if (localFile.existsSync()) {
-        return ClipRRect(
-          borderRadius: radius,
-          child: SizedBox(
-            width: widget.width,
-            height: widget.height,
-            child: Image.file(
-              localFile,
-              fit: widget.fit,
-              errorBuilder: (_, __, ___) => widget.errorWidget ?? _buildPlaceholder(radius),
-            ),
-          ),
-        );
+    // 0. Local offline artwork: Check every candidate path until an existing file is found
+    File? localFile;
+    for (final rawPath in [
+      widget.song?.localCoverPath,
+      if (widget.song != null) DownloadManager.getLocalCoverPath(widget.song!.id),
+      widget.coverUrl,
+      rawUrl,
+    ]) {
+      final norm = _normalizePath(rawPath);
+      if (norm != null &&
+          (norm.startsWith('/') || norm.contains(':\\') || norm.contains(':/'))) {
+        final f = File(norm);
+        if (f.existsSync()) {
+          localFile = f;
+          break;
+        }
       }
+    }
+
+    if (localFile != null) {
+      return ClipRRect(
+        borderRadius: radius,
+        child: SizedBox(
+          width: widget.width,
+          height: widget.height,
+          child: Image.file(
+            localFile,
+            fit: widget.fit,
+            errorBuilder: (_, __, ___) => widget.errorWidget ?? _buildPlaceholder(radius),
+          ),
+        ),
+      );
     }
 
     // Fallback: If local file path failed or is missing, recover remote cover or catalog art

@@ -5,6 +5,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../domain/models/song.dart';
 import '../../domain/models/app_error.dart';
+import '../../domain/models/lyrics_state.dart';
+import '../network/lyrics_client.dart';
 import '../network/saavn_client.dart';
 import 'settings_manager.dart';
 import '../youtube_client.dart';
@@ -533,6 +535,18 @@ class DownloadManager {
           : null;
 
       String? localCoverFilePath;
+      final Future<LyricsState?> lyricsFuture = (song.lyrics != null && song.lyrics!.trim().isNotEmpty)
+          ? Future.value(null)
+          : LyricsClient.instance
+              .fetchLyrics(
+                trackId: song.id,
+                title: song.title,
+                artist: song.artist,
+                durationSeconds: song.duration,
+              )
+              .then<LyricsState?>((s) => s)
+              .timeout(const Duration(seconds: 6), onTimeout: () => null)
+              .catchError((_) => null);
       final downloadFutures = <Future<dynamic>>[
         _downloadFile(
           audioUrl,
@@ -629,8 +643,18 @@ class DownloadManager {
         localCoverFilePath = coverPath;
       }
 
+      String? downloadedLyrics = song.lyrics;
+      if (downloadedLyrics == null || downloadedLyrics.trim().isEmpty) {
+        final lyricsState = await lyricsFuture;
+        if (lyricsState?.lyrics != null && lyricsState!.lyrics!.trim().isNotEmpty) {
+          downloadedLyrics = lyricsState.lyrics;
+        }
+      }
+
       // 4. Save metadata to Hive
       final downloadedSong = song.copyWith(
+        coverUrl: targetCoverUrl.isNotEmpty ? targetCoverUrl : song.coverUrl,
+        lyrics: downloadedLyrics,
         isDownloaded: true,
         localFilePath: filePath,
         localCoverPath: localCoverFilePath,

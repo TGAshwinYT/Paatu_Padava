@@ -54,7 +54,9 @@ class _LyricsScreenState extends State<LyricsScreen> {
 
   int _activeIndex = -1;
   bool _isUserScrolling = false;
+  bool _isPlaying = false;
   bool _isLrc = false;
+  final GlobalKey _activeLineKey = GlobalKey();
   bool _isFullscreen = false;
   bool _showSyncAdjuster = false;
   Duration _currentAudioPosition = Duration.zero;
@@ -154,8 +156,12 @@ class _LyricsScreenState extends State<LyricsScreen> {
 
     // Pause/resume position listener based on playback state to eliminate background battery drain
     _playingSub?.cancel();
+    _isPlaying = audioHandler.player.playing;
     _playingSub = audioHandler.playerFacade.playingStream.listen((isPlaying) {
       if (!mounted) return;
+      if (_isPlaying != isPlaying) {
+        setState(() => _isPlaying = isPlaying);
+      }
       if (isPlaying) {
         if (_posSub?.isPaused == true) {
           _posSub?.resume();
@@ -225,10 +231,17 @@ class _LyricsScreenState extends State<LyricsScreen> {
 
     if (immediate) {
       _scrollController.jumpTo(targetOffset);
+    } else if (_activeLineKey.currentContext != null) {
+      Scrollable.ensureVisible(
+        _activeLineKey.currentContext!,
+        alignment: 0.45,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
     } else {
       _scrollController.animateTo(
         targetOffset,
-        duration: const Duration(milliseconds: 320),
+        duration: const Duration(milliseconds: 380),
         curve: Curves.easeOutCubic,
       );
     }
@@ -246,7 +259,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
     } else {
       _isUserScrolling = false;
     }
-    _scrollToActive(_activeIndex, immediate: true);
+    _scrollToActive(_activeIndex, immediate: false);
   }
 
   /// Seeking on line tap applies exact line timestamp
@@ -549,71 +562,62 @@ class _LyricsScreenState extends State<LyricsScreen> {
               final FontWeight fontWeight = isActive ? FontWeight.w800 : FontWeight.w700;
 
               return Align(
+                key: isActive ? _activeLineKey : null,
                 alignment: Alignment.centerLeft,
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _seekToLine(line, idx),
-                  child: AnimatedScale(
-                    scale: isActive ? 1.05 : (distance == 1 ? 0.98 : 0.94),
-                    duration: const Duration(milliseconds: 280),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.centerLeft,
-                    child: AnimatedOpacity(
-                      opacity: opacity,
-                      duration: const Duration(milliseconds: 240),
-                      curve: Curves.easeOut,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 14.0),
-                        child: line.isBgm
-                            ? BgmPulseIndicator(isActive: isActive)
-                            : ValueListenableBuilder<bool>(
-                                valueListenable: audioHandler.isKaraokeModeNotifier,
-                                builder: (context, isKaraoke, _) {
-                                  return ValueListenableBuilder<LyricsLanguage>(
-                                    valueListenable: audioHandler.lyricsLanguageNotifier,
-                                    builder: (context, lang, _) {
-                                      if (isActive) {
-                                        return ValueListenableBuilder<Duration>(
-                                          valueListenable: _activePositionNotifier,
-                                          builder: (context, pos, _) {
-                                            return StreamBuilder<bool>(
-                                              stream: audioHandler.playerFacade.playingStream,
-                                              initialData: audioHandler.player.playing,
-                                              builder: (_, playSnap) {
-                                                return KaraokeLineText(
-                                                  line: line,
-                                                  position: pos,
-                                                  isActive: true,
-                                                  isPlaying: playSnap.data ?? false,
-                                                  isKaraokeMode: isKaraoke,
-                                                  language: lang,
-                                                  fontSize: fontSize,
-                                                  fontWeight: fontWeight,
-                                                  baseColor: Colors.white,
-                                                  activeColor: Colors.white,
-                                                );
-                                              },
-                                            );
-                                          },
-                                        );
-                                      }
-
-                                      return KaraokeLineText(
-                                        line: line,
-                                        position: _currentAudioPosition,
-                                        isActive: false,
-                                        isKaraokeMode: isKaraoke,
-                                        language: lang,
-                                        fontSize: fontSize,
-                                        fontWeight: fontWeight,
-                                        baseColor: Colors.white,
-                                        activeColor: Colors.white,
-                                      );
-                                    },
-                                  );
-                                },
-                              ),
+                  child: AnimatedOpacity(
+                    opacity: opacity,
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOut,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        vertical: isActive ? 16.0 : 12.0,
                       ),
+                      child: line.isBgm
+                          ? BgmPulseIndicator(isActive: isActive)
+                          : ValueListenableBuilder<bool>(
+                              valueListenable: audioHandler.isKaraokeModeNotifier,
+                              builder: (context, isKaraoke, _) {
+                                return ValueListenableBuilder<LyricsLanguage>(
+                                  valueListenable: audioHandler.lyricsLanguageNotifier,
+                                  builder: (context, lang, _) {
+                                    if (isActive) {
+                                      return ValueListenableBuilder<Duration>(
+                                        valueListenable: _activePositionNotifier,
+                                        builder: (context, pos, _) {
+                                          return KaraokeLineText(
+                                            line: line,
+                                            position: pos,
+                                            isActive: true,
+                                            isPlaying: _isPlaying,
+                                            isKaraokeMode: isKaraoke,
+                                            language: lang,
+                                            fontSize: fontSize,
+                                            fontWeight: fontWeight,
+                                            baseColor: Colors.white,
+                                            activeColor: Colors.white,
+                                          );
+                                        },
+                                      );
+                                    }
+
+                                    return KaraokeLineText(
+                                      line: line,
+                                      position: _currentAudioPosition,
+                                      isActive: false,
+                                      isKaraokeMode: isKaraoke,
+                                      language: lang,
+                                      fontSize: fontSize,
+                                      fontWeight: fontWeight,
+                                      baseColor: Colors.white,
+                                      activeColor: Colors.white,
+                                    );
+                                  },
+                                );
+                              },
+                            ),
                     ),
                   ),
                 ),

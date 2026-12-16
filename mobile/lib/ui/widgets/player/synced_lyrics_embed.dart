@@ -247,7 +247,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
     } else {
       _isUserScrolling = false;
     }
-    _scrollToActive(_activeIndex, immediate: true);
+    _scrollToActive(_activeIndex, immediate: false);
   }
 
   void _seekToLine(LyricLine line, int idx) {
@@ -458,42 +458,39 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
                     behavior: HitTestBehavior.opaque,
                     onTap: () => _seekToLine(line, idx),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      padding: EdgeInsets.symmetric(
+                        vertical: isActive ? 10.0 : 8.0,
+                      ),
                       child: line.isBgm
                           ? BgmPulseIndicator(isActive: isActive)
-                          : AnimatedScale(
-                              scale: isActive ? 1.05 : 0.98,
-                              duration: const Duration(milliseconds: 260),
-                              curve: Curves.easeOutBack,
-                              child: isActive
-                                  ? ValueListenableBuilder<Duration>(
-                                      valueListenable: _activePositionNotifier,
-                                      builder: (_, pos, __) => KaraokeLineText(
-                                        line: line,
-                                        position: pos,
-                                        isActive: true,
-                                        isPlaying: _isPlaying,
-                                        isKaraokeMode: false,
-                                        language: audioHandler.lyricsLanguageNotifier.value,
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w800,
-                                        baseColor: Colors.white.withValues(alpha: 0.35),
-                                        activeColor: Colors.white,
-                                      ),
-                                    )
-                                  : KaraokeLineText(
-                                      line: line,
-                                      position: _lastPosition,
-                                      isActive: false,
-                                      isPlaying: _isPlaying,
-                                      isKaraokeMode: false,
-                                      language: audioHandler.lyricsLanguageNotifier.value,
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      baseColor: Colors.white.withValues(alpha: 0.35),
-                                      activeColor: Colors.white,
-                                    ),
-                            ),
+                          : (isActive
+                              ? ValueListenableBuilder<Duration>(
+                                  valueListenable: _activePositionNotifier,
+                                  builder: (_, pos, __) => KaraokeLineText(
+                                    line: line,
+                                    position: pos,
+                                    isActive: true,
+                                    isPlaying: _isPlaying,
+                                    isKaraokeMode: false,
+                                    language: audioHandler.lyricsLanguageNotifier.value,
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    baseColor: Colors.white.withValues(alpha: 0.35),
+                                    activeColor: Colors.white,
+                                  ),
+                                )
+                              : KaraokeLineText(
+                                  line: line,
+                                  position: _lastPosition,
+                                  isActive: false,
+                                  isPlaying: _isPlaying,
+                                  isKaraokeMode: false,
+                                  language: audioHandler.lyricsLanguageNotifier.value,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                  baseColor: Colors.white.withValues(alpha: 0.35),
+                                  activeColor: Colors.white,
+                                )),
                     ),
                   ),
                 );

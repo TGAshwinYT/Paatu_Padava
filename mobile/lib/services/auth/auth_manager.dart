@@ -170,23 +170,35 @@ class AuthManager {
 
     // 2. Listen to Supabase Auth state stream
     _authSub?.cancel();
-    _authSub = SupabaseService.authStateChanges?.listen((data) async {
-      final user = data.session?.user ?? SupabaseService.currentUser;
-      if (user != null) {
-        final sessionToken = data.session?.accessToken;
-        tokenNotifier.value = sessionToken;
-        if (sessionToken != null && sessionToken.isNotEmpty) {
-          await SecureStorageService.write(_secureTokenKey, sessionToken);
+    _authSub = SupabaseService.authStateChanges?.listen(
+      (data) async {
+        try {
+          final user = data.session?.user ?? SupabaseService.currentUser;
+          if (user != null) {
+            final sessionToken = data.session?.accessToken;
+            tokenNotifier.value = sessionToken;
+            if (sessionToken != null && sessionToken.isNotEmpty) {
+              await SecureStorageService.write(_secureTokenKey, sessionToken);
+            }
+            await _loadCachedUserOrSupabase(user);
+            // Automatically sync cloud library on sign in / session refresh
+            SyncManager.syncAll();
+          } else if (data.event == supa.AuthChangeEvent.signedOut) {
+            tokenNotifier.value = null;
+            await SecureStorageService.delete(_secureTokenKey);
+            await loginAsGuest();
+          }
+        } catch (e, stack) {
+          AppLogger.debug('AuthManager', 'Auth state handler notice: $e\n$stack');
         }
-        await _loadCachedUserOrSupabase(user);
-        // Automatically sync cloud library on sign in / session refresh
-        SyncManager.syncAll();
-      } else if (data.event == supa.AuthChangeEvent.signedOut) {
-        tokenNotifier.value = null;
-        await SecureStorageService.delete(_secureTokenKey);
-        await loginAsGuest();
-      }
-    });
+      },
+      onError: (Object error, StackTrace stack) {
+        // Network/TLS drops during Supabase token auto-refresh emit
+        // AuthRetryableFetchException here; swallow as debug so offline/flaky
+        // connections never trigger a fatal runZonedGuarded report.
+        AppLogger.debug('AuthManager', 'Supabase auth stream notice: $error');
+      },
+    );
   }
 
   static Future<void> _loadCachedUserOrSupabase(supa.User supaUser) async {

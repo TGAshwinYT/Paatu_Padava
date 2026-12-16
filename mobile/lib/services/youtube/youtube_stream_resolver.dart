@@ -16,12 +16,18 @@ Future<bool> _probeStreamUrlImpl(String url) async {
     } else {
       headers = {'Range': 'bytes=0-1024', 'Accept': '*/*'};
     }
-    final response = await http.get(uri, headers: headers).timeout(const Duration(seconds: 4));
-    final isValid = response.statusCode == 200 || response.statusCode == 206;
-    if (!isValid) {
-      AppLogger.log('YouTubeClient', 'Stream probe rejected URL: HTTP ${response.statusCode} for $url');
+    final client = http.Client();
+    try {
+      final req = http.Request('GET', uri)..headers.addAll(headers);
+      final streamed = await client.send(req).timeout(const Duration(seconds: 3));
+      final isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
+      if (!isValid) {
+        AppLogger.log('YouTubeClient', 'Stream probe rejected URL: HTTP ${streamed.statusCode} for $url');
+      }
+      return isValid;
+    } finally {
+      client.close();
     }
-    return isValid;
   } catch (e) {
     AppLogger.log('YouTubeClient', 'Stream probe network/timeout error: $e');
     return false;
@@ -29,7 +35,34 @@ Future<bool> _probeStreamUrlImpl(String url) async {
 }
 
 Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
-  final configs = InnerTubeConfigService.healthyClientConfigs;
+  final allConfigs = InnerTubeConfigService.healthyClientConfigs;
+  if (allConfigs.isEmpty) return null;
+
+  // Run fast IOS clients first (avoids saturating dart:io's 6-conn/host limit
+  // against www.youtube.com with clients that commonly bot-challenge).
+  final iosConfigs = allConfigs
+      .where((c) => (c['name']?.toString() ?? '').startsWith('IOS'))
+      .toList();
+  final fallbackConfigs = allConfigs
+      .where((c) => !(c['name']?.toString() ?? '').startsWith('IOS'))
+      .toList();
+
+  if (iosConfigs.isNotEmpty) {
+    final iosUrl = await _raceInnertubeConfigs(cleanId, iosConfigs)
+        .timeout(const Duration(seconds: 10), onTimeout: () => null);
+    if (iosUrl != null && iosUrl.isNotEmpty) return iosUrl;
+  }
+  if (fallbackConfigs.isNotEmpty) {
+    return await _raceInnertubeConfigs(cleanId, fallbackConfigs)
+        .timeout(const Duration(seconds: 5), onTimeout: () => null);
+  }
+  return null;
+}
+
+Future<String?> _raceInnertubeConfigs(
+  String cleanId,
+  List<Map<String, dynamic>> configs,
+) async {
   if (configs.isEmpty) return null;
 
   final completer = Completer<String?>();

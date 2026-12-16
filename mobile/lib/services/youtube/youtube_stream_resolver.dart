@@ -1,5 +1,7 @@
 part of '../youtube_client.dart';
 
+final http.Client _innertubeHttpClient = http.Client();
+
 Future<bool> _probeStreamUrlImpl(String url) async {
   if (url.isEmpty) return false;
   try {
@@ -78,9 +80,9 @@ Future<String?> _raceInnertubeConfigs(
           'videoId': cleanId,
         });
 
-        final response = await http
+        final response = await _innertubeHttpClient
             .post(uri, headers: Map<String, String>.from(config['headers']), body: payload)
-            .timeout(const Duration(seconds: 6));
+            .timeout(const Duration(seconds: 8));
 
         if (response.statusCode == 403 ||
             response.statusCode == 429 ||

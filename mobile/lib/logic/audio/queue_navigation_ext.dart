@@ -14,6 +14,15 @@ extension QueueNavigationExt on AudioQueueHandler {
     _isTransitioning = true;
 
     try {
+      if (_crossfadeEngine.isCrossfading) {
+        await _crossfadeEngine.cancelCrossfade();
+      } else if (SettingsManager.crossfadeSeconds > 0 &&
+          !PartySyncCoordinator.isActive &&
+          player.playing) {
+        await _crossfadeEngine
+            .smoothFadeVolumeTo(player, 0.0, durationMs: 250)
+            .timeout(const Duration(milliseconds: 400), onTimeout: () {});
+      }
       if (_playbackHistory.isNotEmpty) {
         final prev = _playbackHistory.removeLast();
         _currentTrack = prev;

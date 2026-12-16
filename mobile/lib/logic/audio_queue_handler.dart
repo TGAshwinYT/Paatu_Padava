@@ -233,6 +233,7 @@ class AudioQueueHandler {
         streamResolver = streamResolver ?? DefaultStreamResolver() {
     _initStreamListeners();
     SettingsManager.volumeNormalizationNotifier.addListener(_onNormalizationChanged);
+    SettingsManager.crossfadeDurationNotifier.addListener(_onCrossfadeSettingChanged);
     _connectivityListener = () => _onConnectivityChanged();
     ConnectivityService.isOnlineNotifier.addListener(_connectivityListener!);
   }
@@ -585,6 +586,7 @@ class AudioQueueHandler {
       _connectivityListener = null;
     }
     SettingsManager.volumeNormalizationNotifier.removeListener(_onNormalizationChanged);
+    SettingsManager.crossfadeDurationNotifier.removeListener(_onCrossfadeSettingChanged);
     _playbackEventSub?.cancel();
     _positionSub?.cancel();
     _volumeWatchdogTimer?.cancel();

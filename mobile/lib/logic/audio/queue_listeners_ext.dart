@@ -91,7 +91,8 @@ extension QueueListenersExt on AudioQueueHandler {
           }
         }
 
-        if (!_hasTriggered70PctPrecache && (progressRatio >= 0.70 || remainingSec <= 15)) {
+        final preloadLeadSec = max(15, SettingsManager.crossfadeSeconds + 12);
+        if (!_hasTriggered70PctPrecache && (progressRatio >= 0.70 || remainingSec <= preloadLeadSec)) {
           _hasTriggered70PctPrecache = true;
           AppLogger.log('AudioQueueHandler', '70% milestone: JIT stream pre-cache for index + 1.');
           if (hasNext) {

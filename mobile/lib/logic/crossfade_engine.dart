@@ -319,9 +319,10 @@ class CrossfadeEngine {
       if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
         return false;
       }
+      final proc = standby.playerState.processingState;
       if (playFailed ||
           !standby.playing ||
-          standby.playerState.processingState != ProcessingState.ready) {
+          (proc != ProcessingState.ready && proc != ProcessingState.buffering)) {
         await cancelCrossfade(snapActiveToFull: true);
         return false;
       }

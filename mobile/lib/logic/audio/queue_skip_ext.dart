@@ -20,7 +20,6 @@ extension QueueSkipExt on AudioQueueHandler {
         if (_crossfadeEngine.isCrossfading) {
           await _crossfadeEngine.cancelCrossfade();
         } else if (SettingsManager.crossfadeSeconds > 0 &&
-            SettingsManager.isDualPlayerCrossfadeEnabled &&
             !PartySyncCoordinator.isActive &&
             player.playing) {
           await _crossfadeEngine

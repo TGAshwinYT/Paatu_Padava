@@ -99,6 +99,16 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
     _fadeVolumeTo(target, durationMs: 250);
   }
 
+  void _onCrossfadeSettingChanged() {
+    if (_isDisposed) return;
+    if (SettingsManager.crossfadeSeconds > 0 &&
+        nextTrack != null &&
+        !_crossfadeEngine.isStandbyReady &&
+        !PartySyncCoordinator.isActive) {
+      unawaited(preloadUpcomingTracks());
+    }
+  }
+
   void _handleCrossfade(Duration pos) {
     if (_effectiveLoopMode == LoopMode.one ||
         PartySyncCoordinator.isActive ||
@@ -128,11 +138,18 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
         !_isAdvancing &&
         !_isLoading &&
         hasNext &&
-        incomingEntity != null &&
-        _crossfadeEngine.canStartDualCrossfade(nextSongId: incomingEntity.id)) {
+        incomingEntity != null) {
       final remainingMs = (duration - pos).inMilliseconds;
       final triggerMs = crossfadeSec * 1000;
-      if (remainingMs <= triggerMs && remainingMs >= 350) {
+      if (remainingMs <= triggerMs + 12000 &&
+          !_crossfadeEngine.isStandbyReady &&
+          !_hasTriggered70PctPrecache) {
+        _hasTriggered70PctPrecache = true;
+        unawaited(preloadUpcomingTracks());
+      }
+      if (_crossfadeEngine.canStartDualCrossfade(nextSongId: incomingEntity.id) &&
+          remainingMs <= triggerMs &&
+          remainingMs >= 350) {
         final effectiveDurationMs = (remainingMs - 50).clamp(250, triggerMs);
         final outgoingSong = currentSong;
         final incomingSong = incomingEntity.toSong();

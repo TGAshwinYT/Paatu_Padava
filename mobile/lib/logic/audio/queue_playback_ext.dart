@@ -78,17 +78,24 @@ extension QueuePlaybackExt on AudioQueueHandler {
 
         final targetNorm = getEffectiveVolumeForSong(song);
         final crossfadeSec = SettingsManager.crossfadeSeconds;
-        if (crossfadeSec > 0) {
-          final fadeInMs = (crossfadeSec * 600).clamp(250, 2000);
-          _fadeVolumeTo(targetNorm, durationMs: fadeInMs);
+        if (crossfadeSec > 0 && !PartySyncCoordinator.isActive) {
+          _hasEnforcedInitialVolume = true;
+          final fadeInMs = (crossfadeSec * 600).clamp(250, 1500);
+          unawaited(
+            _fadeVolumeTo(targetNorm, durationMs: fadeInMs).then((_) {
+              if (!_isDisposed && currentSong?.id == song.id) {
+                _startVolumeWatchdog(song);
+              }
+            }),
+          );
         } else {
           try {
             player.setVolume(targetNorm);
           } catch (e) {
             AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
           }
+          _startVolumeWatchdog(song);
         }
-        _startVolumeWatchdog(song);
         preloadUpcomingTracks();
       }
     } finally {
@@ -231,6 +238,7 @@ extension QueuePlaybackExt on AudioQueueHandler {
 
       final targetNorm = getEffectiveVolumeForSong(song);
       final crossfadeSec = SettingsManager.crossfadeSeconds;
+      final bool shouldFadeIn = crossfadeSec > 0 && !PartySyncCoordinator.isActive;
 
       try {
         await player.setAudioSource(
@@ -241,6 +249,13 @@ extension QueuePlaybackExt on AudioQueueHandler {
         _isAdvancing = false;
         if (token != _sessionToken || activeToken != _activeLoadToken) return;
         await _ensureAudioSessionActive();
+        if (shouldFadeIn) {
+          try {
+            await player.setVolume(0.0);
+          } catch (e) {
+            AppLogger.debug('AudioQueueHandler', 'Pre-fade zero volume notice: $e');
+          }
+        }
         if (PartySyncCoordinator.isHost) {
           await PartySyncCoordinator.notifyHostPlay(
             song,
@@ -256,15 +271,22 @@ extension QueuePlaybackExt on AudioQueueHandler {
         _consecutivePlaybackErrors = 0;
         _hasRetriedCurrentTrack = false;
         _hasDownscaledCurrentTrack = false;
-        _hasEnforcedInitialVolume = false;
+        _hasEnforcedInitialVolume = shouldFadeIn;
         _crossfadeEngine.reset();
         _cancelBufferStallWatchdog();
-        if (crossfadeSec > 0) {
-          _fadeVolumeTo(targetNorm, durationMs: (crossfadeSec * 600).clamp(250, 2000));
+        if (shouldFadeIn) {
+          final fadeInMs = (crossfadeSec * 600).clamp(250, 1500);
+          unawaited(
+            _fadeVolumeTo(targetNorm, durationMs: fadeInMs).then((_) {
+              if (!_isDisposed && token == _sessionToken) {
+                _startVolumeWatchdog(song);
+              }
+            }),
+          );
         } else {
           await player.setVolume(targetNorm);
+          _startVolumeWatchdog(song);
         }
-        _startVolumeWatchdog(song);
         _schedulePreload();
         onQueueProgress?.call(currentIndex, queue.length);
       } catch (e, stack) {

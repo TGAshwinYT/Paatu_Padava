@@ -140,7 +140,8 @@ class AppLogger {
         _logFile = File('${dir.path}/$_logFileName');
       }
       if (await _logFile!.exists()) {
-        return await _logFile!.readAsString();
+        final raw = await _logFile!.readAsString();
+        return raw.replaceAll('\x00', '');
       }
     } catch (e) {
       return 'Failed to read logs: $e';
@@ -152,7 +153,13 @@ class AppLogger {
   static Future<void> clearLog() async {
     try {
       if (_logFile != null && await _logFile!.exists()) {
-        await _logFile!.writeAsString('--- LOG CLEARED AT ${DateTime.now().toIso8601String()} ---\n');
+        await _sink?.flush();
+        await _sink?.close();
+        _sink = null;
+        final header = '--- LOG CLEARED AT ${DateTime.now().toIso8601String()} ---\n';
+        await _logFile!.writeAsString(header, mode: FileMode.write);
+        _approxBytesWritten = header.length;
+        _sink = _logFile!.openWrite(mode: FileMode.append);
       }
     } catch (e) {
       debugPrint('[AppLogger] Clear log error: $e');

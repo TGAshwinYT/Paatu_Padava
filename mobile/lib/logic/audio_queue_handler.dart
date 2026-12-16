@@ -156,7 +156,7 @@ class AudioQueueHandler {
   late final CrossfadeEngine _crossfadeEngine = CrossfadeEngine(
     primaryPlayer: player,
     facade: playerFacade,
-    standbyFactory: DesktopAudioAdapter.createPlayer,
+    standbyFactory: () => DesktopAudioAdapter.createPlayer(handleInterruptions: false),
   );
   CrossfadeEngine get crossfadeEngine => _crossfadeEngine;
   bool _hasRetriedCurrentTrack = false;

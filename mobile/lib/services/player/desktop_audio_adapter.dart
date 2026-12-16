@@ -20,11 +20,12 @@ class DesktopAudioAdapter {
 
   /// Constructs an [AudioPlayer] with Android load-control tuning on mobile
   /// and clean `media_kit` defaults on desktop.
-  static AudioPlayer createPlayer() {
+  static AudioPlayer createPlayer({bool handleInterruptions = true}) {
     if (isDesktop) {
-      return AudioPlayer();
+      return AudioPlayer(handleInterruptions: handleInterruptions);
     }
     return AudioPlayer(
+      handleInterruptions: handleInterruptions,
       audioLoadConfiguration: const AudioLoadConfiguration(
         androidLoadControl: AndroidLoadControl(
           minBufferDuration: Duration(seconds: 20),
@@ -34,7 +35,7 @@ class DesktopAudioAdapter {
           backBufferDuration: Duration(seconds: 10),
         ),
       ),
-      androidApplyAudioAttributes: true,
+      androidApplyAudioAttributes: handleInterruptions,
     );
   }
 

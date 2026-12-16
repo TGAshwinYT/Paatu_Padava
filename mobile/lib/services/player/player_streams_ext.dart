@@ -64,7 +64,14 @@ extension PlayerStreamsExt on PaatuAudioHandler {
         _broadcastState();
       },
       onError: (Object e, StackTrace stack) {
-        AppLogger.recordError(e, stack, context: 'AudioPlayer.playbackEventStream');
+        final trackLabel = currentSong != null
+            ? '${currentSong!.title} (${currentSong!.id}, ${currentSong!.source})'
+            : 'none';
+        AppLogger.recordError(
+          e,
+          stack,
+          context: 'AudioPlayer.playbackEventStream [$trackLabel]',
+        );
         final err = ErrorHandler.resolve(e, stackTrace: stack, context: 'AudioPlayer.playbackEventStream');
         playbackErrorNotifier.value = err;
         debugPrint('[PlayerHandler] Playback error: ${err.userMessage}');

@@ -227,23 +227,10 @@ class CrossfadeEngine {
     _onCrossfadeCompleted = onCrossfadeCompleted;
     _setState(CrossfadeState.crossfading);
 
-    prepareTransition(outgoing: outgoing, incoming: incoming);
-    final plan = _activeBeatMatchPlan;
-    if (plan != null && plan.hasTempoAdjustment) {
-      try {
-        if (plan.speedMultiplierA != 1.0) {
-          await outgoingPlayer.setSpeed(plan.speedMultiplierA);
-        }
-        if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
-          return false;
-        }
-        if (plan.speedMultiplierB != 1.0) {
-          await standby.setSpeed(plan.speedMultiplierB);
-        }
-      } catch (e) {
-        AppLogger.debug('CrossfadeEngine', 'Automix speed setup notice: $e');
-      }
-    }
+    // Avoid runtime setSpeed() during dual-player overlap on Android/Bluetooth,
+    // which can trigger ExoPlayer Sonic resampler crackling and TYPE_UNEXPECTED errors.
+    _activeBeatMatchPlan = null;
+    const BeatMatchPlan? plan = null;
 
     if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
       return false;

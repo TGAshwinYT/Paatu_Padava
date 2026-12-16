@@ -73,6 +73,17 @@ class ErrorHandler {
       final msg = error.message.toLowerCase();
       final statusCode = error.statusCode;
 
+      if (error is AuthRetryableFetchException || msg.contains('handshake')) {
+        return AppError(
+          category: AppErrorCategory.offline,
+          userMessage: 'Unable to reach the login server. Please try again.',
+          actionLabel: 'Retry',
+          actionType: AppActionType.retry,
+          errorCode: 'ERR_AUTH_TRANSIENT',
+          debugDetails: error.toString(),
+        );
+      }
+
       if (msg.contains('network') || msg.contains('failed host lookup') || msg.contains('socket') || msg.contains('connection')) {
         return AppError.offline(debugDetails: error.toString());
       }

@@ -107,6 +107,27 @@ class SupabaseService {
   }
 
   /// Sign Up with Email and Password
+  /// Retries transient TLS/socket drops (common on mobile data) up to 2 times.
+  static Future<T> _withTransientAuthRetry<T>(Future<T> Function() action) async {
+    const delays = [Duration(milliseconds: 400), Duration(milliseconds: 900)];
+    for (int attempt = 0; ; attempt++) {
+      try {
+        return await action();
+      } catch (e) {
+        final msg = e.toString().toLowerCase();
+        final isTransient = e is AuthRetryableFetchException ||
+            e is HandshakeException ||
+            e is SocketException ||
+            e is TimeoutException ||
+            msg.contains('handshake') ||
+            msg.contains('connection terminated') ||
+            msg.contains('connection reset');
+        if (!isTransient || attempt >= delays.length) rethrow;
+        await Future.delayed(delays[attempt]);
+      }
+    }
+  }
+
   /// Maps errors specifically without false 422 assumptions
   static Future<AuthResponse?> signUp({
     required String email,
@@ -122,14 +143,19 @@ class SupabaseService {
     final c = client!;
 
     try {
-      final res = await c.auth.signUp(
-        email: email.trim(),
-        password: password,
-        data: username != null ? {'username': username.trim()} : null,
+      final res = await _withTransientAuthRetry(
+        () => c.auth.signUp(
+          email: email.trim(),
+          password: password,
+          data: username != null ? {'username': username.trim()} : null,
+        ),
       );
       return res;
     } on AuthException catch (e) {
       final msg = e.message.toLowerCase();
+      if (e is AuthRetryableFetchException || msg.contains('handshake')) {
+        throw 'Unable to reach the login server. Please try again.';
+      }
       if (msg.contains('already registered') || msg.contains('user already exists') || msg.contains('already in use')) {
         throw 'User already registered';
       }
@@ -165,15 +191,20 @@ class SupabaseService {
     final c = client!;
 
     try {
-      final res = await c.auth.signInWithPassword(
-        email: email.trim(),
-        password: password,
+      final res = await _withTransientAuthRetry(
+        () => c.auth.signInWithPassword(
+          email: email.trim(),
+          password: password,
+        ),
       );
       return res;
     } on AuthException catch (e) {
       final msg = e.message.toLowerCase();
       if (e.statusCode == '400' && (msg.contains('invalid login credentials') || msg.contains('invalid credentials') || msg.contains('invalid email or password'))) {
         throw 'Incorrect email or password. Please verify your credentials.';
+      }
+      if (e is AuthRetryableFetchException || msg.contains('handshake')) {
+        throw 'Unable to reach the login server. Please try again.';
       }
       throw e.message;
     } on SocketException {

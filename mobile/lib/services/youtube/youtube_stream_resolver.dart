@@ -47,7 +47,7 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
 
         final response = await http
             .post(uri, headers: Map<String, String>.from(config['headers']), body: payload)
-            .timeout(const Duration(seconds: 5));
+            .timeout(const Duration(seconds: 6));
 
         if (response.statusCode == 403 ||
             response.statusCode == 429 ||
@@ -176,7 +176,7 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
 
   try {
     final directUrl = await _resolveDirectInnertubeStreamImpl(cleanId)
-        .timeout(const Duration(milliseconds: 2500), onTimeout: () => null);
+        .timeout(const Duration(seconds: 7), onTimeout: () => null);
     if (directUrl != null && directUrl.isNotEmpty) return directUrl;
   } catch (e) {
     AppLogger.debug('YoutubeClient', 'Handled exception: $e');
@@ -185,8 +185,15 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
   for (int attempt = 1; attempt <= 2; attempt++) {
     try {
       final manifest = await YouTubeClient._yt.videos.streamsClient
-          .getManifest(cleanId)
-          .timeout(const Duration(seconds: 22));
+          .getManifest(
+            cleanId,
+            ytClients: [
+              YoutubeApiClient.ios,
+              YoutubeApiClient.androidVr,
+              YoutubeApiClient.tv,
+            ],
+          )
+          .timeout(const Duration(seconds: 8));
 
       final audioStreams = manifest.audioOnly;
       if (audioStreams.isNotEmpty) {

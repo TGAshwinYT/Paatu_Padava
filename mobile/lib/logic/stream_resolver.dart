@@ -192,7 +192,9 @@ class DefaultStreamResolver implements StreamResolver {
     }
           } else if (src == 'youtube') {
             try {
-              final ytUrl = await _youtubeClient.getStreamUrl(targetId, title: song.title, artist: song.artist).timeout(const Duration(seconds: 4), onTimeout: () => null);
+              final ytUrl = await _youtubeClient
+                  .getStreamUrl(targetId, title: song.title, artist: song.artist)
+                  .timeout(const Duration(seconds: 10), onTimeout: () => null);
               if (ytUrl != null && ytUrl.isNotEmpty) {
                 song.source = 'youtube';
                 song.streamUrl = ytUrl;

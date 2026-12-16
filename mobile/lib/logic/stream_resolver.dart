@@ -1,6 +1,7 @@
 import '../services/audio/smart_gapless_precacher.dart';
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import '../domain/models/song.dart';
 import '../domain/models/track_entity.dart';
 import '../domain/models/app_error.dart';
@@ -400,27 +401,79 @@ class DefaultStreamResolver implements StreamResolver {
     return null;
   }
 
+  /// Searches for a verified alternate YouTube upload when [failedVideoId] is
+  /// age-gated, region-locked, or otherwise unplayable.
+  @visibleForTesting
+  Future<String?> findAlternateYouTubeVideoId(
+    Song song, {
+    required String failedVideoId,
+    Future<List<Song>> Function(String query, {int limit})? searchFn,
+  }) async {
+    final cleanTitle = extractCleanTitleOnly(song.title).trim();
+    if (cleanTitle.isEmpty) return null;
+    final query = song.primaryArtist.trim().isNotEmpty
+        ? '$cleanTitle ${song.primaryArtist} audio'
+        : '$cleanTitle audio';
+    final fetcher = searchFn ??
+        ((String q, {int limit = 5}) => YouTubeClient.search(q, limit: limit));
+    final candidates = await fetcher(query, limit: 5)
+        .timeout(const Duration(seconds: 4), onTimeout: () => const <Song>[]);
+    for (final c in candidates) {
+      if (c.id.length != 11 || c.id == failedVideoId) continue;
+      if (YouTubeClient.isKnownUnplayable(c.id)) continue;
+      if (!verifyAudioMatch(c, song)) continue;
+      if (song.duration > 0 &&
+          c.duration > 0 &&
+          (c.duration - song.duration).abs() > 15) {
+        continue;
+      }
+      return c.id;
+    }
+    return null;
+  }
+
   Future<String?> _resolveViaYouTube(Song song, {String? targetVideoId}) async {
     try {
       AppLogger.log('StreamResolver', 'Stage C direct YouTube stream for: ${song.id}');
       String? ytVideoId = targetVideoId ?? ((song.source == 'youtube' && song.id.length == 11) ? song.id : null);
       ytVideoId ??= await YouTubeClient.resolveVideoIdForSong(song).timeout(const Duration(seconds: 4), onTimeout: () => null);
       if (ytVideoId != null && ytVideoId.isNotEmpty) {
-        // Fast-exit: bypass full InnerTube + YoutubeExplode stack for permanently
-        // content-restricted videos (geo-blocked, age-gated, deleted, members-only).
-        // These will ALWAYS fail on YouTube; go straight to Saavn/Audius.
-        if (YouTubeClient.isKnownUnplayable(ytVideoId)) {
+        String? resolvedId;
+        String? ytUrl;
+        if (!YouTubeClient.isKnownUnplayable(ytVideoId)) {
+          ytUrl = await _youtubeClient
+              .getStreamUrl(ytVideoId, title: song.title, artist: song.artist)
+              .timeout(const Duration(seconds: 18), onTimeout: () => null);
+          if (ytUrl != null && ytUrl.isNotEmpty) {
+            resolvedId = ytVideoId;
+          }
+        } else {
           AppLogger.log('StreamResolver',
-              'Stage C skipped for $ytVideoId — known permanently unplayable (${YouTubeClient.unplayableReason(ytVideoId)}). Routing to Saavn.');
-          return null;
+              'Stage C skipped primary $ytVideoId — known unplayable (${YouTubeClient.unplayableReason(ytVideoId)}).');
         }
-        final ytUrl = await _youtubeClient
-            .getStreamUrl(ytVideoId, title: song.title, artist: song.artist)
-            .timeout(const Duration(seconds: 18), onTimeout: () => null);
-        if (ytUrl != null && ytUrl.isNotEmpty) {
+
+        if (ytUrl == null || ytUrl.isEmpty) {
+          final altId = await findAlternateYouTubeVideoId(
+            song,
+            failedVideoId: ytVideoId,
+          );
+          if (altId != null) {
+            AppLogger.log('StreamResolver',
+                'Stage C trying verified alternate upload $altId for "${song.title}"');
+            final altUrl = await _youtubeClient
+                .getStreamUrl(altId, title: song.title, artist: song.artist)
+                .timeout(const Duration(seconds: 10), onTimeout: () => null);
+            if (altUrl != null && altUrl.isNotEmpty) {
+              ytUrl = altUrl;
+              resolvedId = altId;
+            }
+          }
+        }
+
+        if (ytUrl != null && ytUrl.isNotEmpty && resolvedId != null) {
           song.source = 'youtube';
           song.streamUrl = ytUrl;
-          saveResolvedMapping(song.id, 'youtube:$ytVideoId');
+          saveResolvedMapping(song.id, 'youtube:$resolvedId');
           return ytUrl;
         }
       }
@@ -543,7 +596,10 @@ class DefaultStreamResolver implements StreamResolver {
       });
 
       Future<String?> waitFallback() async {
-        await Future.wait([saavnFuture, ytFuture ?? Future.value(null)]);
+        await saavnFuture;
+        if (ytFuture != null) {
+          await ytFuture;
+        }
         if (completer.isCompleted) return completer.future;
         return saavnResult ?? ytResult;
       }

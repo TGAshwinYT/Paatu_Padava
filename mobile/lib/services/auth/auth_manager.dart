@@ -202,6 +202,7 @@ class AuthManager {
   }
 
   static Future<void> _loadCachedUserOrSupabase(supa.User supaUser) async {
+    await PlaylistManager.onUserAuthenticated(supaUser.id);
     final savedUser = _box.get('user_profile');
     List<String> langs = ['tamil', 'english'];
     List<String> artists = [];

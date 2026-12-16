@@ -299,7 +299,15 @@ class SyncManager {
 
     final supaUser = SupabaseService.currentUser;
     final id = _uuid.v4();
-    final tracks = initialTracks != null ? List<Song>.from(initialTracks) : <Song>[];
+    final seenIds = <String>{};
+    final tracks = <Song>[];
+    if (initialTracks != null) {
+      for (final t in initialTracks) {
+        if (t.id.isNotEmpty && seenIds.add(t.id)) {
+          tracks.add(t);
+        }
+      }
+    }
 
     final playlist = UserPlaylist(
       id: id,
@@ -480,37 +488,48 @@ class SyncManager {
     if (client == null) return;
 
     try {
-      await client.from('playlists').upsert({
-        'id': pl.id,
-        'user_id': userId,
-        'title': pl.title,
-        'cover_url': pl.coverUrl,
-      }, onConflict: 'user_id, title');
+      final upserted = await client
+          .from('playlists')
+          .upsert({
+            'id': pl.id,
+            'user_id': userId,
+            'title': pl.title,
+            'cover_url': pl.coverUrl,
+          }, onConflict: 'user_id, title')
+          .select('id')
+          .single();
+      final targetPlaylistId = upserted['id']?.toString() ?? pl.id;
 
       if (pl.tracks.isNotEmpty) {
-        final trackRows = pl.tracks.asMap().entries.map((entry) {
-          final idx = entry.key;
-          final song = entry.value;
-          return {
+        final seenTrackIds = <String>{};
+        final trackRows = <Map<String, dynamic>>[];
+        int pos = 0;
+        for (final song in pl.tracks) {
+          if (song.id.isEmpty || !seenTrackIds.add(song.id)) continue;
+          trackRows.add({
             'id': _uuid.v4(),
-            'playlist_id': pl.id,
+            'playlist_id': targetPlaylistId,
             'track_id': song.id,
             'title': TrackEntity.sanitize(song.title),
             'artist': TrackEntity.sanitize(song.artist),
             'artwork_url': song.coverUrl,
             'stream_url': song.streamUrl,
             'source_type': song.source,
-            'position': idx,
-          };
-        }).toList();
+            'position': pos++,
+          });
+        }
 
-        await client.from('playlist_tracks').upsert(
-          trackRows,
-          onConflict: 'playlist_id, track_id',
-        );
+        const chunkSize = 50;
+        for (int i = 0; i < trackRows.length; i += chunkSize) {
+          final end = (i + chunkSize < trackRows.length) ? i + chunkSize : trackRows.length;
+          await client.from('playlist_tracks').upsert(
+            trackRows.sublist(i, end),
+            onConflict: 'playlist_id, track_id',
+          );
+        }
       }
     } catch (e) {
-      debugPrint('[SyncManager] pushPlaylistToCloud notice: $e');
+      AppLogger.debug('SyncManager', 'pushPlaylistToCloud notice: $e');
     }
   }
 

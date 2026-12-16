@@ -182,6 +182,10 @@ Future<void> _initDeferredServices() async {
       DefaultStreamResolver.init(),
       SearchClickFeedbackService.init(),
     ]);
+    final cachedUid = AuthManager.currentUser?.id;
+    if (cachedUid != null && cachedUid.isNotEmpty && cachedUid != 'guest') {
+      await PlaylistManager.onUserAuthenticated(cachedUid);
+    }
     unawaited(CatalogVocabularyService.init());
   } catch (e, stack) {
     AppLogger.recordError(e, stack, context: 'Deferred Hive boxes init');

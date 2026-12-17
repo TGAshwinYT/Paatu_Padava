@@ -362,6 +362,7 @@ class CrossfadeEngine {
     } catch (e) {
       AppLogger.log('CrossfadeEngine', 'Outgoing player stop error: $e');
     }
+    await _releaseStandbyBuffer();
 
     if (txToken != _transitionToken) return;
 

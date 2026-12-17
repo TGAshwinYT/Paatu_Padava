@@ -22,6 +22,53 @@ extension QueueSkipExt on AudioQueueHandler {
         } else if (SettingsManager.crossfadeSeconds > 0 &&
             !PartySyncCoordinator.isActive &&
             player.playing) {
+          final outgoing = _currentTrack?.toSong();
+          final incomingEntity = nextTrack;
+          if (SettingsManager.isDualPlayerCrossfadeEnabled &&
+              _effectiveLoopMode != LoopMode.one &&
+              outgoing != null &&
+              incomingEntity != null &&
+              _crossfadeEngine.canStartDualCrossfade(
+                  nextSongId: incomingEntity.id)) {
+            final incomingSong = incomingEntity.toSong();
+            final expectedToken = _sessionToken;
+            final standbySource = _crossfadeEngine.standbyPlaylistSource;
+            _volumeWatchdogTimer?.cancel();
+            _fadeToken++;
+            final started = await _crossfadeEngine.startDualCrossfade(
+              outgoing: outgoing,
+              incoming: incomingSong,
+              outgoingNorm: getEffectiveVolumeForSong(outgoing),
+              incomingNorm: getEffectiveVolumeForSong(incomingSong),
+              durationMs: 250,
+              onSwapCommitted: () => _commitDualCrossfadeAdvance(
+                expectedSongId: incomingEntity.id,
+                expectedSessionToken: expectedToken,
+                standbyPlaylistSource: standbySource,
+              ),
+              onSwapRollback: () {
+                if (!_isDisposed && currentSong != null) {
+                  _startVolumeWatchdog(currentSong!);
+                }
+              },
+              onCrossfadeCompleted: () {
+                if (!_isDisposed && currentSong != null) {
+                  _startVolumeWatchdog(currentSong);
+                  preloadUpcomingTracks();
+                }
+              },
+            );
+            if (started) {
+              NextTrackStrategyFactory.recordSkip(
+                outgoing,
+                listenedSeconds: player.position.inSeconds,
+              );
+              if (player.position.inSeconds >= 30) {
+                _lastCompletedSeedSong = outgoing;
+              }
+              return;
+            }
+          }
           await _crossfadeEngine
               .smoothFadeVolumeTo(player, 0.0, durationMs: 250)
               .timeout(const Duration(milliseconds: 400), onTimeout: () {});

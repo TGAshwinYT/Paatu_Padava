@@ -179,7 +179,7 @@ void main() {
     expect(swapCommitted, isTrue);
     expect(engine.state, CrossfadeState.idle);
     expect(facade.activePlayer, same(p2));
-    expect(facade.standbyPlayer, same(p1));
+    expect(facade.standbyPlayer, isNull);
     expect(p1.wasStopped, isTrue);
     expect(p1.currentVolume, 1.0);
     expect(p2.currentVolume, closeTo(0.9, 0.05));

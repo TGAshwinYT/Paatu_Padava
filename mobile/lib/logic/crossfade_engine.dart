@@ -408,13 +408,21 @@ class CrossfadeEngine {
       return;
     }
 
+    final committed = onSwapCommitted();
+    if (!committed) {
+      AppLogger.log('CrossfadeEngine',
+          'Crossfade swap rejected by queue state -> cancelling cleanly');
+      await cancelCrossfade(snapActiveToFull: true);
+      return;
+    }
+
     // Swap roles BEFORE stopping outgoingPlayer so its stop/idle events
     // are dropped by ActivePlayerFacade's generation guard.
     facade?.swapRoles();
     _preloadedSongId = null;
     _isPreloadedReady = false;
     _standbyPlaylistSource = null;
-    _swapCommitted = onSwapCommitted();
+    _swapCommitted = true;
     _setState(CrossfadeState.completed);
 
     try {

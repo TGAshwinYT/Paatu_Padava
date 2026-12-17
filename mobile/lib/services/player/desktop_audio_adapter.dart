@@ -23,20 +23,29 @@ class DesktopAudioAdapter {
   static AudioPlayer createPlayer({
     bool handleInterruptions = true,
     bool androidApplyAudioAttributes = true,
+    bool isStandby = false,
   }) {
     if (isDesktop) {
       return AudioPlayer(handleInterruptions: handleInterruptions);
     }
     return AudioPlayer(
       handleInterruptions: handleInterruptions,
-      audioLoadConfiguration: const AudioLoadConfiguration(
-        androidLoadControl: AndroidLoadControl(
-          minBufferDuration: Duration(seconds: 20),
-          maxBufferDuration: Duration(seconds: 50),
-          bufferForPlaybackDuration: Duration(milliseconds: 1000),
-          bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
-          backBufferDuration: Duration(seconds: 10),
-        ),
+      audioLoadConfiguration: AudioLoadConfiguration(
+        androidLoadControl: isStandby
+            ? const AndroidLoadControl(
+                minBufferDuration: Duration(seconds: 4),
+                maxBufferDuration: Duration(seconds: 10),
+                bufferForPlaybackDuration: Duration(milliseconds: 500),
+                bufferForPlaybackAfterRebufferDuration: Duration(seconds: 2),
+                backBufferDuration: Duration.zero,
+              )
+            : const AndroidLoadControl(
+                minBufferDuration: Duration(seconds: 20),
+                maxBufferDuration: Duration(seconds: 50),
+                bufferForPlaybackDuration: Duration(milliseconds: 1000),
+                bufferForPlaybackAfterRebufferDuration: Duration(seconds: 3),
+                backBufferDuration: Duration(seconds: 10),
+              ),
       ),
       androidApplyAudioAttributes: androidApplyAudioAttributes,
     );

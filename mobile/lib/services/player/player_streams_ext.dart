@@ -72,9 +72,6 @@ extension PlayerStreamsExt on PaatuAudioHandler {
           stack,
           context: 'AudioPlayer.playbackEventStream [$trackLabel]',
         );
-        final err = ErrorHandler.resolve(e, stackTrace: stack, context: 'AudioPlayer.playbackEventStream');
-        playbackErrorNotifier.value = err;
-        debugPrint('[PlayerHandler] Playback error: ${err.userMessage}');
       },
     );
 

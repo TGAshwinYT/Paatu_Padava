@@ -218,6 +218,7 @@ void main() {
     await Hive.openBox(SettingsManager.boxName);
     await SettingsManager.init();
     await SettingsManager.setCrossfadeSeconds(5);
+    await SettingsManager.setDualPlayerCrossfadeEnabled(true);
 
     p1 = _InterruptionMockPlayer();
     p2 = _InterruptionMockPlayer();

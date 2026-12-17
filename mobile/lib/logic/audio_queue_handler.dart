@@ -158,7 +158,8 @@ class AudioQueueHandler {
     facade: playerFacade,
     standbyFactory: () => DesktopAudioAdapter.createPlayer(
       handleInterruptions: false,
-      androidApplyAudioAttributes: true,
+      androidApplyAudioAttributes: false,
+      isStandby: true,
     ),
   );
   CrossfadeEngine get crossfadeEngine => _crossfadeEngine;

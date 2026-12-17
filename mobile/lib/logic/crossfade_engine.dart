@@ -275,8 +275,10 @@ class CrossfadeEngine {
       return false;
     }
 
-    const int tickMs = 50;
+    const int tickMs = 80;
     bool tickInFlight = false;
+    double lastOutVol = -1.0;
+    double lastInVol = -1.0;
     _crossfadeClock
       ..reset()
       ..start();
@@ -296,15 +298,23 @@ class CrossfadeEngine {
             ? BeatMatchEngine.calculateAutomixCurve(t)
             : EqualPowerCurve.calculate(t);
 
+        final targetOut = (_outgoingNorm * outRatio).clamp(0.0, 1.0);
+        final targetIn = (_incomingNorm * inRatio).clamp(0.0, 1.0);
+
         try {
-          await outgoingPlayer
-              .setVolume((_outgoingNorm * outRatio).clamp(0.0, 1.0));
+          if (t >= 1.0 || (targetOut - lastOutVol).abs() >= 0.015) {
+            lastOutVol = targetOut;
+            await outgoingPlayer.setVolume(targetOut);
+          }
           if (txToken != _transitionToken ||
               _state != CrossfadeState.crossfading) {
             timer.cancel();
             return;
           }
-          await standby.setVolume((_incomingNorm * inRatio).clamp(0.0, 1.0));
+          if (t >= 1.0 || (targetIn - lastInVol).abs() >= 0.015) {
+            lastInVol = targetIn;
+            await standby.setVolume(targetIn);
+          }
         } catch (e) {
           AppLogger.log('CrossfadeEngine', 'Crossfade tick volume error: $e');
         }

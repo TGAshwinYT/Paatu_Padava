@@ -27,7 +27,7 @@ class SettingsManager {
   static final ValueNotifier<bool> volumeNormalizationNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<bool> autoplayNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<int> crossfadeDurationNotifier = ValueNotifier<int>(0);
-  static final ValueNotifier<bool> dualPlayerCrossfadeNotifier = ValueNotifier<bool>(true);
+  static final ValueNotifier<bool> dualPlayerCrossfadeNotifier = ValueNotifier<bool>(false);
   static final ValueNotifier<bool> beatMatchedTransitionsNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<int> transitionPhraseBeatsNotifier = ValueNotifier<int>(8);
   static final ValueNotifier<String> eqPresetNotifier = ValueNotifier<String>('flat');
@@ -148,7 +148,7 @@ class SettingsManager {
     volumeNormalizationNotifier.value = _box.get('volume_normalization', defaultValue: true) as bool;
     autoplayNotifier.value = _box.get('autoplay', defaultValue: true) as bool;
     crossfadeDurationNotifier.value = (_box.get('crossfade_seconds', defaultValue: 0) as num).toInt().clamp(0, 12);
-    dualPlayerCrossfadeNotifier.value = _box.get('dual_player_crossfade_enabled', defaultValue: true) as bool;
+    dualPlayerCrossfadeNotifier.value = _box.get('dual_player_crossfade_enabled', defaultValue: false) as bool;
     beatMatchedTransitionsNotifier.value = _box.get('beat_match_transitions_enabled', defaultValue: true) as bool;
     transitionPhraseBeatsNotifier.value = (_box.get('transition_phrase_beats', defaultValue: 8) as num).toInt();
     _initEqFromBoxImpl(_box);

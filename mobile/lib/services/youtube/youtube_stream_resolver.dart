@@ -1,6 +1,34 @@
 part of '../youtube_client.dart';
 
 final http.Client _innertubeHttpClient = http.Client();
+final Map<String, List<String>> _verifiedCandidateUrls = {};
+final Map<String, Set<String>> _failedCandidateUrls = {};
+
+void _recordFailedCandidateUrlImpl(String cleanId, String url) {
+  if (cleanId.isEmpty || url.isEmpty) return;
+  if (_failedCandidateUrls.length >= 100 && !_failedCandidateUrls.containsKey(cleanId)) {
+    _failedCandidateUrls.remove(_failedCandidateUrls.keys.first);
+  }
+  _failedCandidateUrls.putIfAbsent(cleanId, () => <String>{}).add(url);
+}
+
+void _clearCandidateUrlCachesImpl() {
+  _verifiedCandidateUrls.clear();
+  _failedCandidateUrls.clear();
+}
+
+String? _nextVerifiedCandidateUrlImpl(String cleanId) {
+  final list = _verifiedCandidateUrls[cleanId];
+  if (list == null || list.isEmpty) return null;
+  final failed = _failedCandidateUrls[cleanId] ?? const <String>{};
+  for (final url in list) {
+    if (!failed.contains(url) && !YouTubeClient.isLinkExpired(url)) {
+      return url;
+    }
+  }
+  _verifiedCandidateUrls.remove(cleanId);
+  return null;
+}
 
 Future<bool> _probeStreamUrlImpl(String url) async {
   if (url.isEmpty) return false;
@@ -209,10 +237,20 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
     return null;
   }
 
+  final cachedNext = _nextVerifiedCandidateUrlImpl(cleanId);
+  if (cachedNext != null) {
+    AppLogger.log('YouTubeClient', 'Using fallback verified candidate URL for $cleanId');
+    return cachedNext;
+  }
+
+  final failedSet = _failedCandidateUrls[cleanId] ?? const <String>{};
+
   try {
     final directUrl = await _resolveDirectInnertubeStreamImpl(cleanId)
         .timeout(const Duration(seconds: 7), onTimeout: () => null);
-    if (directUrl != null && directUrl.isNotEmpty) return directUrl;
+    if (directUrl != null && directUrl.isNotEmpty && !failedSet.contains(directUrl)) {
+      return directUrl;
+    }
   } catch (e) {
     AppLogger.debug('YoutubeClient', 'Handled exception: $e');
   }
@@ -255,20 +293,35 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
           addStream(s);
         }
 
+        final verifiedUrls = <String>[];
         for (final candidate in candidates) {
           final url = candidate.url.toString();
+          if (failedSet.contains(url)) continue;
           if (await _probeStreamUrlImpl(url)) {
             AppLogger.log('YouTubeClient', 'YouTubeExplode stream verified for $cleanId (itag ${candidate.tag})');
-            return url;
+            verifiedUrls.add(url);
+            if (verifiedUrls.length >= 3) break;
           }
         }
 
-        if (manifest.muxed.isNotEmpty) {
+        if (verifiedUrls.length < 3 && manifest.muxed.isNotEmpty) {
           final sortedMuxed = List.from(manifest.muxed)..sort((a, b) => b.bitrate.compareTo(a.bitrate));
           for (final muxed in sortedMuxed) {
             final url = muxed.url.toString();
-            if (await _probeStreamUrlImpl(url)) return url;
+            if (failedSet.contains(url)) continue;
+            if (await _probeStreamUrlImpl(url)) {
+              verifiedUrls.add(url);
+              if (verifiedUrls.length >= 3) break;
+            }
           }
+        }
+
+        if (verifiedUrls.isNotEmpty) {
+          if (_verifiedCandidateUrls.length >= 100) {
+            _verifiedCandidateUrls.remove(_verifiedCandidateUrls.keys.first);
+          }
+          _verifiedCandidateUrls[cleanId] = verifiedUrls;
+          return verifiedUrls.first;
         }
       }
     } catch (e) {

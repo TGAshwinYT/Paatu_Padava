@@ -547,16 +547,24 @@ class DefaultStreamResolver implements StreamResolver {
       String? ytResult;
       Timer? hedgeTimer;
       Future<String?>? ytFuture;
+      late final Future<String?> saavnFuture;
 
       void launchYouTube() {
         if (ytFuture != null || completer.isCompleted) return;
-        ytFuture = _resolveViaYouTube(song).then((res) {
+        ytFuture = _resolveViaYouTube(song).then((res) async {
           ytDone = true;
           ytResult = res;
-          if (res != null && res.isNotEmpty && !completer.isCompleted) {
-            completer.complete(res);
-          } else if (saavnDone && !completer.isCompleted) {
-            completer.complete(saavnResult);
+          if (res != null && res.isNotEmpty && !saavnDone) {
+            await Future.any<Object?>([saavnFuture, Future.delayed(const Duration(milliseconds: 400))]);
+          }
+          if (!completer.isCompleted) {
+            if (saavnResult != null && saavnResult!.isNotEmpty) {
+              completer.complete(saavnResult);
+            } else if (res != null && res.isNotEmpty) {
+              completer.complete(res);
+            } else if (saavnDone) {
+              completer.complete(null);
+            }
           }
           return res;
         }).catchError((e) {
@@ -568,7 +576,7 @@ class DefaultStreamResolver implements StreamResolver {
         });
       }
 
-      final saavnFuture = _resolveViaSaavn(song, cleanTitleOnly: cleanTitleOnly).then((res) {
+      saavnFuture = _resolveViaSaavn(song, cleanTitleOnly: cleanTitleOnly).then((res) {
         saavnDone = true;
         saavnResult = res;
         if (res != null && res.isNotEmpty && !completer.isCompleted) {

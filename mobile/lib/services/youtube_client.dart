@@ -93,7 +93,16 @@ class YouTubeClient {
     final cleanId = extractVideoId(videoId) ?? videoId.trim();
     if (cleanId.isEmpty) return null;
     try {
-      final manifest = await _yt.videos.streamsClient.getManifest(cleanId).timeout(const Duration(seconds: 16));
+      final manifest = await _yt.videos.streamsClient
+          .getManifest(
+            cleanId,
+            ytClients: [
+              YoutubeApiClient.ios,
+              YoutubeApiClient.androidVr,
+              YoutubeApiClient.tv,
+            ],
+          )
+          .timeout(const Duration(seconds: 16));
       final audioStreams = manifest.audioOnly;
       if (audioStreams.isEmpty) return null;
 
@@ -469,10 +478,11 @@ class YouTubeClient {
 
   /// Invalidates cached stream URL for a given video ID (called when playback fails or 403 Forbidden is returned)
   static void invalidateStream(String videoId) {
-    final cleanId = videoId.trim();
+    final cleanId = extractVideoId(videoId) ?? videoId.trim();
     if (cleanId.isNotEmpty) {
       final removed = _streamCache.remove(cleanId);
       if (removed != null) {
+        _recordFailedCandidateUrlImpl(cleanId, removed.url);
         AppLogger.log('YouTubeClient', 'Invalidated stream cache for $cleanId');
       }
     }
@@ -481,6 +491,7 @@ class YouTubeClient {
   /// Clears all cached YouTube stream URLs (called when network interface transitions)
   static void clearStreamCache() {
     _streamCache.clear();
+    _clearCandidateUrlCachesImpl();
     AppLogger.log('YouTubeClient', 'Cleared all cached YouTube stream URLs due to network interface transition');
   }
 

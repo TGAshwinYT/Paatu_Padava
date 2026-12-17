@@ -153,13 +153,17 @@ class FullPlayerTrackMeta extends StatelessWidget {
                             ],
                           )
                         : Text(
-                            song.source == 'youtube'
-                                ? 'YOUTUBE'
-                                : (song.streamUrl?.contains('_160.') == true
-                                    ? '160 KBPS • AAC'
-                                    : (song.streamUrl?.contains('_96.') == true
-                                        ? '96 KBPS'
-                                        : '320 KBPS • HQ')),
+                            song.streamUrl?.contains('_160.') == true
+                                ? '160 KBPS • AAC'
+                                : (song.streamUrl?.contains('_96.') == true
+                                    ? '96 KBPS'
+                                    : (song.streamUrl?.contains('saavncdn.com') == true
+                                        ? '320 KBPS • HQ'
+                                        : (song.source == 'youtube'
+                                            ? (song.streamUrl?.isNotEmpty == true
+                                                ? 'YOUTUBE'
+                                                : 'STREAM')
+                                            : '320 KBPS • HQ'))),
                             style: const TextStyle(
                               color: Color(0xFF818CF8),
                               fontSize: 9.5,

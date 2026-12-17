@@ -21,31 +21,44 @@ async def get_synced_lyrics(song_name: str, artist: str) -> Optional[str]:
         logger.warning("Error fetching synced lyrics for %s: %s", query, e)
         return None
 
-async def get_lrclib_lyrics(title: str, artist: str) -> Dict:
+async def get_lrclib_lyrics(title: str, artist: str, duration: int = 0) -> Dict:
     """
-    Queries LRCLIB /api/search endpoint for lyrics. Returns synced if available, else plain.
+    Queries LRCLIB /api/search endpoint for lyrics, scoring candidates by
+    synced availability, title overlap, and duration proximity.
     """
     url = "https://lrclib.net/api/search"
-    params = {"q": f"{artist} {title}"}
-    
+    params = {"q": f"{artist} {title}".strip()}
+
     async with get_shared_http_client() as client:
         try:
             response = await client.get(url, params=params, timeout=10.0)
             if response.status_code == 200:
                 data = response.json()
-                if data and len(data) > 0:
-                    result = data[0]
-                    synced = result.get("syncedLyrics")
-                    plain = result.get("plainLyrics")
-                    
-                    if synced:
-                        return {"syncedLyrics": synced, "plainLyrics": plain}
-                    elif plain:
-                        return {"syncedLyrics": None, "plainLyrics": plain}
+                if isinstance(data, list) and len(data) > 0:
+                    title_lower = (title or "").lower()
+
+                    def _score(item: Dict) -> tuple:
+                        has_synced = 1 if (item.get("syncedLyrics") or "").strip() else 0
+                        has_plain = 1 if (item.get("plainLyrics") or "").strip() else 0
+                        name_lower = (item.get("trackName") or item.get("name") or "").lower()
+                        title_hit = 1 if (title_lower and (title_lower in name_lower or name_lower in title_lower)) else 0
+                        item_dur = int(item.get("duration") or 0)
+                        dur_penalty = abs(item_dur - duration) if (duration > 0 and item_dur > 0) else 0
+                        return (-has_synced, -title_hit, dur_penalty, -has_plain)
+
+                    valid_items = [d for d in data if isinstance(d, dict)]
+                    if valid_items:
+                        best = min(valid_items, key=_score)
+                        synced = best.get("syncedLyrics")
+                        plain = best.get("plainLyrics")
+                        if synced:
+                            return {"syncedLyrics": synced, "plainLyrics": plain}
+                        if plain:
+                            return {"syncedLyrics": None, "plainLyrics": plain}
         except Exception as e:
             logger.warning("LRCLIB Search Error: %s", e)
-            
-    return {"syncedLyrics": None, "plainLyrics": "Lyrics not available for this track."}
+
+    return {"syncedLyrics": None, "plainLyrics": None}
 
 
 async def search_tracks_by_lyrics(query: str, limit: int = 3) -> List[Dict[str, str]]:
@@ -104,10 +117,10 @@ async def get_synced_lyrics_lrclib(title: Optional[str] = None, artist: Optional
                 return response.json()
             
             # Fallback for any other status (404, 500, etc)
-            return await get_lrclib_lyrics(title, artist)
+            return await get_lrclib_lyrics(title, artist, duration=duration)
         except Exception as e:
             logger.warning("LRCLIB Get Error: %s", e)
-            return await get_lrclib_lyrics(title, artist)
-    
+            return await get_lrclib_lyrics(title, artist, duration=duration)
+
     # Should not be reachable given the returns above, but for safety:
-    return await get_lrclib_lyrics(title if title else "", artist if artist else "")
+    return await get_lrclib_lyrics(title if title else "", artist if artist else "", duration=duration)

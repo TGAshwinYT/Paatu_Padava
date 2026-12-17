@@ -4,13 +4,12 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:hive/hive.dart';
 import 'package:http/http.dart' as http;
-import 'package:html_unescape/html_unescape.dart';
 import '../../domain/models/lyrics_state.dart';
 import '../../logic/lyrics/indic_romanizer.dart';
 import '../../domain/models/song.dart';
 import '../platform/app_logger.dart';
-import 'saavn_client.dart';
 import 'lyrics_fallback_providers.dart';
+import 'lyrics_sanitizer.dart';
 import 'lyrics_word_tag_parser.dart';
 
 /// Represents a single word in a synchronized lyric line with start and end timestamps.
@@ -64,7 +63,7 @@ class LyricsClient {
   static final LyricsClient instance = LyricsClient._internal();
   LyricsClient._internal();
 
-  static final HtmlUnescape _unescape = HtmlUnescape();
+  static final http.Client _http = http.Client();
   static const String _userAgent = 'PaatuPadava/1.0 (Flutter)';
   static const String _boxName = 'lyrics_cache';
   static const int _maxMemoryCacheSize = 100;
@@ -93,209 +92,22 @@ class LyricsClient {
 
   // ================= 1. Title & Artist Sanitization ================= //
 
-  /// Cleans song titles by stripping extraneous tags, video markers, and parenthetical metadata.
-  static String sanitizeTitle(String rawTitle) {
-    if (rawTitle.isEmpty) return '';
-    var t = _unescape.convert(Song.sanitize(rawTitle));
+  static String sanitizeTitle(String rawTitle) =>
+      LyricsSanitizer.sanitizeTitle(rawTitle);
 
-    // 1. Strip leading channel/artist handles (e.g. "@SaiAbhyankkar - ")
-    t = t.replaceAll(RegExp(r'^@[a-zA-Z0-9_.]+\s*[-:|~–—]?\s*'), '');
+  static List<String> generateTitleCandidates(
+    String rawTitle, {
+    String? artist,
+    String? album,
+  }) =>
+      LyricsSanitizer.generateTitleCandidates(
+        rawTitle,
+        artist: artist,
+        album: album,
+      );
 
-    // 2. Strip leading track numbers like "01 - ", "02. ", "1. "
-    t = t.replaceAll(RegExp(r'^\d{1,3}[\s.\-_:]+\s*'), '');
-
-    // 3. Strip web domain tags: [Masstamilan], [SongsLover], [Starmusiq], etc.
-    t = t.replaceAll(
-      RegExp(r'\[\s*(?:masstamilan|starmusiq|isaimini|senlyrics|123musiq|songslover|tamildada|mp3paw)[^\]]*\]', caseSensitive: false),
-      '',
-    );
-
-    // 4. Strip pipe '|' and anything after it
-    t = t.replaceAll(RegExp(r'\|.*$'), '');
-
-    // 5. Strip "- From ..." or " - From Movie"
-    t = t.replaceAll(RegExp(r'\s*-\s*from\b.*$', caseSensitive: false), '');
-
-    // 6. Strip parenthetical/bracketed "From ..." markers: (From "Movie"), [From Movie]
-    t = t.replaceAll(
-      RegExp(r'\s*[\(\[][Ff]rom\s+["\u201c\u201d\u2018\u2019]?[^)\u201d\]]+["\u201c\u201d\u2018\u2019]?[\)\]]'),
-      '',
-    );
-
-    // 7. Strip language indicators in parentheses/brackets: (Tamil), (Telugu), [Hindi], etc.
-    t = t.replaceAll(
-      RegExp(r'\s*[\(\[](?:tamil|telugu|hindi|malayalam|kannada|bengali|marathi|punjabi|english|bhojpuri|gujarati)[\)\]]', caseSensitive: false),
-      '',
-    );
-
-    // 8. Strip audio effect tags: (Slowed + Reverb), (8D Audio), (Lofi), etc.
-    t = t.replaceAll(
-      RegExp(r'\s*[\(\[](?:slowed(?:\s*[\+&]\s*reverb)?|reverb|bass\s*boosted|8d\s*audio|lo-?fi|sped\s*up|speed\s*up)[\)\]]', caseSensitive: false),
-      '',
-    );
-
-    // 9. Strip official video, audio, lyrical, ost, soundtrack, remaster markers
-    t = t.replaceAll(
-      RegExp(r'\s*[\(\[][^)\u201d\]]*(?:official|audio|video|lyric|lyrical|soundtrack|ost|theme|score|remaster|full\s*song|visuali[sz]er|motion\s*poster|teaser|trailer|color\s*coded)[\)\]]', caseSensitive: false),
-      '',
-    );
-
-    // 10. Strip featured artists in brackets/parentheses: (feat. Sid Sriram), [ft. Anirudh]
-    t = t.replaceAll(
-      RegExp(r'\s*[\(\[](?:feat\.?|ft\.?|featuring)\s+[^)\]]+[\)\]]', caseSensitive: false),
-      '',
-    );
-
-    // 11. Strip standalone video/audio keywords
-    t = t.replaceAll(
-      RegExp(r'\b(lyrical|video song|audio song|full song|4k|8k|hd|uhd|1080p|720p|remastered|lyrics? video|promo|visuali[sz]er)\b', caseSensitive: false),
-      '',
-    );
-
-    // 12. Strip lingering square brackets content
-    t = t.replaceAll(RegExp(r'\[[^\]]*\]'), '');
-
-    // 13. Strip trailing feat / ft clause at end of title: "Song Name ft. Artist"
-    t = t.replaceAll(RegExp(r'\s+\b(?:feat\.?|ft\.?|featuring)\b\s+.*$', caseSensitive: false), '');
-
-    // 14. Strip trailing release metadata: " - Remastered 2021", " - Radio Edit", " - Live at ..."
-    t = t.replaceAll(RegExp(r'\s*-\s*(?:remaster(?:ed)?(?:\s*\d{4})?|radio edit|deluxe(?:\s*edition)?|live(?:\s*at\b.*)?|mono|stereo)\b.*$', caseSensitive: false), '');
-
-    // 15. Clean stray parentheses
-    t = t.replaceAll(RegExp(r'[\(\)]'), ' ');
-
-    // 16. Strip leading and trailing punctuation (hyphens, dashes, colons, slashes, pipes, tildes, commas)
-    t = t.replaceAll(RegExp(r'^[\s\-–—:~|/,.\+]+|[\s\-–—:~|/,.\+]+$'), '');
-    t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
-    return t;
-  }
-
-  /// Generates a prioritized, deduplicated list of candidate title variations
-  /// to maximize hit rate on lyrics providers (LRCLIB, JioSaavn, YouTube Captions).
-  /// Correctly handles:
-  /// - YouTube "Movie - Song" or "Artist - Song" patterns (e.g. "Leo - Badass" -> "Badass", "Leo - Badass")
-  /// - Subtitles & alternate song names (e.g. "Hukum - Thalaivar Alappara" -> "Hukum", "Thalaivar Alappara")
-  /// - Artist/Album prefix de-duplication
-  static List<String> generateTitleCandidates(String rawTitle, {String? artist, String? album}) {
-    final cleanBase = sanitizeTitle(rawTitle);
-    if (cleanBase.isEmpty) return const [];
-
-    final candidates = <String>[];
-    final seen = <String>{};
-
-    void addCandidate(String s) {
-      final trimmed = s.replaceAll(RegExp(r'^[\s\-–—:~|/,.\+]+|[\s\-–—:~|/,.\+]+$'), '').trim();
-      if (trimmed.length >= 2 && seen.add(trimmed.toLowerCase())) {
-        candidates.add(trimmed);
-      }
-    }
-
-    final cleanArtist = (artist != null && artist.isNotEmpty) ? sanitizeArtist(artist).toLowerCase() : '';
-    final cleanAlbum = (album != null && album.isNotEmpty && album.toLowerCase() != 'unknown album') ? sanitizeTitle(album).toLowerCase() : '';
-
-    // Check if raw title has trailing/enclosed parenthetical or bracketed notes (e.g. "(Spider-Man: ...)", "(From Movie)")
-    // and extract the core title before the brackets
-    final preBracket = rawTitle.split(RegExp(r'[\(\[\{]')).first.trim();
-    final cleanPre = sanitizeTitle(preBracket);
-    final preSeparatorMatch = RegExp(r'\s*([-–—:~])\s*').firstMatch(cleanPre);
-    if (preSeparatorMatch != null) {
-      final pA = cleanPre.substring(0, preSeparatorMatch.start).trim();
-      final pB = cleanPre.substring(preSeparatorMatch.end).trim();
-      if (cleanArtist.isNotEmpty && (cleanArtist.contains(pA.toLowerCase()) || pA.toLowerCase().contains(cleanArtist))) {
-        addCandidate(pB);
-      } else if (cleanArtist.isNotEmpty && (cleanArtist.contains(pB.toLowerCase()) || pB.toLowerCase().contains(cleanArtist))) {
-        addCandidate(pA);
-      } else if (cleanAlbum.isNotEmpty && (cleanAlbum == pA.toLowerCase() || cleanAlbum.contains(pA.toLowerCase()))) {
-        addCandidate(pB);
-      } else {
-        addCandidate(pB);
-        addCandidate(pA);
-      }
-    } else if (cleanPre.isNotEmpty && cleanPre != cleanBase) {
-      addCandidate(cleanPre);
-    }
-
-    // Check if cleanBase has a hyphen/dash/colon separator (e.g. "Movie - Song" or "Artist - Song")
-    final separatorMatch = RegExp(r'\s*([-–—:~])\s*').firstMatch(cleanBase);
-    if (separatorMatch != null) {
-      final idx = separatorMatch.start;
-      final endIdx = separatorMatch.end;
-      final partA = cleanBase.substring(0, idx).trim();
-      final partB = cleanBase.substring(endIdx).trim();
-
-      if (partA.isNotEmpty && partB.isNotEmpty) {
-        final lowerA = partA.toLowerCase();
-        final lowerB = partB.toLowerCase();
-
-        // 1. If partA is the artist -> partB is 100% the track title (e.g. "Anirudh - Hukum")
-        if (cleanArtist.isNotEmpty && (cleanArtist.contains(lowerA) || lowerA.contains(cleanArtist))) {
-          addCandidate(partB);
-          addCandidate(cleanBase);
-        }
-        // 2. If partB is the artist -> partA is the track title (e.g. "Katchi Sera - Sai Abhyankkar")
-        else if (cleanArtist.isNotEmpty && (cleanArtist.contains(lowerB) || lowerB.contains(cleanArtist))) {
-          addCandidate(partA);
-          addCandidate(cleanBase);
-        }
-        // 3. If partA matches the album/movie -> partB is the song title (e.g. "Leo - Badass", "Jailer - Hukum")
-        else if (cleanAlbum.isNotEmpty && (cleanAlbum == lowerA || cleanAlbum.contains(lowerA))) {
-          addCandidate(partB);
-          addCandidate(cleanBase);
-        }
-        // 4. Default: Indian/YouTube tracks overwhelmingly use "Movie - Song" (e.g. "Leo - Badass"),
-        // so prioritize partB, then full cleanBase, then partA
-        else {
-          addCandidate(partB);
-          addCandidate(cleanBase);
-          addCandidate(partA);
-        }
-      }
-    }
-
-    // Always ensure cleanBase is in candidates
-    addCandidate(cleanBase);
-
-    // If title starts with the artist name, strip artist prefix
-    if (cleanArtist.isNotEmpty && cleanBase.toLowerCase().startsWith(cleanArtist)) {
-      final stripped = cleanBase.substring(cleanArtist.length).trim();
-      addCandidate(stripped);
-    }
-
-    // If title starts with album name, strip album prefix
-    if (cleanAlbum.isNotEmpty && cleanBase.toLowerCase().startsWith(cleanAlbum)) {
-      final stripped = cleanBase.substring(cleanAlbum.length).trim();
-      addCandidate(stripped);
-    }
-
-    return candidates;
-  }
-
-  /// Cleans artist metadata by extracting primary artist and stripping record labels & metric tags.
-  static String sanitizeArtist(String rawArtist) {
-    if (rawArtist.isEmpty) return '';
-    var a = _unescape.convert(Song.sanitize(rawArtist));
-
-    // Strip record labels
-    a = a.replaceAll(
-      RegExp(r'\b(sony\s*music.*|think\s*music.*|zee\s*music.*|t-series.*|aditya\s*music.*|lahari\s*music.*|speed\s*records.*|saregama.*|tips\s*official.*|yrf.*|vevo.*)\b', caseSensitive: false),
-      '',
-    );
-
-    // Strip metric text ("10M views", "Topic", "Official")
-    a = a.replaceAll(
-      RegExp(r'\b(\d+[\d,.]*\s*(?:views|subscribers|plays)|topic|official)\b', caseSensitive: false),
-      '',
-    );
-
-    // Clean artifacts like double commas ", ,"
-    a = a.replaceAll(RegExp(r',(\s*,)+'), ',');
-
-    // Extract primary genuine artist
-    final parts = a.split(RegExp(r'[,&/|]|(?:\s+feat\.?|\s+ft\.)', caseSensitive: false));
-    var primary = parts.isNotEmpty ? parts.first.trim() : a.trim();
-    primary = primary.replaceAll(RegExp(r'^[^\w\s\u0B80-\u0BFF\u0C00-\u0C7F\u0900-\u097F]+|[^\w\s\u0B80-\u0BFF\u0C00-\u0C7F\u0900-\u097F]+$'), '').trim();
-    return primary.isNotEmpty ? primary : Song.sanitize(rawArtist);
-  }
+  static String sanitizeArtist(String rawArtist) =>
+      LyricsSanitizer.sanitizeArtist(rawArtist);
 
   // ================= 2. LRC Parser & Plain-Text Auto-Timer ================= //
 
@@ -633,6 +445,11 @@ class LyricsClient {
     );
 
     List<Map<String, dynamic>> allCandidates = [];
+    final cleanAlbum = (album != null &&
+            album.trim().isNotEmpty &&
+            album.trim().toLowerCase() != 'unknown album')
+        ? LyricsSanitizer.sanitizeTitle(album)
+        : '';
 
     // Step 0: Direct LRCLIB /api/get exact match with known duration
     if (durationSeconds >= 45) {
@@ -641,18 +458,20 @@ class LyricsClient {
           final uriGet = Uri.parse('https://lrclib.net/api/get').replace(queryParameters: {
             'track_name': cand,
             if (primaryArtist.isNotEmpty) 'artist_name': primaryArtist,
-            if (album != null && album.isNotEmpty) 'album_name': album,
+            if (cleanAlbum.isNotEmpty) 'album_name': cleanAlbum,
             'duration': durationSeconds.toString(),
           });
-          final resGet = await http.get(uriGet, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 3));
+          final resGet = await _http.get(uriGet, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 5));
           if (resGet.statusCode == 200) {
             final getJson = json.decode(resGet.body);
             if (getJson is Map<String, dynamic>) {
+              allCandidates.add(getJson);
               final rawLrc = (getJson['syncedLyrics'] as String?)?.trim();
               if (rawLrc != null && rawLrc.isNotEmpty) {
                 final candDur = ((getJson['duration'] as num?)?.toInt() ?? durationSeconds);
                 final dual = buildDualLyrics(rawLrc);
                 final state = LyricsState.loaded(rawLrc, dualLyrics: dual);
+                _candidatesCache[trackId] = allCandidates;
                 _putMemoryCache(trackId, state);
                 _savePersistentCache(trackId, rawLrc, dual, durationSeconds: candDur);
                 AppLogger.log('LyricsClient', 'Direct LRCLIB /api/get exact hit for "$title" (dur: ${durationSeconds}s)');
@@ -673,16 +492,18 @@ class LyricsClient {
           'track_name': cand,
           if (primaryArtist.isNotEmpty) 'artist_name': primaryArtist,
         });
-        final res1 = await http.get(uri1, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 3));
+        final res1 = await _http.get(uri1, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 5));
         if (res1.statusCode == 200) {
           final List data = json.decode(res1.body);
           final valid = data.whereType<Map<String, dynamic>>().toList();
           allCandidates.addAll(valid);
 
-          // Check if we immediately found a synced lyrics candidate with matching duration
           final syncedMatches = valid.where((c) {
             final lrc = (c['syncedLyrics'] as String?)?.trim() ?? '';
             if (lrc.isEmpty) return false;
+            if (!LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates)) {
+              return false;
+            }
             if (durationSeconds >= 60) {
               final lastTs = _getLastLyricTimestamp(lrc);
               if (lastTs > 0 && lastTs < durationSeconds * 0.40) return false;
@@ -690,6 +511,7 @@ class LyricsClient {
             return true;
           }).toList();
           if (syncedMatches.isNotEmpty) {
+            _candidatesCache[trackId] = allCandidates;
             if (durationSeconds > 0) {
               syncedMatches.sort((a, b) {
                 final durA = ((a['duration'] as num?)?.toInt() ?? 0);
@@ -697,7 +519,6 @@ class LyricsClient {
                 return (durA - durationSeconds).abs().compareTo((durB - durationSeconds).abs());
               });
               final bestDiff = (((syncedMatches.first['duration'] as num?)?.toInt() ?? 0) - durationSeconds).abs();
-              // If within 10 seconds tolerance, accept immediately!
               if (bestDiff <= 10) {
                 final best = syncedMatches.first;
                 final rawLrc = best['syncedLyrics'] as String;
@@ -715,26 +536,27 @@ class LyricsClient {
               final dual = buildDualLyrics(rawLrc);
               final state = LyricsState.loaded(rawLrc, dualLyrics: dual);
               _putMemoryCache(trackId, state);
-              _savePersistentCache(trackId, rawLrc, dual);
+              _savePersistentCache(trackId, rawLrc, dual, durationSeconds: durationSeconds);
               return state;
             }
           }
         }
 
-        // Tier 1.5: If artist-constrained search yielded nothing, try track_name alone
-        if (allCandidates.isEmpty && primaryArtist.isNotEmpty) {
+        // Tier 1.5: If no synced lyrics yet, retry track_name alone
+        final hasSyncedSoFar = allCandidates.any((c) => (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true);
+        if (!hasSyncedSoFar && primaryArtist.isNotEmpty) {
           try {
             final uriAlt = Uri.parse('https://lrclib.net/api/search').replace(queryParameters: {
               'track_name': cand,
             });
-            final resAlt = await http.get(uriAlt, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 3));
+            final resAlt = await _http.get(uriAlt, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 5));
             if (resAlt.statusCode == 200) {
               final List dataAlt = json.decode(resAlt.body);
               allCandidates.addAll(dataAlt.whereType<Map<String, dynamic>>());
             }
           } catch (e) {
-      AppLogger.debug('LyricsClient', 'Handled exception: $e');
-    }
+            AppLogger.debug('LyricsClient', 'Handled exception: $e');
+          }
         }
       } catch (e) {
         AppLogger.log('LyricsClient', 'LRCLIB Step 1 search notice for "$cand": $e');
@@ -745,42 +567,56 @@ class LyricsClient {
     final hasSynced = allCandidates.any((c) => (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true);
     if (!hasSynced) {
       for (final cand in titleCandidates.take(2)) {
+        bool foundInUri2 = false;
         try {
           final uri2 = Uri.parse('https://lrclib.net/api/search').replace(queryParameters: {
             'q': '$cand $primaryArtist'.trim(),
           });
-          final res2 = await http.get(uri2, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 3));
+          final res2 = await _http.get(uri2, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 5));
           if (res2.statusCode == 200) {
             final List data = json.decode(res2.body);
-            allCandidates.addAll(data.whereType<Map<String, dynamic>>());
+            final valid2 = data.whereType<Map<String, dynamic>>().toList();
+            allCandidates.addAll(valid2);
+            foundInUri2 = valid2.any((c) =>
+                (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true &&
+                LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates));
           }
         } catch (e) {
           AppLogger.log('LyricsClient', 'LRCLIB Step 2 query notice for "$cand": $e');
         }
+        if (foundInUri2) break;
 
-        // Title-only fuzzy search
         try {
           final uri3 = Uri.parse('https://lrclib.net/api/search').replace(queryParameters: {
             'q': cand,
           });
-          final res3 = await http.get(uri3, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 3));
+          final res3 = await _http.get(uri3, headers: {'User-Agent': _userAgent}).timeout(const Duration(seconds: 5));
           if (res3.statusCode == 200) {
             final List data = json.decode(res3.body);
-            allCandidates.addAll(data.whereType<Map<String, dynamic>>());
+            final valid3 = data.whereType<Map<String, dynamic>>().toList();
+            allCandidates.addAll(valid3);
+            if (valid3.any((c) =>
+                (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true &&
+                LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates))) {
+              break;
+            }
           }
         } catch (e) {
-      AppLogger.debug('LyricsClient', 'Handled exception: $e');
-    }
+          AppLogger.debug('LyricsClient', 'Handled exception: $e');
+        }
       }
     }
 
     // Cache candidates for duration re-selection
     _candidatesCache[trackId] = allCandidates;
 
-    // DURATION-SCORED CANDIDATE SELECTION FROM ACCUMULATED LRCLIB POOL
+    // DURATION + TITLE SCORED CANDIDATE SELECTION FROM ACCUMULATED LRCLIB POOL
     final syncedCandidates = allCandidates.where((c) {
       final lrc = (c['syncedLyrics'] as String?)?.trim() ?? '';
       if (lrc.isEmpty) return false;
+      if (!LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates)) {
+        return false;
+      }
       if (durationSeconds >= 60) {
         final lastTs = _getLastLyricTimestamp(lrc);
         if (lastTs > 0 && lastTs < durationSeconds * 0.40) return false;
@@ -802,7 +638,6 @@ class LyricsClient {
           : 0;
 
       // Only accept if duration is unknown (0) or candidate matches within 25s tolerance
-      // (music videos often include 15-25s intros/outros vs studio audio).
       if (durationSeconds <= 0 || bestDiff <= 25) {
         final rawLrc = best['syncedLyrics'] as String;
         final dual = buildDualLyrics(rawLrc);
@@ -813,78 +648,43 @@ class LyricsClient {
         AppLogger.log('LyricsClient', 'Resolved synced LRC for "$title" (best diff: ${bestDiff}s)');
         return state;
       } else {
-        AppLogger.log('LyricsClient', 'Skipping candidate lyrics for "$title": closest candidate duration delta (${bestDiff}s) exceeds 12s tolerance');
+        AppLogger.log('LyricsClient', 'Skipping candidate lyrics for "$title": closest candidate duration delta (${bestDiff}s) exceeds 25s tolerance');
       }
     }
 
-    // Step 3: Direct JioSaavn Fallback for regional tracks (Tamil, Telugu, Hindi, etc.)
-    for (final cand in titleCandidates.take(2)) {
-      try {
-        String? saavnId = (trackId.isNotEmpty && trackId.length != 11) ? trackId : null;
-        if (saavnId == null) {
-          var searchSongs = await SaavnClient.search('$cand $primaryArtist', limit: 2);
-          if (searchSongs.isEmpty) {
-            searchSongs = await SaavnClient.search(cand, limit: 2);
-          }
-          if (searchSongs.isNotEmpty) {
-            saavnId = searchSongs.first.id;
-          }
-        }
-
-        if (saavnId != null && saavnId.isNotEmpty) {
-          final saavnUri = Uri.parse('https://www.jiosaavn.com/api.php').replace(queryParameters: {
-            '__call': 'lyrics.getLyrics',
-            '_format': 'json',
-            '_marker': '0',
-            'api_version': '4',
-            'ctx': 'web6dot0',
-            'lyrics_id': saavnId,
-          });
-
-          final saavnRes = await http.get(saavnUri).timeout(const Duration(seconds: 3));
-          if (saavnRes.statusCode == 200) {
-            final data = json.decode(saavnRes.body);
-            final lyrics = data['lyrics']?.toString();
-            if (lyrics != null && lyrics.trim().isNotEmpty) {
-              final cleanPlain = _unescape
-                  .convert(lyrics.replaceAll('<br>', '\n').replaceAll('<br/>', '\n'))
-                  .trim();
-              final autoTimedLrc = isLrc(cleanPlain)
-                  ? cleanPlain
-                  : plainLyricsToAutoTimedLrc(cleanPlain, durationSeconds);
-              final dual = buildDualLyrics(autoTimedLrc);
-              final state = LyricsState.loaded(autoTimedLrc, dualLyrics: dual);
-              _putMemoryCache(trackId, state);
-              _savePersistentCache(trackId, autoTimedLrc, dual);
-              AppLogger.log('LyricsClient', 'Resolved JioSaavn plain lyrics for "$title" using candidate "$cand" into auto-timed LRC');
-              return state;
-            }
-          }
-        }
-      } catch (e) {
-        AppLogger.log('LyricsClient', 'JioSaavn lyrics fallback notice for "$cand": $e');
-      }
-    }
-
-    // Step 4: Multi-candidate YouTube Closed Captions + Lyrics.ovh fallback
-    final fallbackLrc = await LyricsFallbackProviders.fetchBestFallbackLrc(
+    // Step 3: YouTube Closed Captions / Timed Subtitles Fallback (real timestamps)
+    final ytCaptionsLrc =
+        await LyricsFallbackProviders.fetchYouTubeCaptionsMultiCandidate(
       trackId: trackId,
-      title: title,
-      candidateTitle: titleCandidates.isNotEmpty ? titleCandidates.first : title,
+      title: titleCandidates.isNotEmpty ? titleCandidates.first : title,
       primaryArtist: primaryArtist,
-      durationSeconds: durationSeconds,
-      toAutoTimedLrc: plainLyricsToAutoTimedLrc,
     );
-    if (fallbackLrc != null && fallbackLrc.trim().isNotEmpty) {
-      final dual = buildDualLyrics(fallbackLrc);
-      final state = LyricsState.loaded(fallbackLrc, dualLyrics: dual);
+    if (ytCaptionsLrc != null && ytCaptionsLrc.trim().isNotEmpty) {
+      final dual = buildDualLyrics(ytCaptionsLrc);
+      final state = LyricsState.loaded(ytCaptionsLrc, dualLyrics: dual);
       _putMemoryCache(trackId, state);
-      _savePersistentCache(trackId, fallbackLrc, dual);
-      AppLogger.log('LyricsClient', 'Resolved fallback lyrics for "$title"');
+      _savePersistentCache(trackId, ytCaptionsLrc, dual, durationSeconds: durationSeconds);
+      AppLogger.log('LyricsClient', 'Resolved YouTube closed captions for "$title"');
       return state;
     }
 
-    // Step 5: If only plain text lyrics available from LRCLIB
+    // Step 4: Backend /api/music/lyrics/synced (syncedlyrics multi-provider)
+    final backendSyncedLrc =
+        await LyricsFallbackProviders.fetchBackendSyncedLyrics(
+      client: _http,
+      title: titleCandidates.isNotEmpty ? titleCandidates.first : title,
+      artist: primaryArtist,
+    );
+    if (backendSyncedLrc != null && backendSyncedLrc.trim().isNotEmpty) {
+      final dual = buildDualLyrics(backendSyncedLrc);
+      final state = LyricsState.loaded(backendSyncedLrc, dualLyrics: dual);
+      _putMemoryCache(trackId, state);
+      _savePersistentCache(trackId, backendSyncedLrc, dual, durationSeconds: durationSeconds);
+      AppLogger.log('LyricsClient', 'Resolved backend syncedlyrics LRC for "$title"');
+      return state;
+    }
+
+    // Step 5: LRCLIB plain lyrics -> JioSaavn plain -> Lyrics.ovh plain
     final plainCandidates = allCandidates
         .where((c) => (c['plainLyrics'] as String?)?.trim().isNotEmpty == true)
         .toList();
@@ -902,8 +702,41 @@ class LyricsClient {
       final dual = buildDualLyrics(autoTimedLrc);
       final state = LyricsState.loaded(autoTimedLrc, dualLyrics: dual);
       _putMemoryCache(trackId, state);
-      _savePersistentCache(trackId, autoTimedLrc, dual);
-      AppLogger.log('LyricsClient', 'Resolved plain lyrics for "$title" into auto-timed LRC');
+      _savePersistentCache(trackId, autoTimedLrc, dual, durationSeconds: durationSeconds);
+      AppLogger.log('LyricsClient', 'Resolved LRCLIB plain lyrics for "$title" into auto-timed LRC');
+      return state;
+    }
+
+    final saavnPlain = await LyricsFallbackProviders.fetchJioSaavnPlainLyrics(
+      client: _http,
+      trackId: trackId,
+      titleCandidates: titleCandidates,
+      primaryArtist: primaryArtist,
+    );
+    if (saavnPlain != null && saavnPlain.isNotEmpty) {
+      final autoTimedLrc = isLrc(saavnPlain)
+          ? saavnPlain
+          : plainLyricsToAutoTimedLrc(saavnPlain, durationSeconds);
+      final dual = buildDualLyrics(autoTimedLrc);
+      final state = LyricsState.loaded(autoTimedLrc, dualLyrics: dual);
+      _putMemoryCache(trackId, state);
+      _savePersistentCache(trackId, autoTimedLrc, dual, durationSeconds: durationSeconds);
+      AppLogger.log('LyricsClient', 'Resolved JioSaavn plain lyrics for "$title"');
+      return state;
+    }
+
+    final ovhPlain = await LyricsFallbackProviders.fetchLyricsOvhPlain(
+      client: _http,
+      title: titleCandidates.isNotEmpty ? titleCandidates.first : title,
+      artist: primaryArtist,
+    );
+    if (ovhPlain != null && ovhPlain.isNotEmpty) {
+      final autoTimedLrc = plainLyricsToAutoTimedLrc(ovhPlain, durationSeconds);
+      final dual = buildDualLyrics(autoTimedLrc);
+      final state = LyricsState.loaded(autoTimedLrc, dualLyrics: dual);
+      _putMemoryCache(trackId, state);
+      _savePersistentCache(trackId, autoTimedLrc, dual, durationSeconds: durationSeconds);
+      AppLogger.log('LyricsClient', 'Resolved Lyrics.ovh plain lyrics for "$title"');
       return state;
     }
 

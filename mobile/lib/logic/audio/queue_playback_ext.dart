@@ -250,6 +250,7 @@ extension QueuePlaybackExt on AudioQueueHandler {
         _isAdvancing = false;
         if (token != _sessionToken || activeToken != _activeLoadToken) return;
         await _ensureAudioSessionActive();
+        _crossfadeEngine.reset();
         if (shouldFadeIn) {
           try {
             await player.setVolume(0.0);
@@ -273,7 +274,6 @@ extension QueuePlaybackExt on AudioQueueHandler {
         _hasRetriedCurrentTrack = false;
         _hasDownscaledCurrentTrack = false;
         _hasEnforcedInitialVolume = shouldFadeIn;
-        _crossfadeEngine.reset();
         _cancelBufferStallWatchdog();
         if (shouldFadeIn) {
           final fadeInMs = (crossfadeSec * 600).clamp(250, 1500);

@@ -17,10 +17,14 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
   void _startVolumeWatchdog(Song? song) {
     if (song == null || _isDisposed || _crossfadeEngine.isCrossfading) return;
     _volumeWatchdogTimer?.cancel();
+    final startFadeToken = _fadeToken;
     int ticks = 0;
     _volumeWatchdogTimer = Timer.periodic(const Duration(milliseconds: 250), (timer) async {
       ticks++;
-      if (_isDisposed || _crossfadeEngine.isCrossfading || ticks > 16) {
+      if (_isDisposed ||
+          _crossfadeEngine.isCrossfading ||
+          startFadeToken != _fadeToken ||
+          ticks > 16) {
         timer.cancel();
         return;
       }
@@ -33,28 +37,13 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
           AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
         }
 
-        if (isReady) {
+        if (isReady && startFadeToken == _fadeToken) {
           try {
             await player.setVolume(targetNorm);
           } catch (e) {
             AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
           }
           timer.cancel();
-        } else {
-          double vol = 1.0;
-          try {
-            vol = player.volume;
-          } catch (e) {
-            AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
-          }
-          if (vol < 0.1 && targetNorm >= 0.2) {
-            AppLogger.log('AudioQueueHandler', 'Volume watchdog: Restoring stuck volume ($vol -> $targetNorm)');
-            try {
-              await player.setVolume(targetNorm);
-            } catch (e) {
-              AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
-            }
-          }
         }
       }
     });

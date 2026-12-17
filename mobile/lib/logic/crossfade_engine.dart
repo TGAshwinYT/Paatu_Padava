@@ -213,7 +213,9 @@ class CrossfadeEngine {
             final rollback = _onSwapRollback;
             final expectedTx = _transitionToken + 1;
             unawaited(cancelCrossfade().then((_) async {
-              await _disposeStandbyOnError();
+              if (!wasCommitted) {
+                await _disposeStandbyOnError();
+              }
               if (wasCommitted && _transitionToken == expectedTx) {
                 rollback?.call();
               }
@@ -299,7 +301,7 @@ class CrossfadeEngine {
       ),
     );
 
-    const int tickMs = 60;
+    const int tickMs = 100;
     double lastOutVol = -1.0;
     double lastInVol = -1.0;
     _crossfadeClock
@@ -428,7 +430,9 @@ class CrossfadeEngine {
               final rollback = _onSwapRollback;
               final expectedTx = _transitionToken + 1;
               unawaited(cancelCrossfade().then((_) async {
-                await _disposeStandbyOnError();
+                if (!wasCommitted) {
+                  await _disposeStandbyOnError();
+                }
                 if (wasCommitted && _transitionToken == expectedTx) {
                   rollback?.call();
                 }

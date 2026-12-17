@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/services/auth/auth_manager.dart';
 import 'package:paatu_padava_mobile/services/auth/supabase_service.dart';
@@ -81,6 +83,16 @@ void main() {
           e.toString().contains('Account sync is unavailable right now.')
         )),
       );
+    });
+
+    test('SupabaseService.signUp does not retry non-idempotent account creation', () {
+      final src = File('lib/services/auth/supabase_service.dart').readAsStringSync();
+      final signUpStart = src.indexOf('static Future<AuthResponse?> signUp(');
+      final signInStart = src.indexOf('static Future<AuthResponse?> signIn(');
+      expect(signUpStart, greaterThan(-1));
+      expect(signInStart, greaterThan(signUpStart));
+      final signUpBody = src.substring(signUpStart, signInStart);
+      expect(signUpBody.contains('_withTransientAuthRetry'), isFalse);
     });
   });
 }

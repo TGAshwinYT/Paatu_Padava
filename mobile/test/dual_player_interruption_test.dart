@@ -356,4 +356,17 @@ void main() {
     expect(p1.wasStopped, isTrue);
     expect(facade.standbyPlayer, isNull);
   });
+
+  test('skipToPrevious on first track within 3s with crossfade restores volume instead of muting', () async {
+    await handler.loadQueue([songA, songB], initialIndex: 0, autoPlay: true);
+    p1.currentPos = const Duration(seconds: 1);
+
+    await handler.skipToPrevious();
+    expect(handler.currentSong?.id, songA.id);
+    expect(p1.currentPos, Duration.zero);
+    expect(
+      p1.currentVolume,
+      closeTo(handler.getEffectiveVolumeForSong(songA), 0.01),
+    );
+  });
 }

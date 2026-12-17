@@ -556,7 +556,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
                     curve: Curves.easeOut,
                     child: Padding(
                       padding: EdgeInsets.symmetric(
-                        vertical: isActive ? 16.0 : 12.0,
+                        vertical: isActive ? 20.0 : 13.0,
                       ),
                       child: line.isBgm
                           ? BgmPulseIndicator(isActive: isActive)

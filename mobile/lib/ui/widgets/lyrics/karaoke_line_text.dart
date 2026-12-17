@@ -159,7 +159,7 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
       color: widget.isActive ? widget.baseColor.withValues(alpha: 0.38) : widget.baseColor,
       fontSize: widget.fontSize,
       fontWeight: widget.fontWeight,
-      height: 1.35,
+      height: 1.45,
       letterSpacing: -0.2,
     );
 
@@ -177,7 +177,7 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
       color: widget.isKaraokeMode
           ? const Color(0xFF06B6D4) // Vibrant cyan for karaoke
           : widget.activeColor,      // Pure crisp white for standard Bloomee playback
-      fontWeight: FontWeight.w900,
+      fontWeight: widget.fontWeight,
       shadows: [
         BoxShadow(
           color: widget.isKaraokeMode

@@ -10,8 +10,8 @@ import '../../logic/lyrics/indic_romanizer.dart';
 import '../../domain/models/song.dart';
 import '../platform/app_logger.dart';
 import 'saavn_client.dart';
+import 'lyrics_fallback_providers.dart';
 import 'lyrics_word_tag_parser.dart';
-import '../youtube_client.dart';
 
 /// Represents a single word in a synchronized lyric line with start and end timestamps.
 class LyricWord {
@@ -801,8 +801,9 @@ class LyricsClient {
           ? (((best['duration'] as num?)?.toInt() ?? 0) - durationSeconds).abs()
           : 0;
 
-      // Only accept if duration is unknown (0) or candidate matches within 12s tolerance
-      if (durationSeconds <= 0 || bestDiff <= 12) {
+      // Only accept if duration is unknown (0) or candidate matches within 25s tolerance
+      // (music videos often include 15-25s intros/outros vs studio audio).
+      if (durationSeconds <= 0 || bestDiff <= 25) {
         final rawLrc = best['syncedLyrics'] as String;
         final dual = buildDualLyrics(rawLrc);
         final state = LyricsState.loaded(rawLrc, dualLyrics: dual);
@@ -865,33 +866,22 @@ class LyricsClient {
       }
     }
 
-    // Step 4: YouTube Closed Captions / Timed Subtitles Fallback
-    String? targetYtId = trackId.length == 11 ? trackId : null;
-    if (targetYtId == null) {
-      try {
-        final ytMatches = await YouTubeClient.search('$title $primaryArtist', limit: 1);
-        if (ytMatches.isNotEmpty && ytMatches.first.id.length == 11) {
-          targetYtId = ytMatches.first.id;
-        }
-      } catch (e) {
-      AppLogger.debug('LyricsClient', 'Handled exception: $e');
-    }
-    }
-
-    if (targetYtId != null) {
-      try {
-        final ytCaptionsLrc = await YouTubeClient.fetchVideoCaptions(targetYtId);
-        if (ytCaptionsLrc != null && ytCaptionsLrc.trim().isNotEmpty) {
-          final dual = buildDualLyrics(ytCaptionsLrc);
-          final state = LyricsState.loaded(ytCaptionsLrc, dualLyrics: dual);
-          _putMemoryCache(trackId, state);
-          _savePersistentCache(trackId, ytCaptionsLrc, dual);
-          AppLogger.log('LyricsClient', 'Resolved YouTube closed captions for "$title" (video: $targetYtId)');
-          return state;
-        }
-      } catch (e) {
-        AppLogger.log('LyricsClient', 'YouTube captions fallback notice: $e');
-      }
+    // Step 4: Multi-candidate YouTube Closed Captions + Lyrics.ovh fallback
+    final fallbackLrc = await LyricsFallbackProviders.fetchBestFallbackLrc(
+      trackId: trackId,
+      title: title,
+      candidateTitle: titleCandidates.isNotEmpty ? titleCandidates.first : title,
+      primaryArtist: primaryArtist,
+      durationSeconds: durationSeconds,
+      toAutoTimedLrc: plainLyricsToAutoTimedLrc,
+    );
+    if (fallbackLrc != null && fallbackLrc.trim().isNotEmpty) {
+      final dual = buildDualLyrics(fallbackLrc);
+      final state = LyricsState.loaded(fallbackLrc, dualLyrics: dual);
+      _putMemoryCache(trackId, state);
+      _savePersistentCache(trackId, fallbackLrc, dual);
+      AppLogger.log('LyricsClient', 'Resolved fallback lyrics for "$title"');
+      return state;
     }
 
     // Step 5: If only plain text lyrics available from LRCLIB

@@ -30,6 +30,7 @@ search_router = APIRouter(prefix="/api/search", tags=["search"])
 
 @router.get("/recommendations/{song_id}")
 async def get_recommendations(
+    request: Request,
     song_id: str,
     artist: str = Query(None),
     lang: str = Query(None),
@@ -39,9 +40,9 @@ async def get_recommendations(
 ):
     """
     Get recommended songs based on a song ID.
-    Priority 1: Behavioral collaborative filtering from personal_recommender.
+    Priority 1: Behavioral collaborative filtering from personal_recommender (when warmed).
     Priority 2: Metadata recommendation_graph.
-    Priority 3: YouTube related songs fallback.
+    Returns [] immediately if empty/warming instead of blocking on datacenter YouTube scraping.
     """
     try:
         user_langs = None
@@ -50,7 +51,7 @@ async def get_recommendations(
             user_langs = [l.strip().lower() for l in user.preferred_languages.split(",") if l.strip()]
             uid = str(user.id)
         elif lang:
-            user_langs = [lang.strip().lower()]
+            user_langs = [l.strip().lower() for l in lang.split(",") if l.strip()]
         else:
             search_langs = get_user_search_languages(user)
             if search_langs:
@@ -59,14 +60,17 @@ async def get_recommendations(
         target_limit = max(limit, 20)
         results = []
 
-        p1 = personal_recommender.get_similar_songs(
-            song_id,
-            preferred_languages=user_langs,
-            user_id=uid,
-            limit=target_limit,
-        )
-        if p1:
-            results.extend(p1)
+        app_obj = getattr(request, "app", None)
+        recommender_ready = getattr(getattr(app_obj, "state", None), "recommender_ready", True)
+        if recommender_ready:
+            p1 = personal_recommender.get_similar_songs(
+                song_id,
+                preferred_languages=user_langs,
+                user_id=uid,
+                limit=target_limit,
+            )
+            if p1:
+                results.extend(p1)
 
         if len(results) < target_limit:
             primary_lang = user_langs[0] if user_langs else lang
@@ -76,18 +80,6 @@ async def get_recommendations(
             )
             if graph_recs:
                 results.extend(graph_recs)
-
-        if len(results) < target_limit:
-            needed = target_limit - len(results)
-            try:
-                yt_recs = await asyncio.wait_for(
-                    youtube.get_related_songs(song_id, limit=max(needed + 5, 16)),
-                    timeout=5.0,
-                )
-                if yt_recs:
-                    results.extend(yt_recs)
-            except Exception as yte:
-                logger.warning("YouTube related songs fetch warning: %s", yte)
 
         if user_langs:
             allowed_set = set(user_langs)
@@ -127,14 +119,16 @@ async def get_recommendations(
 
 @router.get("/related/{song_id}")
 async def get_related_songs(
+    request: Request,
     song_id: str,
     artist: str = Query(None),
     lang: str = Query(None),
+    limit: int = Query(25),
     user: models.User = Depends(get_current_user_optional),
     db: AsyncSession = Depends(get_db),
 ):
     """Alias for recommendations."""
-    return await get_recommendations(song_id, artist=artist, lang=lang, user=user, db=db)
+    return await get_recommendations(request=request, song_id=song_id, artist=artist, lang=lang, limit=limit, user=user, db=db)
 
 
 @router.get("/artist/{artist_id}")

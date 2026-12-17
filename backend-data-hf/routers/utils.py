@@ -1,8 +1,7 @@
 import ipaddress
-import json
 import logging
 import os
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 import httpx
@@ -193,11 +192,13 @@ async def get_test_location(
         except ValueError:
             target_ip = ""
 
+    from services.http_client import get_shared_http_client
+
     # Fetch geolocation data safely
     try:
         url = f"http://ip-api.com/json/{target_ip}" if target_ip else "http://ip-api.com/json/"
-        async with httpx.AsyncClient(timeout=5.0) as client:
-            response = await client.get(url)
+        async with get_shared_http_client() as client:
+            response = await client.get(url, timeout=5.0)
             data = response.json()
         
         return {
@@ -212,69 +213,3 @@ async def get_test_location(
     except Exception as e:
         logger.error("Test location fetch error: %s", e)
         return {"error": "Failed to determine location"}
-
-
-_CSP_MAX_BODY_BYTES = 8192
-_CSP_EXTENSION_PREFIXES = (
-    "chrome-extension://",
-    "moz-extension://",
-    "safari-extension://",
-    "safari-web-extension://",
-)
-
-
-def _sanitize_csp_field(value: Any, *, strip_query: bool = False, max_len: int = 200) -> str:
-    text = str(value or "")
-    if strip_query:
-        text = text.split("?", 1)[0].split("#", 1)[0]
-    text = text.replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t")
-    return text[:max_len]
-
-
-def _extract_csp_entries(payload: Any) -> List[Dict[str, Any]]:
-    if isinstance(payload, dict):
-        if isinstance(payload.get("csp-report"), dict):
-            return [payload["csp-report"]]
-        if isinstance(payload.get("body"), dict):
-            return [payload["body"]]
-        return [payload]
-    if isinstance(payload, list):
-        entries: List[Dict[str, Any]] = []
-        for item in payload[:20]:
-            if isinstance(item, dict):
-                body = item.get("body")
-                entries.append(body if isinstance(body, dict) else item)
-        return entries
-    return []
-
-
-@router.post("/csp-report")
-@limiter.limit("120/minute")
-async def receive_csp_report(request: Request):
-    """
-    Temporary CSP violation collector supporting both legacy application/csp-report
-    and Chrome Reporting API application/reports+json payloads.
-    """
-    raw_body = await request.body()
-    if len(raw_body) > _CSP_MAX_BODY_BYTES:
-        return Response(status_code=413)
-    if not raw_body.strip():
-        return Response(status_code=204)
-
-    try:
-        payload = json.loads(raw_body)
-    except (ValueError, TypeError):
-        return Response(status_code=400)
-
-    for entry in _extract_csp_entries(payload):
-        raw_blocked = str(entry.get("blocked-uri") or entry.get("blockedURL") or "")
-        if raw_blocked.lower().startswith(_CSP_EXTENSION_PREFIXES):
-            continue
-        directive = _sanitize_csp_field(
-            entry.get("violated-directive") or entry.get("effective-directive") or entry.get("effectiveDirective") or "unknown"
-        )
-        blocked = _sanitize_csp_field(raw_blocked, strip_query=True)
-        doc = _sanitize_csp_field(entry.get("document-uri") or entry.get("documentURL") or "", strip_query=True)
-        logger.warning("[CSP-Report] directive=%s blocked=%s doc=%s", directive, blocked, doc)
-
-    return Response(status_code=204)

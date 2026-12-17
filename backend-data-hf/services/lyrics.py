@@ -1,8 +1,9 @@
 import logging
 import syncedlyrics
 import asyncio
-import httpx
 from typing import Optional, Dict, List
+
+from services.http_client import get_shared_http_client
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,7 @@ async def get_lrclib_lyrics(title: str, artist: str) -> Dict:
     url = "https://lrclib.net/api/search"
     params = {"q": f"{artist} {title}"}
     
-    async with httpx.AsyncClient() as client:
+    async with get_shared_http_client() as client:
         try:
             response = await client.get(url, params=params, timeout=10.0)
             if response.status_code == 200:
@@ -53,7 +54,7 @@ async def search_tracks_by_lyrics(query: str, limit: int = 3) -> List[Dict[str, 
     if len(clean.split()) < 3:
         return []
     url = "https://lrclib.net/api/search"
-    async with httpx.AsyncClient() as client:
+    async with get_shared_http_client() as client:
         try:
             resp = await client.get(url, params={"q": clean}, timeout=2.5)
             if resp.status_code != 200:
@@ -96,7 +97,7 @@ async def get_synced_lyrics_lrclib(title: Optional[str] = None, artist: Optional
         "duration": duration
     }
     
-    async with httpx.AsyncClient() as client:
+    async with get_shared_http_client() as client:
         try:
             response = await client.get(url, params=params, timeout=10.0)
             if response.status_code == 200:

@@ -71,8 +71,8 @@ def _sentry_before_breadcrumb(crumb: dict, hint: dict) -> dict:
 
 
 def _build_sentry_init_kwargs(dsn: str) -> dict:
-    """Builds sentry_sdk.init options compatible with both sentry-sdk v2 and v3."""
-    import sentry_sdk.consts as sentry_consts
+    """Builds sentry_sdk.init options for pinned sentry-sdk v2 (and v3 if present)."""
+    import sentry_sdk
 
     opts = {
         "dsn": dsn,
@@ -81,7 +81,7 @@ def _build_sentry_init_kwargs(dsn: str) -> dict:
         "before_send": _sentry_before_send,
         "before_breadcrumb": _sentry_before_breadcrumb,
     }
-    if "data_collection" in sentry_consts.DEFAULT_OPTIONS:
+    if str(getattr(sentry_sdk, "VERSION", "")).startswith("3."):
         opts["data_collection"] = {
             "user_info": False,
             "cookies": {"mode": "off"},
@@ -139,19 +139,26 @@ artist_trie = Trie()
 from cors_config import get_allowed_origins
 allowed_origins = get_allowed_origins()
 
-async def populate_artist_trie():
-    """Populates artist autocomplete trie from curated regional artists and database history."""
-    curated = [
-        "A.R. Rahman", "Anirudh Ravichander", "Yuvan Shankar Raja", "Ilaiyaraaja",
-        "Harris Jayaraj", "Sid Sriram", "Santhosh Narayanan", "G.V. Prakash Kumar",
-        "Vidyasagar", "D. Imman", "Sean Roldan", "Devi Sri Prasad", "Thaman S",
-        "Hiphop Tamizha", "Vijay Antony", "S.P. Balasubrahmanyam", "K.J. Yesudas",
-        "Shreya Ghoshal", "Chinmayi Sripaada", "Jonita Gandhi", "Pradeep Kumar",
-        "Stephen Zechariah", "Sushin Shyam", "Hesham Abdul Wahab", "Deepak Dev",
-        "Pritam", "Arijit Singh", "Badshah", "Diljit Dosanjh", "Armaan Malik"
-    ]
-    for name in curated:
+_CURATED_ARTISTS = [
+    "A.R. Rahman", "Anirudh Ravichander", "Yuvan Shankar Raja", "Ilaiyaraaja",
+    "Harris Jayaraj", "Sid Sriram", "Santhosh Narayanan", "G.V. Prakash Kumar",
+    "Vidyasagar", "D. Imman", "Sean Roldan", "Devi Sri Prasad", "Thaman S",
+    "Hiphop Tamizha", "Vijay Antony", "S.P. Balasubrahmanyam", "K.J. Yesudas",
+    "Shreya Ghoshal", "Chinmayi Sripaada", "Jonita Gandhi", "Pradeep Kumar",
+    "Stephen Zechariah", "Sushin Shyam", "Hesham Abdul Wahab", "Deepak Dev",
+    "Pritam", "Arijit Singh", "Badshah", "Diljit Dosanjh", "Armaan Malik",
+]
+
+
+def seed_curated_artist_trie():
+    """Seeds curated regional artists into artist_trie synchronously (< 1 ms, zero I/O)."""
+    for name in _CURATED_ARTISTS:
         artist_trie.insert(name)
+
+
+async def populate_artist_trie():
+    """Supplements artist autocomplete trie from database listening/liked history."""
+    seed_curated_artist_trie()
 
     try:
         async with AsyncSessionLocal() as session:
@@ -163,9 +170,11 @@ async def populate_artist_trie():
             for a in liked_res.scalars().all():
                 if a and len(a.strip()) > 1:
                     artist_trie.insert(a.strip())
-        logger.info("[TRIE] Artist autocomplete trie populated (%d curated + DB entries).", len(curated))
+        logger.info("[TRIE] Artist autocomplete trie populated (%d curated + DB entries).", len(_CURATED_ARTISTS))
     except Exception as e:
         logger.warning("[TRIE] Curated artists populated, DB supplement deferred: %s", e)
+    finally:
+        app.state.trie_ready = True
 
 # Ensure tables are created (Simple approach for development)
 async def create_tables():
@@ -259,22 +268,37 @@ async def load_initial_graph_data():
 async def recommender_background_worker():
     """
     Background worker that runs an initial build of the PersonalRecommender
-    and then periodically rebuilds every 20 minutes (1200 seconds).
+    (with fast exponential retry backoff on cold-DB failures) and then
+    periodically rebuilds every 20 minutes (1200 seconds).
     """
-    await asyncio.sleep(2) # Give DB connections a moment to settle
+    await asyncio.sleep(2)  # Give DB connections a moment to settle
+    retry_delay = 10
     while True:
         try:
             logger.info("[RECOMMENDER] Rebuilding personal recommender model in background...")
             async with AsyncSessionLocal() as session:
                 await personal_recommender.rebuild(session)
+            app.state.recommender_ready = True
+            retry_delay = 1200
+            await asyncio.sleep(1200)
         except Exception as e:
-            logger.warning("[RECOMMENDER] Background rebuild error: %s", e)
-        await asyncio.sleep(1200)
+            logger.warning("[RECOMMENDER] Background rebuild error (retrying in %ds): %s", retry_delay, e)
+            await asyncio.sleep(retry_delay)
+            if not getattr(app.state, "recommender_ready", False):
+                retry_delay = min(1200, retry_delay * 3)
+            else:
+                retry_delay = 1200
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from services.http_client import init_shared_http_client, close_shared_http_client
+
     # Startup logic
     logger.info("[INIT] Starting Paatu Padava Backend Lifespan...")
+    app.state.trie_ready = False
+    app.state.recommender_ready = False
+    await init_shared_http_client()
+    seed_curated_artist_trie()
     
     # 0. Diagnostic DNS Check (Derived dynamically from DATABASE_URL / DB_HOST)
     db_raw = os.getenv("DATABASE_URL", "")
@@ -325,8 +349,8 @@ async def lifespan(app: FastAPI):
         FastAPICache.init(InMemoryBackend(), prefix="paatu-cache")
         logger.info("[INIT] FastAPICache initialized with InMemoryBackend (REDIS_URL not configured).")
     
-    # 3. Populate Autocomplete Trie (curated regional artists + database history)
-    await populate_artist_trie()
+    # 3. Supplement Autocomplete Trie from DB (Backgrounded; curated artists already seeded)
+    asyncio.create_task(populate_artist_trie())
     
     # 4. Populate Recommendation Graph (Backgrounded)
     asyncio.create_task(load_initial_graph_data())
@@ -337,6 +361,7 @@ async def lifespan(app: FastAPI):
     yield
     # Shutdown logic
     logger.info("[INIT] Shutting down Paatu Padava Backend...")
+    await close_shared_http_client()
 
 _is_prod = os.getenv("ENV", os.getenv("ENVIRONMENT", "")).lower() == "production"
 app = FastAPI(
@@ -347,6 +372,8 @@ app = FastAPI(
     openapi_url=None if _is_prod else "/openapi.json",
 )
 app.state.limiter = limiter
+app.state.trie_ready = False
+app.state.recommender_ready = False
 app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
@@ -367,6 +394,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"],
 )
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
@@ -455,6 +483,8 @@ async def readiness_check(request: Request):
         "status": "ok" if db_ok else "degraded",
         "db": "ok" if db_ok else "unavailable",
         "redis": "ok" if redis_ok else "unavailable",
+        "trie_ready": bool(getattr(request.app.state, "trie_ready", False)),
+        "recommender_ready": bool(getattr(request.app.state, "recommender_ready", False)),
     }
     return JSONResponse(status_code=200 if db_ok else 503, content=payload)
 

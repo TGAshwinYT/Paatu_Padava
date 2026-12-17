@@ -3,14 +3,13 @@ import logging
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from limiter_config import limiter, get_client_ip, Request
+from limiter_config import get_client_ip, limiter
 import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 from upstash_redis.asyncio import Redis as UpstashRedis
 
 from auth_utils import get_current_user, get_current_user_optional
 from connection import get_db, get_redis
-from limiter_config import limiter
 import models
 from services import youtube
 from services.home_feed import (
@@ -63,9 +62,11 @@ async def get_spotify_token(
         except Exception as err:
             logger.warning("[SPOTIFY] Redis get failed: %s", err)
 
+    from services.http_client import get_shared_http_client
+
     credentials = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode()
     try:
-        async with httpx.AsyncClient(timeout=10.0) as client:
+        async with get_shared_http_client() as client:
             resp = await client.post(
                 "https://accounts.spotify.com/api/token",
                 data={"grant_type": "client_credentials"},
@@ -73,6 +74,7 @@ async def get_spotify_token(
                     "Authorization": f"Basic {credentials}",
                     "Content-Type": "application/x-www-form-urlencoded",
                 },
+                timeout=10.0,
             )
         if resp.status_code != 200:
             raise HTTPException(status_code=502, detail="Failed to obtain Spotify access token from upstream.")

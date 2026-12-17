@@ -19,5 +19,5 @@ fastapi-cache2>=0.2.1
 jinja2>=3.1.2
 slowapi>=0.1.9
 ytmusicapi>=1.5.0
-yt-dlp==2025.10.22
-sentry-sdk>=2.0.0
+yt-dlp>=2026.7.4
+sentry-sdk[fastapi]>=2.0.0,<3.0.0

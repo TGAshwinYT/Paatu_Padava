@@ -15,6 +15,7 @@ from services.stream_security import verify_signed_media_token
 
 logger = logging.getLogger(__name__)
 _SESSION_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,128}$")
+_logged_xff_hop_counts: set[int] = set()
 
 
 def get_client_ip(request: Request) -> str:
@@ -27,7 +28,10 @@ def get_client_ip(request: Request) -> str:
     if forwarded:
         ips = [ip.strip() for ip in forwarded.split(",") if ip.strip()]
         if ips:
-            logger.info("X-Forwarded-For hops: %d", len(ips))  # TEMP: remove after verifying TRUSTED_PROXY_COUNT
+            hop_count = len(ips)
+            if hop_count not in _logged_xff_hop_counts and len(_logged_xff_hop_counts) < 16:
+                _logged_xff_hop_counts.add(hop_count)
+                logger.info("X-Forwarded-For hops: %d", hop_count)  # TEMP: remove after verifying TRUSTED_PROXY_COUNT
             try:
                 proxy_count = max(1, int(os.getenv("TRUSTED_PROXY_COUNT", "1")))
             except ValueError:

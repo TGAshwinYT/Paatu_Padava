@@ -19,14 +19,6 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    if args.check and "--hash=sha256:" not in REQ_OUT.read_text(encoding="utf-8"):
-        print(
-            "::warning::backend-data-hf/requirements.txt is not yet compiled with hashes; "
-            "skipping drift check until compile-linux-lockfile is committed.",
-            file=sys.stderr,
-        )
-        return 0
-
     cmd = [
         sys.executable,
         "-m",

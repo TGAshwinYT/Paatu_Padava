@@ -3,11 +3,22 @@ part of 'crossfade_engine.dart';
 extension CrossfadeStandbyExt on CrossfadeEngine {
   Future<T> _withStandbyLock<T>(Future<T> Function() action) {
     final completer = Completer<T>();
-    _standbyLockTail = _standbyLockTail.then((_) async {
+    _standbyLockTail = _standbyLockTail.catchError((_) {}).then((_) async {
       try {
-        completer.complete(await action());
+        final result = await action();
+        if (!completer.isCompleted) {
+          if (identical(result, completer.future)) {
+            completer.completeError(
+              StateError('Refused to complete future with itself'),
+            );
+          } else {
+            completer.complete(result);
+          }
+        }
       } catch (e, st) {
-        completer.completeError(e, st);
+        if (!completer.isCompleted) {
+          completer.completeError(e, st);
+        }
       }
     });
     return completer.future;

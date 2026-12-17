@@ -58,6 +58,7 @@ class CrossfadeEngine {
 
   String? _preloadedSongId;
   bool _isPreloadedReady = false;
+  String? _inFlightPreloadSongId;
   ConcatenatingAudioSource? _standbyPlaylistSource;
   bool _isPaused = false;
   int _elapsedCrossfadeMs = 0;
@@ -135,11 +136,23 @@ class CrossfadeEngine {
     if (facade == null || standbyFactory == null) return;
     if (_state == CrossfadeState.crossfading) return;
     if (_preloadedSongId == songId && _isPreloadedReady) return;
+    if (_inFlightPreloadSongId == songId) return;
 
     final attempt = ++_preloadAttemptToken;
+    _inFlightPreloadSongId = songId;
     try {
       final standby = facade!.getOrCreateStandby(standbyFactory!);
       if (standby == null) return;
+      if (_inFlightPreloadSongId == songId && _preloadedSongId != null && _preloadedSongId != songId) {
+        try {
+          await standby.stop();
+        } catch (e) {
+          AppLogger.debug('CrossfadeEngine', 'Standby pre-load stop notice: $e');
+        }
+        if (attempt != _preloadAttemptToken || _state == CrossfadeState.crossfading) {
+          return;
+        }
+      }
       _preloadedSongId = songId;
       _isPreloadedReady = false;
       final playlistSource = source is ConcatenatingAudioSource
@@ -168,6 +181,10 @@ class CrossfadeEngine {
       }
       AppLogger.log(
           'CrossfadeEngine', 'Standby preload failed (will fallback to gapless): $e');
+    } finally {
+      if (attempt == _preloadAttemptToken) {
+        _inFlightPreloadSongId = null;
+      }
     }
   }
 
@@ -175,6 +192,7 @@ class CrossfadeEngine {
   Future<void> invalidateStandby() async {
     if (_state == CrossfadeState.crossfading) return;
     _preloadAttemptToken++;
+    _inFlightPreloadSongId = null;
     _preloadedSongId = null;
     _isPreloadedReady = false;
     _standbyPlaylistSource = null;
@@ -432,14 +450,16 @@ class CrossfadeEngine {
     _crossfadeClock.stop();
     try {
       await _activePlayer.pause();
-      if (opToken != _transportOpToken ||
-          txToken != _transitionToken ||
-          _state != CrossfadeState.crossfading) {
-        return;
-      }
+    } catch (e) {
+      AppLogger.debug('CrossfadeEngine', 'pauseCrossfade active notice: $e');
+    }
+    if (opToken != _transportOpToken || txToken != _transitionToken) {
+      return;
+    }
+    try {
       await facade?.standbyPlayer?.pause();
     } catch (e) {
-      AppLogger.debug('CrossfadeEngine', 'pauseCrossfade notice: $e');
+      AppLogger.debug('CrossfadeEngine', 'pauseCrossfade standby notice: $e');
     }
   }
 
@@ -491,6 +511,7 @@ class CrossfadeEngine {
     final myTxToken = ++_transitionToken;
     _transportOpToken++;
     _preloadAttemptToken++;
+    _inFlightPreloadSongId = null;
     _orchestratorTimer?.cancel();
     _cancelFadeTimer();
     _tempoRampTimer?.cancel();
@@ -577,6 +598,7 @@ class CrossfadeEngine {
     _transitionToken++;
     _transportOpToken++;
     _preloadAttemptToken++;
+    _inFlightPreloadSongId = null;
     _orchestratorTimer?.cancel();
     _cancelFadeTimer();
     _tempoRampTimer?.cancel();
@@ -626,6 +648,7 @@ class CrossfadeEngine {
   void dispose() {
     _transitionToken++;
     _preloadAttemptToken++;
+    _inFlightPreloadSongId = null;
     _orchestratorTimer?.cancel();
     _cancelFadeTimer();
     _tempoRampTimer?.cancel();

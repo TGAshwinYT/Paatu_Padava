@@ -48,6 +48,14 @@ extension PlayerControlsExt on PaatuAudioHandler {
       await _queueHandler.crossfadeEngine.pauseCrossfade();
     } else {
       await _player.pause();
+      final standby = _playerFacade.standbyPlayer;
+      if (standby != null && standby.playing) {
+        try {
+          await standby.pause();
+        } catch (e) {
+          AppLogger.debug('PaatuAudioHandler', 'Standby pause notice: $e');
+        }
+      }
     }
     _queueHandler.persistCurrentSession();
     _queueHandler.startIdleTimer();
@@ -103,7 +111,16 @@ extension PlayerControlsExt on PaatuAudioHandler {
         AppLogger.debug('PaatuAudioHandler', 'AudioSession setActive(false) notice on stop: $e');
       }
     }
+    await _queueHandler.crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
     await _player.stop();
+    final standby = _playerFacade.standbyPlayer;
+    if (standby != null) {
+      try {
+        await standby.stop();
+      } catch (e) {
+        AppLogger.debug('PaatuAudioHandler', 'Standby stop notice: $e');
+      }
+    }
     _broadcastState();
   }
 

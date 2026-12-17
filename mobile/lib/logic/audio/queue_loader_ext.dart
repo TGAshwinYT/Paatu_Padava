@@ -75,6 +75,11 @@ extension QueueLoaderExt on AudioQueueHandler {
       AppLogger.log('AudioQueueHandler', 'loadQueue: ${orderedTracks.length} tracks (rotated from initialIndex=$initialIndex), autoPlay=$autoPlay');
 
       try {
+        await _crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
+      } catch (e) {
+        AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+      }
+      try {
         await player.stop();
       } catch (e) {
         AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');

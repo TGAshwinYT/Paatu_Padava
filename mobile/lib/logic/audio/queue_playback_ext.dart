@@ -146,6 +146,7 @@ extension QueuePlaybackExt on AudioQueueHandler {
     _isPreparing = true;
 
     try {
+      await _crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
       var song = entity.toSong();
 
       final verifiedLocalPath = (song.localFilePath != null && File(song.localFilePath!).existsSync())

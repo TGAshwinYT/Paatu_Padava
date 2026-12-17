@@ -275,63 +275,81 @@ class CrossfadeEngine {
       return false;
     }
 
-    const int tickMs = 80;
-    bool tickInFlight = false;
+    final committed = onSwapCommitted();
+    if (!committed) {
+      AppLogger.log('CrossfadeEngine',
+          'Crossfade swap rejected by queue state -> cancelling cleanly');
+      await cancelCrossfade(snapActiveToFull: true);
+      return false;
+    }
+
+    // BloomeeTunes pattern: swap active role immediately when incoming playback
+    // starts so UI, notification, EQ, and Prev/Next target the incoming track
+    // while outgoingPlayer fades out in the background.
+    facade?.swapRoles();
+    _preloadedSongId = null;
+    _isPreloadedReady = false;
+    _standbyPlaylistSource = null;
+    _swapCommitted = true;
+
+    unawaited(
+      onIncomingTrackStarted(
+        _activePlayer,
+        isCurrent: () => txToken == _transitionToken,
+      ),
+    );
+
+    const int tickMs = 60;
     double lastOutVol = -1.0;
     double lastInVol = -1.0;
     _crossfadeClock
       ..reset()
       ..start();
     _orchestratorTimer =
-        Timer.periodic(const Duration(milliseconds: tickMs), (timer) async {
+        Timer.periodic(const Duration(milliseconds: tickMs), (timer) {
       if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
         timer.cancel();
         return;
       }
-      if (_isPaused || tickInFlight) return;
+      if (_isPaused) return;
 
-      tickInFlight = true;
-      try {
-        _elapsedCrossfadeMs = _crossfadeClock.elapsedMilliseconds;
-        final t = (_elapsedCrossfadeMs / _totalCrossfadeMs).clamp(0.0, 1.0);
-        final (outRatio, inRatio) = (plan != null)
-            ? BeatMatchEngine.calculateAutomixCurve(t)
-            : EqualPowerCurve.calculate(t);
+      _elapsedCrossfadeMs = _crossfadeClock.elapsedMilliseconds;
+      final t = (_elapsedCrossfadeMs / _totalCrossfadeMs).clamp(0.0, 1.0);
+      final (outRatio, inRatio) = (plan != null)
+          ? BeatMatchEngine.calculateAutomixCurve(t)
+          : EqualPowerCurve.calculate(t);
 
-        final targetOut = (_outgoingNorm * outRatio).clamp(0.0, 1.0);
-        final targetIn = (_incomingNorm * inRatio).clamp(0.0, 1.0);
+      final targetOut = (_outgoingNorm * outRatio).clamp(0.0, 1.0);
+      final targetIn = (_incomingNorm * inRatio).clamp(0.0, 1.0);
 
+      // Fire-and-forget volume updates (BloomeeTunes VolumeFader pattern):
+      // never await MethodChannel setVolume inside the timer tick.
+      if (t >= 1.0 || (targetOut - lastOutVol).abs() >= 0.015) {
+        lastOutVol = targetOut;
         try {
-          if (t >= 1.0 || (targetOut - lastOutVol).abs() >= 0.015) {
-            lastOutVol = targetOut;
-            await outgoingPlayer.setVolume(targetOut);
-          }
-          if (txToken != _transitionToken ||
-              _state != CrossfadeState.crossfading) {
-            timer.cancel();
-            return;
-          }
-          if (t >= 1.0 || (targetIn - lastInVol).abs() >= 0.015) {
-            lastInVol = targetIn;
-            await standby.setVolume(targetIn);
-          }
+          unawaited(outgoingPlayer.setVolume(targetOut).catchError((Object e) {
+            AppLogger.debug('CrossfadeEngine', 'tick outgoing vol notice: $e');
+          }));
         } catch (e) {
-          AppLogger.log('CrossfadeEngine', 'Crossfade tick volume error: $e');
+          AppLogger.debug('CrossfadeEngine', 'tick outgoing vol catch: $e');
         }
+      }
+      if (t >= 1.0 || (targetIn - lastInVol).abs() >= 0.015) {
+        lastInVol = targetIn;
+        try {
+          unawaited(_activePlayer.setVolume(targetIn).catchError((Object e) {
+            AppLogger.debug('CrossfadeEngine', 'tick incoming vol notice: $e');
+          }));
+        } catch (e) {
+          AppLogger.debug('CrossfadeEngine', 'tick incoming vol catch: $e');
+        }
+      }
 
-        if (t >= 1.0 &&
-            txToken == _transitionToken &&
-            _state == CrossfadeState.crossfading) {
-          timer.cancel();
-          await _completeDualCrossfade(
-            outgoingPlayer,
-            incoming,
-            txToken,
-            onSwapCommitted: onSwapCommitted,
-          );
-        }
-      } finally {
-        tickInFlight = false;
+      if (t >= 1.0 &&
+          txToken == _transitionToken &&
+          _state == CrossfadeState.crossfading) {
+        timer.cancel();
+        unawaited(_completeDualCrossfade(outgoingPlayer, incoming, txToken));
       }
     });
 
@@ -341,28 +359,12 @@ class CrossfadeEngine {
   Future<void> _completeDualCrossfade(
     AudioPlayer outgoingPlayer,
     Song incoming,
-    int txToken, {
-    required bool Function() onSwapCommitted,
-  }) async {
+    int txToken,
+  ) async {
     if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
       return;
     }
 
-    final committed = onSwapCommitted();
-    if (!committed) {
-      AppLogger.log('CrossfadeEngine',
-          'Crossfade swap rejected by queue state -> cancelling cleanly');
-      await cancelCrossfade(snapActiveToFull: true);
-      return;
-    }
-
-    // Swap roles BEFORE stopping outgoingPlayer so its stop/idle events
-    // are dropped by ActivePlayerFacade's generation guard.
-    facade?.swapRoles();
-    _preloadedSongId = null;
-    _isPreloadedReady = false;
-    _standbyPlaylistSource = null;
-    _swapCommitted = true;
     _setState(CrossfadeState.completed);
 
     try {
@@ -372,14 +374,7 @@ class CrossfadeEngine {
     } catch (e) {
       AppLogger.log('CrossfadeEngine', 'Outgoing player stop error: $e');
     }
-    await _releaseStandbyBuffer();
 
-    if (txToken != _transitionToken) return;
-
-    await onIncomingTrackStarted(
-      _activePlayer,
-      isCurrent: () => txToken == _transitionToken,
-    );
     if (txToken != _transitionToken) return;
     _lastPreparedPairKey = null;
     _setState(CrossfadeState.idle);
@@ -483,57 +478,33 @@ class CrossfadeEngine {
     _activeBeatMatchPlan = null;
     final standby = facade?.standbyPlayer;
 
-    if (promoteCommittedStandby && wasCommitted && standby != null) {
-      final outgoingPlayer = _activePlayer;
-      facade?.swapRoles();
+    if (standby != null) {
       try {
-        await outgoingPlayer.stop();
+        await standby.stop();
       } catch (e) {
         AppLogger.debug(
-            'CrossfadeEngine', 'cancelCrossfade promote stop notice: $e');
+            'CrossfadeEngine', 'cancelCrossfade standby stop notice: $e');
       }
       try {
-        await outgoingPlayer.setVolume(1.0);
-        await outgoingPlayer.setSpeed(1.0);
+        await standby.setVolume(wasCommitted ? 1.0 : 0.0);
+        await standby.setSpeed(1.0);
       } catch (e) {
         AppLogger.debug(
-            'CrossfadeEngine', 'cancelCrossfade promote reset notice: $e');
+            'CrossfadeEngine', 'cancelCrossfade standby reset notice: $e');
       }
+    }
+
+    if (snapActiveToFull && previousState != CrossfadeState.idle) {
+      final targetRestore =
+          (wasCommitted || previousState == CrossfadeState.completed)
+              ? _incomingNorm
+              : _outgoingNorm;
       try {
-        await _activePlayer.setVolume(_incomingNorm);
+        await _activePlayer.setVolume(targetRestore);
         await _activePlayer.setSpeed(1.0);
       } catch (e) {
         AppLogger.debug(
-            'CrossfadeEngine', 'cancelCrossfade promote restore notice: $e');
-      }
-    } else {
-      if (standby != null) {
-        try {
-          await standby.stop();
-        } catch (e) {
-          AppLogger.debug(
-              'CrossfadeEngine', 'cancelCrossfade standby stop notice: $e');
-        }
-        try {
-          await standby.setVolume(0.0);
-          await standby.setSpeed(1.0);
-        } catch (e) {
-          AppLogger.debug(
-              'CrossfadeEngine', 'cancelCrossfade standby mute notice: $e');
-        }
-      }
-
-      if (snapActiveToFull && previousState != CrossfadeState.idle) {
-        final targetRestore = previousState == CrossfadeState.completed
-            ? _incomingNorm
-            : _outgoingNorm;
-        try {
-          await _activePlayer.setVolume(targetRestore);
-          await _activePlayer.setSpeed(1.0);
-        } catch (e) {
-          AppLogger.debug(
-              'CrossfadeEngine', 'cancelCrossfade active restore notice: $e');
-        }
+            'CrossfadeEngine', 'cancelCrossfade active restore notice: $e');
       }
     }
 
@@ -545,6 +516,7 @@ class CrossfadeEngine {
 
   void reset() {
     final wasCrossfading = _state == CrossfadeState.crossfading;
+    final wasCommitted = _swapCommitted;
     _transitionToken++;
     _transportOpToken++;
     _preloadAttemptToken++;
@@ -583,7 +555,8 @@ class CrossfadeEngine {
     }
     try {
       if (wasCrossfading) {
-        unawaited(_activePlayer.setVolume(_outgoingNorm).catchError((Object e) {
+        final restoreVol = wasCommitted ? _incomingNorm : _outgoingNorm;
+        unawaited(_activePlayer.setVolume(restoreVol).catchError((Object e) {
           AppLogger.debug('CrossfadeEngine', 'reset active vol notice: $e');
         }));
       }

@@ -165,7 +165,8 @@ void main() {
     );
 
     expect(started, isTrue);
-    expect(swapCommitted, isFalse);
+    expect(swapCommitted, isTrue);
+    expect(facade.activePlayer, same(p2));
     expect(engine.isCrossfading, isTrue);
     expect(p2.isPlaying, isTrue);
 
@@ -179,7 +180,7 @@ void main() {
     expect(swapCommitted, isTrue);
     expect(engine.state, CrossfadeState.idle);
     expect(facade.activePlayer, same(p2));
-    expect(facade.standbyPlayer, isNull);
+    expect(facade.standbyPlayer, same(p1));
     expect(p1.wasStopped, isTrue);
     expect(p1.currentVolume, 1.0);
     expect(p2.currentVolume, closeTo(0.9, 0.05));
@@ -223,7 +224,7 @@ void main() {
 
     await engine.cancelCrossfade();
     expect(engine.state, CrossfadeState.idle);
-    expect(p2.wasStopped, isTrue);
+    expect(p1.wasStopped, isTrue);
 
     engine.dispose();
     await facade.dispose();
@@ -279,7 +280,8 @@ void main() {
     );
 
     await engine.cancelCrossfade();
-    expect(p1.currentVolume, closeTo(0.65, 0.01));
+    expect(p2.currentVolume, closeTo(0.95, 0.01));
+    expect(p1.isPlaying, isFalse);
     expect(engine.state, CrossfadeState.idle);
 
     // Verify reset() during an active crossfade stops standby and clears preload state
@@ -298,7 +300,7 @@ void main() {
     );
     engine.reset();
     expect(p2.isPlaying, isFalse);
-    expect(p1.currentVolume, closeTo(0.7, 0.01));
+    expect(p1.currentVolume, closeTo(0.9, 0.01));
     expect(engine.canStartDualCrossfade(nextSongId: songB.id), isFalse);
 
     engine.dispose();

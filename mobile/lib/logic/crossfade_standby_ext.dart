@@ -131,12 +131,4 @@ extension CrossfadeStandbyExt on CrossfadeEngine {
           'CrossfadeEngine', 'disposeStandbyOnError notice: $e');
     }
   }
-
-  Future<void> _releaseStandbyBuffer() async {
-    if (_state == CrossfadeState.crossfading) return;
-    await _withStandbyLock<void>(() async {
-      if (_state == CrossfadeState.crossfading || _isPreloadedReady) return;
-      await facade?.disposeStandby();
-    });
-  }
 }

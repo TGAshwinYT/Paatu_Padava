@@ -216,13 +216,15 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
     required String expectedSongId,
     required int expectedSessionToken,
     ConcatenatingAudioSource? standbyPlaylistSource,
+    bool allowDuringTransition = false,
   }) {
     if (_isDisposed ||
-        _isTransitioning ||
+        (!allowDuringTransition && _isTransitioning) ||
         _sessionToken != expectedSessionToken ||
         nextTrack?.id != expectedSongId) {
       return false;
     }
+    final wasTransitioning = _isTransitioning;
     _isTransitioning = true;
     try {
       _lastCompletedTrackId = _currentTrack?.id;
@@ -282,7 +284,7 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
       }
       return true;
     } finally {
-      _isTransitioning = false;
+      _isTransitioning = wasTransitioning;
     }
   }
 

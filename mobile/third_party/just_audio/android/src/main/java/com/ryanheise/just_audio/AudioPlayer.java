@@ -95,6 +95,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     private IcyHeaders icyHeaders;
     private int errorCount;
     private AudioAttributes pendingAudioAttributes;
+    private boolean attachedKaraokeDsp = false;
     private LoadControl loadControl;
     private boolean offloadSchedulingEnabled;
     private LivePlaybackSpeedControl livePlaybackSpeedControl;
@@ -776,12 +777,20 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             if (livePlaybackSpeedControl != null) {
                 builder.setLivePlaybackSpeedControl(livePlaybackSpeedControl);
             }
+            final boolean useSharedDsp = KaraokeDsp.getInstance().tryAcquireDsp(this);
+            attachedKaraokeDsp = useSharedDsp;
             DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(context) {
                 @Override
                 protected AudioSink buildAudioSink(
                         Context context,
                         boolean enableFloatOutput,
                         boolean enableAudioTrackPlaybackParams) {
+                    if (!useSharedDsp) {
+                        return new DefaultAudioSink.Builder(context)
+                                .setEnableFloatOutput(enableFloatOutput)
+                                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                                .build();
+                    }
                     AudioProcessor rustProc = KaraokeDsp.getInstance().getRustProcessor();
                     return new DefaultAudioSink.Builder(context)
                             .setEnableFloatOutput(enableFloatOutput)
@@ -793,7 +802,6 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 }
             };
             builder.setRenderersFactory(renderersFactory);
-            KaraokeDsp.getInstance().setAttached(true);
 
             player = builder.build();
             // The latest ExoPlayer enables offload scheduling by default but
@@ -1075,7 +1083,10 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         clearAudioEffects();
         if (player != null) {
             player.release();
-            KaraokeDsp.getInstance().setAttached(false);
+            if (attachedKaraokeDsp) {
+                KaraokeDsp.getInstance().releaseDsp(this);
+                attachedKaraokeDsp = false;
+            }
             player = null;
             processingState = ProcessingState.none;
             broadcastImmediatePlaybackEvent();

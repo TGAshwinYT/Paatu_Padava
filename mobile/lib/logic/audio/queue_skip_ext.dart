@@ -45,6 +45,7 @@ extension QueueSkipExt on AudioQueueHandler {
                 expectedSongId: incomingEntity.id,
                 expectedSessionToken: expectedToken,
                 standbyPlaylistSource: standbySource,
+                allowDuringTransition: true,
               ),
               onSwapRollback: () {
                 if (!_isDisposed && currentSong != null) {

@@ -15,6 +15,7 @@ public class KaraokeDsp {
     private final CenterCancellationAudioProcessor processor;
     private volatile AudioProcessor rustProcessor = null;
     private volatile boolean isAttached = false;
+    private volatile Object activeOwner = null;
     private volatile float targetAttenuation = 0.0f;
 
     private KaraokeDsp() {
@@ -39,6 +40,30 @@ public class KaraokeDsp {
 
     public synchronized void setAttached(boolean attached) {
         this.isAttached = attached;
+        if (!attached) {
+            this.activeOwner = null;
+        }
+    }
+
+    /**
+     * Grants exclusive ownership of the shared DSP/Rust AudioProcessor to a single
+     * ExoPlayer instance at a time so concurrent dual-player crossfades never
+     * corrupt shared native buffers.
+     */
+    public synchronized boolean tryAcquireDsp(Object owner) {
+        if (activeOwner == null || activeOwner == owner) {
+            activeOwner = owner;
+            isAttached = true;
+            return true;
+        }
+        return false;
+    }
+
+    public synchronized void releaseDsp(Object owner) {
+        if (activeOwner == owner) {
+            activeOwner = null;
+            isAttached = false;
+        }
     }
 
     public boolean isAttached() {

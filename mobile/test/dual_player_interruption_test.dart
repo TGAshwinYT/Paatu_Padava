@@ -257,16 +257,17 @@ void main() {
     );
     expect(started, isTrue);
     expect(handler.crossfadeEngine.isCrossfading, isTrue);
+    expect(facade.activePlayer, same(p2));
     expect(p2.isPlaying, isTrue);
 
     await handler.loadQueue([songC], initialIndex: 0, autoPlay: true);
     expect(handler.crossfadeEngine.isCrossfading, isFalse);
-    expect(p2.isPlaying, isFalse);
+    expect(p1.isPlaying, isFalse);
     expect(handler.currentSong?.id, songC.id);
 
     await Future<void>.delayed(const Duration(milliseconds: 500));
     expect(handler.currentSong?.id, songC.id);
-    expect(facade.activePlayer, same(p1));
+    expect(facade.activePlayer, same(p2));
   });
 
   test('ProcessingState.ready during active crossfade does not reset outgoing volume to 1.0', () async {
@@ -287,12 +288,12 @@ void main() {
     );
 
     await Future<void>.delayed(const Duration(milliseconds: 200));
-    final fadedVolume = p1.currentVolume;
+    final fadedVolume = p2.currentVolume;
     expect(fadedVolume, lessThan(0.95));
 
-    p1.emitPlayerState(true, ProcessingState.ready);
+    p2.emitPlayerState(true, ProcessingState.ready);
     await Future<void>.delayed(const Duration(milliseconds: 20));
-    expect(p1.currentVolume, lessThan(0.95));
+    expect(p2.currentVolume, lessThan(0.95));
 
     await handler.crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
   });
@@ -355,7 +356,7 @@ void main() {
     expect(handler.currentSong?.id, songB.id);
     expect(facade.activePlayer, same(p2));
     expect(p1.wasStopped, isTrue);
-    expect(facade.standbyPlayer, isNull);
+    expect(facade.standbyPlayer, same(p1));
   });
 
   test('skipToPrevious on first track within 3s with crossfade restores volume instead of muting', () async {

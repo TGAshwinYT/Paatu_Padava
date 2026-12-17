@@ -85,14 +85,14 @@ class _MiniPlayerState extends State<MiniPlayer>
       if (velocity < 0) {
         audioHandler.skipToNext();
       } else {
-        audioHandler.skipToPrevious();
+        audioHandler.skipToPrevious(forcePreviousTrack: true);
       }
     } else if (displacement < -swipeThreshold) {
       HapticFeedback.mediumImpact();
       audioHandler.skipToNext();
     } else if (displacement > swipeThreshold) {
       HapticFeedback.mediumImpact();
-      audioHandler.skipToPrevious();
+      audioHandler.skipToPrevious(forcePreviousTrack: true);
     }
     _gestureDisplacement = 0.0;
     _animateSnapBack();

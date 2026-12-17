@@ -541,7 +541,8 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
       );
 
   @override
-  Future<void> skipToPrevious() => _skipToPreviousImpl();
+  Future<void> skipToPrevious({bool forcePreviousTrack = false}) =>
+      _skipToPreviousImpl(forcePreviousTrack: forcePreviousTrack);
 
   // ================= Android Auto & MediaBrowserService Hierarchy ================= //
 

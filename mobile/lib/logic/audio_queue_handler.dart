@@ -444,7 +444,8 @@ class AudioQueueHandler {
       _skipToNextImpl(isUserInitiated: isUserInitiated, bypassTransitionLock: bypassTransitionLock);
 
   /// Skip to previous track in playback history or context sequence
-  Future<void> skipToPrevious() => _skipToPreviousImpl();
+  Future<void> skipToPrevious({bool forcePreviousTrack = false}) =>
+      _skipToPreviousImpl(forcePreviousTrack: forcePreviousTrack);
 
   /// Jump directly to any index in the merged queue with guaranteed index alignment
   Future<void> jumpToIndex(int targetIndex) => _jumpToIndexImpl(targetIndex);

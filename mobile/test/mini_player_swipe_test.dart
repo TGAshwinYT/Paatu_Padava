@@ -9,6 +9,7 @@ import 'helpers/layout_harness.dart';
 class _SpyAudioHandler extends PaatuAudioHandler {
   int nextCount = 0;
   int prevCount = 0;
+  bool? lastForcePreviousTrack;
 
   @override
   Future<void> skipToNext() async {
@@ -16,8 +17,9 @@ class _SpyAudioHandler extends PaatuAudioHandler {
   }
 
   @override
-  Future<void> skipToPrevious() async {
+  Future<void> skipToPrevious({bool forcePreviousTrack = false}) async {
     prevCount++;
+    lastForcePreviousTrack = forcePreviousTrack;
   }
 }
 
@@ -138,6 +140,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 320));
 
     expect(spyHandler.prevCount, 1);
+    expect(spyHandler.lastForcePreviousTrack, isTrue);
     expect(spyHandler.nextCount, 0);
     expect(currentTranslateX(tester), closeTo(0.0, 0.01));
   });

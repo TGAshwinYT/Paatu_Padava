@@ -211,7 +211,7 @@ extension PlayerControlsExt on PaatuAudioHandler {
     );
   }
 
-  Future<void> _skipToPreviousImpl() async {
+  Future<void> _skipToPreviousImpl({bool forcePreviousTrack = false}) async {
     if (PartySyncCoordinator.role == PartyRole.joiner) {
       AppLogger.log('PlayerHandler', 'skipToPrevious ignored on joiner device in party mode');
       return;
@@ -223,6 +223,6 @@ extension PlayerControlsExt on PaatuAudioHandler {
     }
     _lastSkipTimeMs = now;
 
-    await _queueHandler.skipToPrevious();
+    await _queueHandler.skipToPrevious(forcePreviousTrack: forcePreviousTrack);
   }
 }

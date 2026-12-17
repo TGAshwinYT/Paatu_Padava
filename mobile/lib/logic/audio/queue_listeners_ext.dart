@@ -141,7 +141,8 @@ extension QueueListenersExt on AudioQueueHandler {
         _hasRetriedCurrentTrack = false;
         cancelIdleTimer();
 
-        if (state.processingState == ProcessingState.ready) {
+        if (state.processingState == ProcessingState.ready &&
+            !_crossfadeEngine.isCrossfading) {
           final targetNorm = getEffectiveVolumeForSong(currentSong);
           try {
             player.setVolume(targetNorm);

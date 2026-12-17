@@ -11,6 +11,7 @@ import '../../logic/stream_resolver.dart';
 import '../../logic/smart_shuffle_controller.dart';
 import '../../logic/queue/queue_tuner_controller.dart';
 import '../../logic/queue/queue_tuner_mode.dart';
+import '../../logic/queue/backend_recommendation_enricher.dart';
 import '../../logic/next_track_strategy.dart';
 import '../../domain/models/song.dart';
 import '../storage/settings_manager.dart';

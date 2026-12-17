@@ -156,7 +156,10 @@ class AudioQueueHandler {
   late final CrossfadeEngine _crossfadeEngine = CrossfadeEngine(
     primaryPlayer: player,
     facade: playerFacade,
-    standbyFactory: () => DesktopAudioAdapter.createPlayer(handleInterruptions: false),
+    standbyFactory: () => DesktopAudioAdapter.createPlayer(
+      handleInterruptions: false,
+      androidApplyAudioAttributes: true,
+    ),
   );
   CrossfadeEngine get crossfadeEngine => _crossfadeEngine;
   bool _hasRetriedCurrentTrack = false;
@@ -205,12 +208,12 @@ class AudioQueueHandler {
   }
   bool _isRecovering = false;
   bool _hasTriggered25PctRecs = false;
-  bool _hasTriggered70PctPrecache = false;
+  bool _hasAttemptedStandbyPreload = false;
   bool _hasSentPartyLookahead = false;
 
   void _resetTrackMilestones() {
     _hasTriggered25PctRecs = false;
-    _hasTriggered70PctPrecache = false;
+    _hasAttemptedStandbyPreload = false;
     _hasSentPartyLookahead = false;
   }
   bool _wasStalledByNetwork = false;

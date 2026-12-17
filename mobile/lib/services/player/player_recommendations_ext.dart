@@ -6,7 +6,7 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
   static const int _autoplayPoolCapacity = 20;
 
   String _buildAutoplayPoolKey(Song seed) =>
-      '${seed.id}_${_queueTunerController.mode.name}_${SettingsManager.sameLanguageLock}';
+      '${_queueTunerController.mode.name}_${SettingsManager.sameLanguageLock}';
 
   bool _isPoolCandidateEligible(Song candidate, Song seed) {
     if (candidate.isSameSongOrDub(seed)) return false;
@@ -28,7 +28,10 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
     final picked = <Song>[];
     final remaining = <Song>[];
     for (final item in _autoplayPool) {
-      if (picked.length < maxCount && _isPoolCandidateEligible(item, seed)) {
+      if (!_isPoolCandidateEligible(item, seed)) {
+        continue;
+      }
+      if (picked.length < maxCount) {
         picked.add(item);
       } else if (!picked.any((p) => p.isSameSongOrDub(item))) {
         remaining.add(item);
@@ -55,9 +58,9 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
     final needed = (_autoplayWindowSize - remainingUpcoming)
         .clamp(0, _autoplayWindowSize);
 
-    if (needed > 0 && _autoplayPool.isNotEmpty) {
+    if (needed > 0 && _autoplayPool.isNotEmpty && !_isForegroundDowngraded) {
       final fromPool = _popFromAutoplayPool(seedSong, needed);
-      if (fromPool.isNotEmpty && !_isForegroundDowngraded) {
+      if (fromPool.isNotEmpty) {
         await _queueHandler.addAutoSuggestions(
           fromPool,
           autoAdvanceIfCompleted: true,
@@ -105,6 +108,27 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
       final strategy = NextTrackStrategyFactory.getStrategy(SettingsManager.nextTrackStrategy);
       const count = 15;
       AppLogger.log('PlayerHandler', 'Prefetching next recommendations via ${strategy.displayName} for "${seedSong.title}"');
+
+      unawaited(
+        BackendRecommendationEnricher.enrich(
+          seedSong: seedSong,
+          existingSongs: [..._queueHandler.queue, ..._autoplayPool],
+          isStillValid: () =>
+              requestEpoch == _autoplayPoolEpoch &&
+              _autoplayPoolKey == requestKey &&
+              !_isForegroundDowngraded,
+          onEnriched: (enriched) {
+            final existing = [..._queueHandler.queue, ..._autoplayPool];
+            for (final song in enriched) {
+              if (_autoplayPool.length >= _autoplayPoolCapacity) break;
+              if (!existing.any((e) => e.isSameSongOrDub(song))) {
+                _autoplayPool.add(song);
+              }
+            }
+          },
+        ),
+      );
+
       final rawTracks = await strategy.getUpcomingTracks(
         seedSong: seedSong,
         queue: _queueHandler.queue,

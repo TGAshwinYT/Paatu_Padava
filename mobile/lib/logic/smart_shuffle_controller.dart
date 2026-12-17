@@ -13,6 +13,7 @@ import '../services/storage/catalog_database.dart';
 import '../services/audio/sleep_timer_service.dart';
 import 'audio_queue_handler.dart';
 import 'next_track_strategy.dart';
+import 'queue/backend_recommendation_enricher.dart';
 
 enum SmartShuffleMode {
   off,        // Sequential playback
@@ -36,6 +37,7 @@ class SmartShuffleController {
 
   bool _isIngesting = false;
   bool _isProgressScheduled = false;
+  final List<Song> _pendingBackendMlTracks = <Song>[];
   final LinkedHashSet<String> _sessionPlayedIds = LinkedHashSet<String>();
   final LinkedHashSet<String> _sessionPlayedKeys = LinkedHashSet<String>();
   final Map<String, int> _negativeFeedback = {};
@@ -234,12 +236,39 @@ class SmartShuffleController {
     try {
       // 2. Multi-Source Recommendation Retrieval strictly following user's Settings strategy
       final strategy = NextTrackStrategyFactory.getStrategy(SettingsManager.nextTrackStrategy);
+      final bufferedMl = _pendingBackendMlTracks.isNotEmpty
+          ? List<Song>.from(_pendingBackendMlTracks)
+          : const <Song>[];
+      _pendingBackendMlTracks.clear();
+
+      unawaited(
+        BackendRecommendationEnricher.enrich(
+          seedSong: userSeed,
+          existingSongs: [...queueHandler!.queue, ...bufferedMl],
+          isStillValid: () =>
+              isSmartActive &&
+              queueHandler != null &&
+              queueHandler!.currentSong?.id == currentSong.id,
+          onEnriched: (enriched) {
+            for (final s in enriched) {
+              if (_pendingBackendMlTracks.length >= 10) break;
+              if (!_pendingBackendMlTracks.any((p) => p.isSameSongOrDub(s))) {
+                _pendingBackendMlTracks.add(s);
+              }
+            }
+          },
+        ),
+      );
+
       List<Song> allCandidates = await strategy.getUpcomingTracks(
         seedSong: userSeed,
         queue: queueHandler!.queue,
         history: HistoryManager.getHistory(),
         count: 16,
       );
+      if (bufferedMl.isNotEmpty) {
+        allCandidates = [...bufferedMl, ...allCandidates];
+      }
 
       // Safe local fallback if strategy candidate pool runs low
       if (allCandidates.isEmpty) {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -6,6 +7,7 @@ import '../auth/auth_manager.dart';
 import '../storage/settings_manager.dart';
 import '../youtube_client.dart';
 import 'saavn_client.dart';
+import 'recommendation_circuit_breaker.dart';
 import 'unified_http_client.dart';
 import '../spotify/spotify_import_service.dart';
 import '../audio/queue_cooldown_manager.dart';
@@ -29,8 +31,16 @@ class SearchResultBundle {
   });
 }
 
+class RateLimitNotice {
+  final int seq;
+  final String message;
+  const RateLimitNotice(this.seq, this.message);
+}
+
 class ApiClient {
-  static final ValueNotifier<String?> rateLimitNotice = ValueNotifier<String?>(null);
+  static int _rateLimitSeq = 0;
+  static final ValueNotifier<RateLimitNotice?> rateLimitNotice =
+      ValueNotifier<RateLimitNotice?>(null);
 
   static int _parseRetryAfterSeconds(http.Response response, {int fallback = 2}) {
     final raw = response.headers['retry-after'] ?? response.headers['Retry-After'];
@@ -41,7 +51,7 @@ class ApiClient {
 
   static void _notifyRateLimit(int retryAfterSeconds) {
     final msg = 'Too many requests. Please wait ${retryAfterSeconds}s and try again.';
-    rateLimitNotice.value = msg;
+    rateLimitNotice.value = RateLimitNotice(++_rateLimitSeq, msg);
     AppLogger.log('ApiClient', 'HTTP 429 rate-limited (Retry-After: ${retryAfterSeconds}s)');
   }
 
@@ -159,37 +169,75 @@ class ApiClient {
     return [];
   }
 
-  static Future<List<Song>> fetchRecommendations(String songId, {String? artist, String? language}) async {
-    final targetLang = (language != null && language.isNotEmpty)
-        ? language
-        : (SettingsManager.preferredLanguages.isNotEmpty ? SettingsManager.preferredLanguages.join(',') : 'Tamil');
+  static final RecommendationCircuitBreaker _recBreaker = RecommendationCircuitBreaker();
+
+  @visibleForTesting
+  static void resetRecommendationBreaker() => _recBreaker.reset();
+
+  @visibleForTesting
+  static bool isRecommendationBreakerOpen({DateTime? now}) =>
+      _recBreaker.isOpen(now: now);
+
+  static Future<List<Song>> fetchRecommendations(
+    String songId, {
+    String? artist,
+    String? language,
+    int limit = 25,
+    Duration timeout = const Duration(seconds: 3),
+    Future<http.Response> Function(Uri uri, Map<String, String> headers, Duration timeout)? httpGetOverride,
+  }) async {
+    final gate = _recBreaker.tryAcquire();
+    if (!gate.allowed) return [];
+
+    final hasExplicitLang = language != null && language.trim().isNotEmpty;
+    final targetLang = hasExplicitLang
+        ? language.trim()
+        : (SettingsManager.preferredLanguages.isNotEmpty
+            ? SettingsManager.preferredLanguages.join(',')
+            : 'Tamil');
     try {
       final uri = Uri.parse('$baseUrl/api/music/recommendations/$songId').replace(queryParameters: {
         if (artist != null && artist.isNotEmpty) 'artist': artist,
         'lang': targetLang.toLowerCase(),
         'language': targetLang,
-        'limit': '25',
+        'limit': limit.clamp(1, 50).toString(),
       });
 
-      final response = await UnifiedHttpClient.get(uri, headers: _headers, timeout: const Duration(seconds: 8));
+      final response = await (httpGetOverride != null
+          ? httpGetOverride(uri, _headers, timeout)
+          : UnifiedHttpClient.get(uri, headers: _headers, timeout: timeout));
       if (response.statusCode == 200) {
+        _recBreaker.recordSuccess();
         final data = json.decode(response.body);
         final list = (data is List) ? data : (data['recommendations'] ?? data['data'] ?? []);
         if (list is List) {
           final mapped = _mapSongs(list);
-          final prefLangs = SettingsManager.preferredLanguages.map((l) => l.toLowerCase()).toSet();
-          if (prefLangs.isNotEmpty) {
+          final filterLangs = hasExplicitLang
+              ? targetLang.split(',').map((l) => l.trim().toLowerCase()).where((l) => l.isNotEmpty).toSet()
+              : SettingsManager.preferredLanguages.map((l) => l.toLowerCase()).toSet();
+          if (filterLangs.isNotEmpty) {
             final strictlyFiltered = mapped.where((s) {
               if (s.language == null || s.language!.isEmpty) return true;
-              return prefLangs.contains(s.language!.toLowerCase());
+              return filterLangs.contains(s.language!.toLowerCase());
             }).toList();
             return strictlyFiltered.isNotEmpty ? strictlyFiltered : mapped;
           }
           return mapped;
         }
+        return [];
       }
+
+      if (response.statusCode >= 500) {
+        _recBreaker.recordFailure();
+      }
+    } on TimeoutException catch (e) {
+      _recBreaker.recordFailure();
+      debugPrint('[ApiClient] fetchRecommendations timeout: $e');
     } catch (e) {
+      _recBreaker.recordFailure();
       debugPrint('[ApiClient] fetchRecommendations notice: $e');
+    } finally {
+      _recBreaker.releaseProbe(gate.isHalfOpenProbe);
     }
     return [];
   }

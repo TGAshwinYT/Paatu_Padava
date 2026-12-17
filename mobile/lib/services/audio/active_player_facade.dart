@@ -137,6 +137,8 @@ class ActivePlayerFacade {
     safeEmit('position', () => p.position, _positionController);
     safeEmit('bufferedPosition', () => p.bufferedPosition, _bufferedController);
     safeEmit('loopMode', () => p.loopMode, _loopModeController);
+    safeEmit('currentIndex', () => p.currentIndex, _currentIndexController);
+    safeEmit('sequenceState', () => p.sequenceState, _sequenceStateController);
     safeEmit('androidAudioSessionId', () => p.androidAudioSessionId,
         _androidSessionController);
   }

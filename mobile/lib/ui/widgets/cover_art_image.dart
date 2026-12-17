@@ -48,6 +48,8 @@ class CoverArtImage extends StatefulWidget {
 
 class _CoverArtImageState extends State<CoverArtImage> {
   String? _resolvedUrl;
+  File? _resolvedLocalFile;
+  int _resolveToken = 0;
 
   @override
   void initState() {
@@ -58,8 +60,11 @@ class _CoverArtImageState extends State<CoverArtImage> {
   @override
   void didUpdateWidget(covariant CoverArtImage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.song?.id != widget.song?.id || oldWidget.coverUrl != widget.coverUrl) {
+    if (oldWidget.song?.id != widget.song?.id ||
+        oldWidget.song?.localCoverPath != widget.song?.localCoverPath ||
+        oldWidget.coverUrl != widget.coverUrl) {
       _resolvedUrl = null;
+      _resolvedLocalFile = null;
       _checkAndResolve();
     }
   }
@@ -78,7 +83,17 @@ class _CoverArtImageState extends State<CoverArtImage> {
   }
 
   void _checkAndResolve() {
+    final token = ++_resolveToken;
     final effectiveSong = widget.song;
+
+    final candidatePaths = <String?>[
+      effectiveSong?.localCoverPath,
+      if (effectiveSong != null) DownloadManager.getLocalCoverPath(effectiveSong.id),
+      widget.coverUrl,
+      effectiveSong?.coverUrl,
+    ];
+    _resolveLocalFileAsync(candidatePaths, token);
+
     if (effectiveSong == null) {
       _resolvedUrl = widget.coverUrl;
       return;
@@ -87,8 +102,9 @@ class _CoverArtImageState extends State<CoverArtImage> {
     final songId = effectiveSong.id;
     final localCover = _normalizePath(effectiveSong.localCoverPath) ??
         _normalizePath(DownloadManager.getLocalCoverPath(songId));
-    if (localCover != null && File(localCover).existsSync()) {
-      return;
+    if (localCover != null) {
+      // Local file resolution runs asynchronously above; still check cached/remote
+      // URL only if no local cover path is expected.
     }
 
     final cached = CoverArtResolver.getCachedCover(songId);
@@ -130,6 +146,24 @@ class _CoverArtImageState extends State<CoverArtImage> {
     }
   }
 
+  Future<void> _resolveLocalFileAsync(List<String?> candidates, int token) async {
+    for (final rawPath in candidates) {
+      final norm = _normalizePath(rawPath);
+      if (norm != null &&
+          (norm.startsWith('/') || norm.contains(':\\') || norm.contains(':/'))) {
+        final f = File(norm);
+        try {
+          if (await f.exists()) {
+            if (mounted && token == _resolveToken) {
+              setState(() => _resolvedLocalFile = f);
+            }
+            return;
+          }
+        } catch (_) {}
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final rawUrl = (_resolvedUrl ?? widget.coverUrl ?? widget.song?.coverUrl ?? '').trim();
@@ -143,24 +177,7 @@ class _CoverArtImageState extends State<CoverArtImage> {
         (widget.memCacheHeight == null ? (layoutDim * dpr).clamp(64.0, 1024.0).round() : null);
     final int? effectiveCacheHeight = widget.memCacheHeight;
 
-    // 0. Local offline artwork: Check every candidate path until an existing file is found
-    File? localFile;
-    for (final rawPath in [
-      widget.song?.localCoverPath,
-      if (widget.song != null) DownloadManager.getLocalCoverPath(widget.song!.id),
-      widget.coverUrl,
-      rawUrl,
-    ]) {
-      final norm = _normalizePath(rawPath);
-      if (norm != null &&
-          (norm.startsWith('/') || norm.contains(':\\') || norm.contains(':/'))) {
-        final f = File(norm);
-        if (f.existsSync()) {
-          localFile = f;
-          break;
-        }
-      }
-    }
+    final localFile = _resolvedLocalFile;
 
     if (localFile != null) {
       return ClipRRect(

@@ -161,7 +161,7 @@ void main() {
     );
 
     expect(started, isTrue);
-    expect(swapCommitted, isTrue);
+    expect(swapCommitted, isFalse);
     expect(engine.isCrossfading, isTrue);
     expect(p2.isPlaying, isTrue);
 
@@ -172,6 +172,7 @@ void main() {
     }
 
     expect(completed, isTrue);
+    expect(swapCommitted, isTrue);
     expect(engine.state, CrossfadeState.idle);
     expect(facade.activePlayer, same(p2));
     expect(facade.standbyPlayer, same(p1));

@@ -1,11 +1,11 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/rendering.dart';
 import '../../../domain/models/song.dart';
 import '../../../services/audio/player_handler.dart';
-import '../../../services/storage/settings_manager.dart';
 import '../../../domain/models/lyrics_state.dart';
 import '../../../services/network/lyrics_client.dart';
 import '../../widgets/lyrics/bgm_pulse_indicator.dart';
@@ -15,8 +15,10 @@ import '../../widgets/lyrics/lyrics_playback_bar.dart';
 import '../../widgets/lyrics/sync_to_lyric_pill.dart';
 import '../../widgets/lyrics/wrong_lyrics_sheet.dart';
 import '../../widgets/lyrics/lyrics_top_bar.dart';
+import '../../widgets/lyrics/lyrics_sync_adjuster_bar.dart';
+import '../../widgets/lyrics/lyrics_artwork_background.dart';
 import '../../widgets/lyrics/lyrics_empty_states.dart';
-import '../../widgets/fluid_mesh_gradient.dart';
+import '../../theme/app_dimensions.dart';
 
 /// Full-screen BloomeeTunes-style synchronized lyrics page with real-time
 /// floating offset synchronization pill and glassmorphic bottom controls.
@@ -68,6 +70,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
     _parseLyrics(audioHandler.currentLyricsNotifier.value);
 
     // Listen to reactive lyrics updates
+    audioHandler.currentSongNotifier.addListener(_onSongChanged);
     audioHandler.currentLyricsNotifier.addListener(_onLyricsChanged);
     audioHandler.lyricsStateNotifier.addListener(_onLyricsChanged);
     audioHandler.lyricsOffsetMsNotifier.addListener(_onOffsetChanged);
@@ -90,11 +93,21 @@ class _LyricsScreenState extends State<LyricsScreen> {
     _scrollController.dispose();
     _activeIndexNotifier.dispose();
     _activePositionNotifier.dispose();
+    audioHandler.currentSongNotifier.removeListener(_onSongChanged);
     audioHandler.currentLyricsNotifier.removeListener(_onLyricsChanged);
     audioHandler.lyricsStateNotifier.removeListener(_onLyricsChanged);
     audioHandler.lyricsOffsetMsNotifier.removeListener(_onOffsetChanged);
     audioHandler.isKaraokeModeNotifier.removeListener(_onKaraokeChanged);
     super.dispose();
+  }
+
+  void _onSongChanged() {
+    if (!mounted) return;
+    if (_isUserScrolling) {
+      setState(() => _isUserScrolling = false);
+    } else {
+      _isUserScrolling = false;
+    }
   }
 
   void _onKaraokeChanged() {
@@ -300,7 +313,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
               children: [
                 // 1. Dynamic Blurred Fluid Mesh Artwork Background
                 Positioned.fill(
-                  child: _buildArtworkBackground(currentSong),
+                  child: LyricsArtworkBackground(song: currentSong),
                 ),
 
                 // 2. Main Synced Lyrics List View
@@ -328,8 +341,10 @@ class _LyricsScreenState extends State<LyricsScreen> {
 
                 // 3.6. Vertical Apple Music Sing Vocal Attenuation Capsule Slider
                 Positioned(
-                  bottom: _isFullscreen ? 36 : 124,
-                  right: 14,
+                  bottom: _isFullscreen
+                      ? 36
+                      : (AppDimensions.isCompactHeight(context) ? 98 : 124),
+                  right: 14 + MediaQuery.paddingOf(context).right,
                   child: ValueListenableBuilder<bool>(
                     valueListenable: audioHandler.isKaraokeModeNotifier,
                     builder: (context, isKaraoke, _) {
@@ -342,18 +357,24 @@ class _LyricsScreenState extends State<LyricsScreen> {
                 // 4. Floating Live Sync Timing Adjuster Pill
                 if (_showSyncAdjuster && _isLrc)
                   Positioned(
-                    bottom: _isFullscreen ? 28 : 116,
-                    left: 16,
-                    right: 16,
-                    child: _buildSyncAdjusterPill(context),
+                    bottom: _isFullscreen
+                        ? 28
+                        : (AppDimensions.isCompactHeight(context) ? 94 : 116),
+                    left: 16 + MediaQuery.paddingOf(context).left,
+                    right: 16 + MediaQuery.paddingOf(context).right,
+                    child: LyricsSyncAdjusterBar(
+                      onClose: () => setState(() => _showSyncAdjuster = false),
+                    ),
                   ),
 
                 // 4b. Floating "Sync to Lyric" Pill when user scrolls away
                 Positioned(
-                  bottom: (_isFullscreen ? 28.0 : 116.0) +
+                  bottom: (_isFullscreen
+                          ? 28.0
+                          : (AppDimensions.isCompactHeight(context) ? 94.0 : 116.0)) +
                       (_showSyncAdjuster && _isLrc ? 68.0 : 0.0),
-                  left: 16,
-                  right: 16,
+                  left: 16 + MediaQuery.paddingOf(context).left,
+                  right: 16 + MediaQuery.paddingOf(context).right,
                   child: Center(
                     child: SyncToLyricPill(
                       visible: _isLrc && _isUserScrolling,
@@ -407,57 +428,6 @@ class _LyricsScreenState extends State<LyricsScreen> {
     );
   }
 
-  Widget _buildArtworkBackground(Song? song) {
-    if (song == null) {
-      return Container(color: const Color(0xFF060B14));
-    }
-
-    final isDynamic = SettingsManager.isDynamicBackgroundEnabled;
-
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        // 1. Apple Music Full-Screen Fluid Mesh Gradient (paused during playback pause or backgrounding)
-        StreamBuilder<bool>(
-          stream: audioHandler.playerFacade.playingStream,
-          initialData: audioHandler.player.playing,
-          builder: (context, snapshot) {
-            final isPlaying = snapshot.data ?? false;
-            return RepaintBoundary(
-              child: FluidMeshGradient(
-                imageUrl: song.coverUrl,
-                blurSigma: 70.0,
-                opacity: 0.70,
-                animate: isDynamic && isPlaying,
-              ),
-            );
-          },
-        ),
-
-        // 2. Translucent dark wash for contrast
-        Container(
-          color: const Color(0xFF060B14).withValues(alpha: 0.50),
-        ),
-
-        // 3. Apple Music vertical gradient vignette ensuring crystal-clear text readability
-        Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xDD060B14),
-                Color(0x33060B14),
-                Color(0xEE060B14),
-              ],
-              stops: [0.0, 0.40, 1.0],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildLyricsBody(Song? song) {
     final state = audioHandler.lyricsStateNotifier.value;
     final lyrics = audioHandler.currentLyricsNotifier.value;
@@ -486,15 +456,22 @@ class _LyricsScreenState extends State<LyricsScreen> {
       );
     }
 
+    final mediaQuery = MediaQuery.of(context);
+    final isCompactHeight = AppDimensions.isCompactHeight(context);
+
     if (!_isLrc) {
       // Plain text unsynced lyrics: clean, beautifully spaced typography across full screen
       return SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.fromLTRB(
-          28,
-          _isFullscreen ? (MediaQuery.of(context).padding.top + 40) : (MediaQuery.of(context).padding.top + 80),
-          28,
-          _isFullscreen ? 60 : (MediaQuery.of(context).size.height * 0.22),
+          28 + mediaQuery.padding.left,
+          _isFullscreen
+              ? (mediaQuery.padding.top + (isCompactHeight ? 24 : 40))
+              : (mediaQuery.padding.top + (isCompactHeight ? 60 : 80)),
+          28 + mediaQuery.padding.right,
+          _isFullscreen
+              ? (isCompactHeight ? 32 : 60)
+              : (mediaQuery.size.height * (isCompactHeight ? 0.25 : 0.22)),
         ),
         child: Center(
           child: ConstrainedBox(
@@ -516,7 +493,7 @@ class _LyricsScreenState extends State<LyricsScreen> {
     }
 
     // Synced LRC View with Center-Scrolling at eye-level (0.45)
-    final screenHeight = MediaQuery.of(context).size.height;
+    final screenHeight = mediaQuery.size.height;
 
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
@@ -529,13 +506,19 @@ class _LyricsScreenState extends State<LyricsScreen> {
         }
         return false;
       },
-      child: ListView.builder(
+      child: Listener(
+        onPointerSignal: (event) {
+          if (event is PointerScrollEvent) {
+            _onUserScrollStart();
+          }
+        },
+        child: ListView.builder(
         controller: _scrollController,
         padding: EdgeInsets.only(
-          top: screenHeight * 0.38,
-          bottom: screenHeight * 0.48,
-          left: 28,
-          right: audioHandler.isKaraokeModeNotifier.value ? 72 : 28,
+          top: screenHeight * (isCompactHeight ? 0.24 : 0.38),
+          bottom: screenHeight * (isCompactHeight ? 0.30 : 0.48),
+          left: 28 + mediaQuery.padding.left,
+          right: (audioHandler.isKaraokeModeNotifier.value ? 72 : 28) + mediaQuery.padding.right,
         ),
         itemCount: _lines.length,
         itemBuilder: (context, idx) {
@@ -626,124 +609,6 @@ class _LyricsScreenState extends State<LyricsScreen> {
           );
         },
       ),
-    );
-  }
-
-  Widget _buildSyncAdjusterPill(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(24),
-      child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          decoration: BoxDecoration(
-            color: const Color(0xFF161224).withValues(alpha: 0.90),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.4),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: ValueListenableBuilder<int>(
-            valueListenable: audioHandler.lyricsOffsetMsNotifier,
-            builder: (context, offsetMs, _) {
-              final seconds = offsetMs / 1000.0;
-              final offsetLabel = offsetMs == 0
-                  ? '±0.0s'
-                  : '${offsetMs > 0 ? "+" : ""}${seconds.toStringAsFixed(1)}s';
-
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _syncStepButton(
-                    label: '-0.5s',
-                    onTap: () => audioHandler.adjustLyricsOffset(-500),
-                  ),
-                  const SizedBox(width: 4),
-                  _syncStepButton(
-                    label: '-0.1s',
-                    onTap: () => audioHandler.adjustLyricsOffset(-100),
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: offsetMs != 0 ? () => audioHandler.resetLyricsOffset() : null,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: offsetMs != 0
-                              ? const Color(0xFF06B6D4).withValues(alpha: 0.20)
-                              : Colors.white.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: offsetMs != 0
-                                ? const Color(0xFF06B6D4).withValues(alpha: 0.45)
-                                : Colors.white.withValues(alpha: 0.10),
-                          ),
-                        ),
-                        child: Text(
-                          offsetMs != 0 ? 'Sync: $offsetLabel (Tap Reset)' : 'Sync: ±0.0s',
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: offsetMs != 0 ? const Color(0xFF06B6D4) : Colors.white,
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  _syncStepButton(
-                    label: '+0.1s',
-                    onTap: () => audioHandler.adjustLyricsOffset(100),
-                  ),
-                  const SizedBox(width: 4),
-                  _syncStepButton(
-                    label: '+0.5s',
-                    onTap: () => audioHandler.adjustLyricsOffset(500),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 18),
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    padding: EdgeInsets.zero,
-                    tooltip: 'Close Adjuster',
-                    onPressed: () => setState(() => _showSyncAdjuster = false),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-    );
-  }
-
-  Widget _syncStepButton({required String label, required VoidCallback onTap}) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
       ),
     );
   }

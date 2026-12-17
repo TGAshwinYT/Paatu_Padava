@@ -299,11 +299,15 @@ class QueueTunerController {
           for (final s in searchRes) {
             if (!s.isSameSongOrDub(seedSong) &&
                 (seedIsDevotional || !TrackQualityFilter.isDevotionalSong(s)) &&
-                RadioEngine.isSharedMusicDirectorOrComposer(seedSong, s) &&
                 (targetLang == null ||
-                    LanguageDetector.isLanguageCompatible(s, targetLang)) &&
-                !matchingComposer.any((m) => m.isSameSongOrDub(s))) {
-              matchingComposer.add(s);
+                    LanguageDetector.isLanguageCompatible(s, targetLang))) {
+              if (RadioEngine.isSharedMusicDirectorOrComposer(seedSong, s)) {
+                if (!matchingComposer.any((m) => m.isSameSongOrDub(s))) {
+                  matchingComposer.add(s);
+                }
+              } else if (!nonMatching.any((m) => m.isSameSongOrDub(s))) {
+                nonMatching.add(s);
+              }
             }
           }
         }

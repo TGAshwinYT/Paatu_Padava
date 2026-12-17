@@ -56,6 +56,15 @@ extension QueueNavigationExt on AudioQueueHandler {
         _currentTrack = prev;
         _currentTrackIsFromUserQueue = false;
         await _playTrackEntity(prev);
+        return;
+      }
+
+      // First track with no previous history: restart cleanly and restore volume
+      // in case the 250ms pre-skip fade already muted the active player.
+      await player.seek(Duration.zero);
+      final song = currentSong;
+      if (song != null) {
+        await player.setVolume(getEffectiveVolumeForSong(song));
       }
     } finally {
       _isTransitioning = false;

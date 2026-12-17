@@ -143,12 +143,10 @@ class SupabaseService {
     final c = client!;
 
     try {
-      final res = await _withTransientAuthRetry(
-        () => c.auth.signUp(
-          email: email.trim(),
-          password: password,
-          data: username != null ? {'username': username.trim()} : null,
-        ),
+      final res = await c.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: username != null ? {'username': username.trim()} : null,
       );
       return res;
     } on AuthException catch (e) {

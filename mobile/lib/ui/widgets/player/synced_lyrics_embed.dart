@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import '../../../domain/models/song.dart';
 import '../../../domain/models/lyrics_state.dart';
 import '../../../services/audio/player_handler.dart';
@@ -114,6 +116,9 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
   @override
   void didUpdateWidget(covariant SyncedLyricsEmbed oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.song.id != widget.song.id) {
+      _isUserScrolling = false;
+    }
     if (oldWidget.lyrics != widget.lyrics) {
       _parseLyrics();
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -436,12 +441,21 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
             onNotification: (notification) {
               if (notification is ScrollStartNotification && notification.dragDetails != null) {
                 _onUserScrollStart();
+              } else if (notification is UserScrollNotification &&
+                  notification.direction != ScrollDirection.idle) {
+                _onUserScrollStart();
               } else if (notification is ScrollUpdateNotification && notification.dragDetails != null) {
                 _onUserScrollStart();
               }
               return false;
             },
-            child: ListView.builder(
+            child: Listener(
+              onPointerSignal: (event) {
+                if (event is PointerScrollEvent) {
+                  _onUserScrollStart();
+                }
+              },
+              child: ListView.builder(
               controller: _scrollController,
               padding: EdgeInsets.symmetric(
                 horizontal: 20,
@@ -495,6 +509,7 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
                   ),
                 );
               },
+            ),
             ),
           ),
           Positioned(

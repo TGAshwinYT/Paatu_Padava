@@ -69,6 +69,7 @@ class CrossfadeEngine {
   VoidCallback? _onCrossfadeCompleted;
 
   BeatMatchPlan? _activeBeatMatchPlan;
+  String? _lastPreparedPairKey;
   BeatMatchPlan? get activeBeatMatchPlan => _activeBeatMatchPlan;
 
   final ValueNotifier<CrossfadeState> stateNotifier =
@@ -110,9 +111,15 @@ class CrossfadeEngine {
   }) {
     if (!SettingsManager.isBeatMatchEnabled) {
       _activeBeatMatchPlan = null;
+      _lastPreparedPairKey = null;
       return;
     }
 
+    final pairKey = '${outgoing.id}->${incoming?.id ?? ''}';
+    if (_lastPreparedPairKey == pairKey && _activeBeatMatchPlan != null) {
+      return;
+    }
+    _lastPreparedPairKey = pairKey;
     _activeBeatMatchPlan = BeatMatchEngine.planTransition(
       outgoing: outgoing,
       incoming: incoming,
@@ -227,10 +234,8 @@ class CrossfadeEngine {
     _onCrossfadeCompleted = onCrossfadeCompleted;
     _setState(CrossfadeState.crossfading);
 
-    // Avoid runtime setSpeed() during dual-player overlap on Android/Bluetooth,
-    // which can trigger ExoPlayer Sonic resampler crackling and TYPE_UNEXPECTED errors.
-    _activeBeatMatchPlan = null;
-    const BeatMatchPlan? plan = null;
+    prepareTransition(outgoing: outgoing, incoming: incoming);
+    final BeatMatchPlan? plan = _activeBeatMatchPlan;
 
     if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
       return false;
@@ -322,21 +327,6 @@ class CrossfadeEngine {
       return false;
     }
 
-    bool committed = false;
-    try {
-      committed = onSwapCommitted();
-    } catch (e) {
-      AppLogger.log('CrossfadeEngine', 'onSwapCommitted threw: $e');
-      committed = false;
-    }
-    if (!committed) {
-      if (txToken == _transitionToken) {
-        await cancelCrossfade(snapActiveToFull: true);
-      }
-      return false;
-    }
-    _swapCommitted = true;
-
     const int tickMs = 50;
     bool tickInFlight = false;
     _crossfadeClock
@@ -368,14 +358,19 @@ class CrossfadeEngine {
           }
           await standby.setVolume((_incomingNorm * inRatio).clamp(0.0, 1.0));
         } catch (e) {
-          AppLogger.debug('CrossfadeEngine', 'Crossfade tick volume notice: $e');
+          AppLogger.log('CrossfadeEngine', 'Crossfade tick volume error: $e');
         }
 
         if (t >= 1.0 &&
             txToken == _transitionToken &&
             _state == CrossfadeState.crossfading) {
           timer.cancel();
-          await _completeDualCrossfade(outgoingPlayer, incoming, txToken);
+          await _completeDualCrossfade(
+            outgoingPlayer,
+            incoming,
+            txToken,
+            onSwapCommitted: onSwapCommitted,
+          );
         }
       } finally {
         tickInFlight = false;
@@ -388,8 +383,9 @@ class CrossfadeEngine {
   Future<void> _completeDualCrossfade(
     AudioPlayer outgoingPlayer,
     Song incoming,
-    int txToken,
-  ) async {
+    int txToken, {
+    required bool Function() onSwapCommitted,
+  }) async {
     if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
       return;
     }
@@ -400,7 +396,7 @@ class CrossfadeEngine {
     _preloadedSongId = null;
     _isPreloadedReady = false;
     _standbyPlaylistSource = null;
-    _swapCommitted = false;
+    _swapCommitted = onSwapCommitted();
     _setState(CrossfadeState.completed);
 
     try {
@@ -408,7 +404,7 @@ class CrossfadeEngine {
       await outgoingPlayer.setVolume(1.0);
       await outgoingPlayer.setSpeed(1.0);
     } catch (e) {
-      AppLogger.debug('CrossfadeEngine', 'Outgoing player stop notice: $e');
+      AppLogger.log('CrossfadeEngine', 'Outgoing player stop error: $e');
     }
 
     if (txToken != _transitionToken) return;
@@ -418,6 +414,7 @@ class CrossfadeEngine {
       isCurrent: () => txToken == _transitionToken,
     );
     if (txToken != _transitionToken) return;
+    _lastPreparedPairKey = null;
     _setState(CrossfadeState.idle);
 
     AppLogger.log(

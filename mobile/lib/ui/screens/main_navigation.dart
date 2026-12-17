@@ -8,7 +8,9 @@ import '../theme/app_dimensions.dart';
 import '../widgets/desktop/desktop_nav_controller.dart';
 import '../widgets/desktop/desktop_shell.dart';
 import '../widgets/mini_player.dart';
+import '../widgets/navigation/mobile_landscape_shell.dart';
 import '../../services/audio/player_handler.dart';
+import '../../services/network/api_client.dart';
 import '../../services/network/connectivity_service.dart';
 import '../../services/storage/settings_manager.dart';
 import '../../services/storage/sync_manager.dart';
@@ -41,6 +43,7 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     ConnectivityService.init();
     audioHandler.playbackErrorNotifier.addListener(_onPlaybackError);
+    ApiClient.rateLimitNotice.addListener(_onRateLimitNotice);
     _playbackSaveTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       if (isAudioHandlerInitialized &&
           audioHandler.player.playing &&
@@ -61,9 +64,38 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     _playbackSaveTimer?.cancel();
     _desktopNavController.dispose();
     audioHandler.playbackErrorNotifier.removeListener(_onPlaybackError);
+    ApiClient.rateLimitNotice.removeListener(_onRateLimitNotice);
     ConnectivityService.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _onRateLimitNotice() {
+    final notice = ApiClient.rateLimitNotice.value;
+    if (notice == null || !mounted) return;
+    final isDesktop =
+        AppDimensions.desktopTier(context) != DesktopLayoutTier.mobile;
+    final hasActiveMiniPlayer = audioHandler.currentSong != null;
+
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        behavior: SnackBarBehavior.floating,
+        margin: EdgeInsets.fromLTRB(
+          16,
+          0,
+          16,
+          isDesktop ? 96 : (hasActiveMiniPlayer ? 88 : 16),
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        backgroundColor: const Color(0xFF92400E),
+        duration: const Duration(seconds: 4),
+        content: Text(
+          notice.message,
+          style: GoogleFonts.outfit(color: Colors.white, fontSize: 13),
+        ),
+      ),
+    );
   }
 
   void _onPlaybackError() {
@@ -217,7 +249,15 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
           setState(() => _currentIndex = 0);
         }
       },
-      child: Scaffold(
+      child: AppDimensions.isPhoneLandscape(context)
+          ? MobileLandscapeShell(
+              currentIndex: _currentIndex,
+              onDestinationSelected: (index) =>
+                  setState(() => _currentIndex = index),
+              screens: _screens,
+              offlineBanner: _buildOfflineBanner(),
+            )
+          : Scaffold(
         backgroundColor: const Color(0xFF0D0B14),
         body: Column(
           children: [

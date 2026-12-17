@@ -143,9 +143,13 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
       final triggerMs = crossfadeSec * 1000;
       if (remainingMs <= triggerMs + 12000 &&
           !_crossfadeEngine.isStandbyReady &&
-          !_hasTriggered70PctPrecache) {
-        _hasTriggered70PctPrecache = true;
-        unawaited(preloadUpcomingTracks());
+          !_hasAttemptedStandbyPreload) {
+        _hasAttemptedStandbyPreload = true;
+        unawaited(preloadUpcomingTracks().then((_) {
+          if (!_crossfadeEngine.isStandbyReady && !_isDisposed) {
+            _hasAttemptedStandbyPreload = false;
+          }
+        }));
       }
       if (_crossfadeEngine.canStartDualCrossfade(nextSongId: incomingEntity.id) &&
           remainingMs <= triggerMs &&
@@ -171,8 +175,8 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
                 standbyPlaylistSource: standbySource,
               ),
               onSwapRollback: () {
-                if (!_isDisposed) {
-                  unawaited(skipToNext(isUserInitiated: false));
+                if (!_isDisposed && currentSong != null) {
+                  _startVolumeWatchdog(currentSong!);
                 }
               },
               onCrossfadeCompleted: () {

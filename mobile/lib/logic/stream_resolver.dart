@@ -596,10 +596,12 @@ class DefaultStreamResolver implements StreamResolver {
       });
 
       Future<String?> waitFallback() async {
-        await saavnFuture;
-        if (ytFuture != null) {
-          await ytFuture;
-        }
+        try {
+          await saavnFuture;
+          if (ytFuture != null) {
+            await ytFuture!.catchError((_) => null);
+          }
+        } catch (_) {}
         if (completer.isCompleted) return completer.future;
         return saavnResult ?? ytResult;
       }
@@ -610,6 +612,9 @@ class DefaultStreamResolver implements StreamResolver {
       ]);
 
       hedgeTimer.cancel();
+      if (ytFuture != null) {
+        unawaited(ytFuture!.catchError((_) => null));
+      }
       if (firstResult != null && firstResult.isNotEmpty) {
         return firstResult;
       }

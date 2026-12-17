@@ -206,6 +206,8 @@ class LanguageDetector {
     }
     if (lower.contains(normTarget)) return true;
 
-    return false;
+    // Unknown/neutral metadata (e.g., YouTube tracks with no explicit language tag):
+    // allow rather than wiping out recommendations under Same-Language Lock.
+    return true;
   }
 }

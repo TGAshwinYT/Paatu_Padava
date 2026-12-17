@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../domain/models/song.dart';
 import '../../../domain/models/lyrics_state.dart';
 import '../../../services/audio/player_handler.dart';
+import '../../theme/app_dimensions.dart';
 
 class LyricsTopBar extends StatelessWidget {
   final Song? song;
@@ -29,16 +30,17 @@ class LyricsTopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
+    final isCompactHeight = AppDimensions.isCompactHeight(context);
 
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: Container(
           padding: EdgeInsets.only(
-            top: mediaQuery.padding.top + 8,
-            bottom: 12,
-            left: 12,
-            right: 12,
+            top: mediaQuery.padding.top + (isCompactHeight ? 4 : 8),
+            bottom: isCompactHeight ? 6 : 12,
+            left: 12 + mediaQuery.padding.left,
+            right: 12 + mediaQuery.padding.right,
           ),
           decoration: BoxDecoration(
             color: const Color(0xFF0D0B14).withValues(alpha: 0.65),

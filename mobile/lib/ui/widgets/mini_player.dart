@@ -120,16 +120,23 @@ class _MiniPlayerState extends State<MiniPlayer>
           return const SizedBox.shrink();
         }
 
+        final isCompactHeight = AppDimensions.isCompactHeight(context);
         final needsBottomSafeArea = widget.hasBottomNav == false ||
             (widget.hasBottomNav == null && (ModalRoute.of(context)?.canPop ?? false));
+        final bottomSafe = MediaQuery.paddingOf(context).bottom;
         final bottomPadding = needsBottomSafeArea
-            ? (MediaQuery.paddingOf(context).bottom > 0
-                ? MediaQuery.paddingOf(context).bottom + 4.0
-                : 6.0)
-            : 6.0;
+            ? (bottomSafe > 0
+                ? bottomSafe + (isCompactHeight ? 2.0 : 4.0)
+                : (isCompactHeight ? 4.0 : 6.0))
+            : (isCompactHeight ? 4.0 : 6.0);
 
         return Padding(
-          padding: EdgeInsets.fromLTRB(12.0, 6.0, 12.0, bottomPadding),
+          padding: EdgeInsets.fromLTRB(
+            12.0,
+            isCompactHeight ? 2.0 : 6.0,
+            12.0,
+            bottomPadding,
+          ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final cardWidth = constraints.hasBoundedWidth
@@ -169,7 +176,9 @@ class _MiniPlayerState extends State<MiniPlayer>
                 );
               },
               child: Container(
-              height: 66,
+              height: isCompactHeight
+                  ? (MediaQuery.textScalerOf(context).scale(14) > 16 ? 66 : 60)
+                  : 66,
               decoration: BoxDecoration(
                 color: const Color(0xFF1A152B).withValues(alpha: 0.96),
                 borderRadius: BorderRadius.circular(18),

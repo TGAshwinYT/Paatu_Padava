@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../services/audio/player_handler.dart';
+import '../../../services/player/desktop_audio_adapter.dart';
 import '../../screens/home_screen.dart';
 import '../../screens/library/library_screen.dart';
 import '../../screens/library/liked_songs_screen.dart';
@@ -250,7 +251,12 @@ class _DesktopShellState extends State<DesktopShell> {
       body: DesktopShellScope(
         tier: widget.tier,
         navController: widget.navController,
-        child: Column(
+        child: SafeArea(
+          top: !DesktopAudioAdapter.isDesktop,
+          bottom: !DesktopAudioAdapter.isDesktop,
+          left: !DesktopAudioAdapter.isDesktop,
+          right: !DesktopAudioAdapter.isDesktop,
+          child: Column(
           children: [
             if (widget.offlineBanner != null) widget.offlineBanner!,
             Expanded(
@@ -304,6 +310,7 @@ class _DesktopShellState extends State<DesktopShell> {
               onToggleRightPanel: _toggleRightPanel,
             ),
           ],
+        ),
         ),
       ),
     );

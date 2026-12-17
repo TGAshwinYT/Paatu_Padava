@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/player/desktop_audio_adapter.dart';
 import '../../services/storage/settings_manager.dart';
 import '../widgets/desktop/desktop_shell_scope.dart';
 
@@ -22,9 +23,14 @@ class AppDimensions {
   }
   static bool isTablet(BuildContext context) => MediaQuery.sizeOf(context).width >= 600;
   static bool isShortScreen(BuildContext context) => MediaQuery.sizeOf(context).height < 640;
+  static bool isCompactHeight(BuildContext context) => MediaQuery.sizeOf(context).height < 520;
   static bool isLandscape(BuildContext context) {
     final size = MediaQuery.sizeOf(context);
     return size.width > size.height;
+  }
+  static bool isPhoneLandscape(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    return size.width > size.height && size.shortestSide < 600;
   }
 
   /// Categorizes device into high-level tiers
@@ -44,8 +50,11 @@ class AppDimensions {
     final scoped = DesktopShellScope.maybeOf(context)?.tier;
     if (scoped != null) return scoped;
 
-    final w = MediaQuery.sizeOf(context).width;
-    if (w < 800) return DesktopLayoutTier.mobile;
+    final size = MediaQuery.sizeOf(context);
+    final w = size.width;
+    if (w < 800 || (!DesktopAudioAdapter.isDesktop && size.shortestSide < 600)) {
+      return DesktopLayoutTier.mobile;
+    }
 
     final pref = preference ?? SettingsManager.desktopLayoutPreference;
     switch (pref) {
@@ -121,7 +130,11 @@ class AppDimensions {
 
   /// Dynamic card width for horizontal song & album carousels
   static double homeCardWidth(BuildContext context) {
-    final w = MediaQuery.sizeOf(context).width;
+    final size = MediaQuery.sizeOf(context);
+    if (size.width > size.height && size.height < 520) {
+      return (size.height * 0.34).clamp(108.0, 136.0);
+    }
+    final w = size.width;
     if (w >= 600) return (w * 0.22).clamp(140.0, 200.0);
     if (w < 340) return (w * 0.44).clamp(110.0, 140.0);
     if (w < 360) return (w * 0.40).clamp(120.0, 150.0);
@@ -185,7 +198,8 @@ class AppDimensions {
     bool isInsideBottomNavTab = true,
     bool extendBody = false,
   }) {
-    if (desktopTier(context) != DesktopLayoutTier.mobile) {
+    if (desktopTier(context) != DesktopLayoutTier.mobile ||
+        (isPhoneLandscape(context) && hasBottomNav && isInsideBottomNavTab)) {
       return 16.0;
     }
     const miniPlayerHeight = 78.0;

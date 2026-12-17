@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../domain/models/song.dart';
 import '../../../services/audio/player_handler.dart';
+import '../../theme/app_dimensions.dart';
 
 class LyricsPlaybackBar extends StatefulWidget {
   final Song? song;
@@ -28,15 +29,18 @@ class _LyricsPlaybackBarState extends State<LyricsPlaybackBar> {
 
   @override
   Widget build(BuildContext context) {
+    final padding = MediaQuery.paddingOf(context);
+    final isCompactHeight = AppDimensions.isCompactHeight(context);
+
     return ClipRect(
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
         child: Container(
           padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 10,
-            bottom: MediaQuery.of(context).padding.bottom + 8,
+            left: 20 + padding.left,
+            right: 20 + padding.right,
+            top: isCompactHeight ? 4 : 10,
+            bottom: padding.bottom + (isCompactHeight ? 4 : 8),
           ),
           decoration: BoxDecoration(
             color: const Color(0xFF161224).withValues(alpha: 0.85),
@@ -161,8 +165,8 @@ class _LyricsPlaybackBarState extends State<LyricsPlaybackBar> {
                         onTap: () => playing ? audioHandler.pause() : audioHandler.play(),
                         borderRadius: BorderRadius.circular(28),
                         child: Container(
-                          width: 50,
-                          height: 50,
+                          width: isCompactHeight ? 42 : 50,
+                          height: isCompactHeight ? 42 : 50,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
                             color: const Color(0xFF9333EA),

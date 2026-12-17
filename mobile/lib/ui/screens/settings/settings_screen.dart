@@ -98,8 +98,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
       body: Stack(
         children: [
-          ListView(
-            padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 120),
+          SafeArea(
+            top: false,
+            bottom: false,
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(horizontalPad, 16, horizontalPad, 120),
             children: [
               // User Account Header Card
               const SettingsAccountCard(),
@@ -377,6 +380,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 buildTime: _buildTime,
               ),
             ],
+            ),
           ),
           const Positioned(
             left: 0,

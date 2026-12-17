@@ -4,6 +4,8 @@ import '../../services/auth/auth_manager.dart';
 import '../../services/platform/error_handler.dart';
 import '../../domain/models/app_error.dart';
 import '../screens/onboarding_screen.dart';
+import '../theme/app_dimensions.dart';
+import 'auth/auth_signed_in_profile_card.dart';
 import 'guest_playlist_import_dialog.dart';
 
 class AuthDialog extends StatefulWidget {
@@ -13,6 +15,8 @@ class AuthDialog extends StatefulWidget {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      constraints: const BoxConstraints(maxWidth: 540),
       backgroundColor: Colors.transparent,
       builder: (ctx) => const AuthDialog(),
     );
@@ -210,7 +214,9 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
     final bottomInset = mediaQuery.viewInsets.bottom;
-    final maxSheetHeight = mediaQuery.size.height * 0.90;
+    final safePad = mediaQuery.padding;
+    final isCompactHeight = AppDimensions.isCompactHeight(context);
+    final maxSheetHeight = mediaQuery.size.height * (isCompactHeight ? 0.94 : 0.90);
 
     return ValueListenableBuilder<AuthUser?>(
       valueListenable: AuthManager.authNotifier,
@@ -225,10 +231,10 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
             constraints: BoxConstraints(maxHeight: maxSheetHeight),
             child: SingleChildScrollView(
               padding: EdgeInsets.only(
-                left: 24,
-                right: 24,
-                top: 20,
-                bottom: bottomInset + 24,
+                left: 24 + safePad.left,
+                right: 24 + safePad.right,
+                top: isCompactHeight ? 12 : 20,
+                bottom: bottomInset + safePad.bottom + (isCompactHeight ? 14 : 24),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -248,76 +254,9 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
                   const SizedBox(height: 16),
 
                   // If already logged in, show User Profile Card
-                  if (currentUser != null && !currentUser.isGuest) ...[
-                Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 28,
-                      backgroundColor: const Color(0xFF9333EA),
-                      child: Text(
-                        currentUser.username.isNotEmpty ? currentUser.username[0].toUpperCase() : 'U',
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            currentUser.username,
-                            style: GoogleFonts.outfit(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            currentUser.email,
-                            style: GoogleFonts.outfit(color: Colors.white54, fontSize: 13),
-                          ),
-                          if (currentUser.preferredLanguages.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 4),
-                              child: Text(
-                                'Languages: ${currentUser.preferredLanguages.join(", ")}',
-                                style: GoogleFonts.outfit(color: const Color(0xFF1DB954), fontSize: 11),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(context);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const OnboardingScreen()),
-                    );
-                  },
-                  icon: const Icon(Icons.tune_rounded, color: Color(0xFF1DB954), size: 18),
-                  label: Text('Edit Music Taste (Languages & Artists)', style: GoogleFonts.outfit(color: Colors.white)),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: const Color(0xFF1DB954).withValues(alpha: 0.4)),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    await AuthManager.logout();
-                    if (context.mounted) Navigator.pop(context);
-                  },
-                  icon: const Icon(Icons.logout, color: Colors.white70, size: 18),
-                  label: Text('Sign Out', style: GoogleFonts.outfit(color: Colors.white)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.redAccent.withValues(alpha: 0.2),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    elevation: 0,
-                  ),
-                ),
-              ] else ...[
+                  if (currentUser != null && !currentUser.isGuest)
+                    AuthSignedInProfileCard(currentUser: currentUser)
+                  else ...[
                 // Brand Logo & Heading
                 Center(
                   child: Container(

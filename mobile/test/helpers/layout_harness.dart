@@ -22,6 +22,7 @@ const List<DeviceProfile> kDevices = [
   DeviceProfile('regular-phone', Size(390, 844), 3.0, EdgeInsets.only(top: 47, bottom: 34)),
   DeviceProfile('large-phone', Size(430, 932), 3.0, EdgeInsets.only(top: 54, bottom: 34)),
   DeviceProfile('tablet', Size(800, 1280), 2.0, EdgeInsets.only(top: 24, bottom: 0)),
+  DeviceProfile('small-phone-landscape', Size(640, 360), 2.0, EdgeInsets.only(top: 0, bottom: 0, left: 24, right: 0)),
   DeviceProfile('phone-landscape', Size(844, 390), 3.0, EdgeInsets.only(top: 0, bottom: 21, left: 47, right: 47)),
 ];
 

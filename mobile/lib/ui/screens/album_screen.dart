@@ -8,6 +8,7 @@ import '../widgets/common/song_tile.dart';
 import '../../logic/stream_resolver.dart';
 import '../../data/repositories/song_repository.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_dimensions.dart';
 
 import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
@@ -87,10 +88,13 @@ class _AlbumScreenState extends State<AlbumScreen> {
       backgroundColor: const Color(0xFF0D0B14),
       body: Stack(
         children: [
-          CustomScrollView(
-            slivers: [
-              SliverAppBar(
-                expandedHeight: 280.0,
+          SafeArea(
+            top: false,
+            bottom: false,
+            child: CustomScrollView(
+              slivers: [
+                SliverAppBar(
+                  expandedHeight: AppDimensions.isCompactHeight(context) ? 168.0 : 280.0,
                 pinned: true,
                 backgroundColor: const Color(0xFF161224),
                 leading: IconButton(
@@ -248,6 +252,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
                 ),
               ),
             ],
+            ),
           ),
 
           const Positioned(

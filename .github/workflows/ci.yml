@@ -20,7 +20,7 @@ jobs:
     name: Backend Test Suite (Python 3.13)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify InnerTube client configurations are synchronized
         run: |
@@ -57,7 +57,7 @@ jobs:
     name: Docker Smoke Test (Dockerfile /api/health)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Build Production Container
         run: docker build -t paatu-backend-smoke:ci .
@@ -108,7 +108,7 @@ jobs:
     name: Mobile Test Suite (Flutter SDK + Live Rust FFI)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Verify InnerTube client configurations are synchronized
         run: |
@@ -174,7 +174,7 @@ jobs:
     name: Rust Core (Tests & WASM Build)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up Flutter (for FRB codegen)
         uses: subosito/flutter-action@v2
@@ -224,7 +224,7 @@ jobs:
     env:
       PUB_CACHE: ${{ github.workspace }}\.pub-cache
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Ensure unzip is available for flutter-action on Windows
         shell: pwsh

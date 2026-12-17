@@ -107,6 +107,41 @@ class ActivePlayerFacade {
     }
   }
 
+  /// Pauses both [activePlayer] and [standbyPlayer] (if present) so neither
+  /// player can ever remain orphaned playing in the background.
+  Future<void> pauseAll() async {
+    try {
+      await _active.pause();
+    } catch (e) {
+      AppLogger.debug('ActivePlayerFacade', 'pauseAll active notice: $e');
+    }
+    final standby = _standby;
+    if (standby != null) {
+      try {
+        await standby.pause();
+      } catch (e) {
+        AppLogger.debug('ActivePlayerFacade', 'pauseAll standby notice: $e');
+      }
+    }
+  }
+
+  /// Stops both [activePlayer] and [standbyPlayer] (if present).
+  Future<void> stopAll() async {
+    try {
+      await _active.stop();
+    } catch (e) {
+      AppLogger.debug('ActivePlayerFacade', 'stopAll active notice: $e');
+    }
+    final standby = _standby;
+    if (standby != null) {
+      try {
+        await standby.stop();
+      } catch (e) {
+        AppLogger.debug('ActivePlayerFacade', 'stopAll standby notice: $e');
+      }
+    }
+  }
+
   /// Atomically swaps [activePlayer] and [standbyPlayer], re-wiring all
   /// forwarded streams onto the new active player and rejecting queued
   /// events from the outgoing player.

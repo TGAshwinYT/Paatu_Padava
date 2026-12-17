@@ -10,6 +10,7 @@ import 'beat_match_engine.dart';
 import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 
 part 'crossfade_ramps_ext.dart';
+part 'crossfade_standby_ext.dart';
 
 /// Calculation engine for constant acoustic power crossfade transitions.
 class EqualPowerCurve {
@@ -59,6 +60,7 @@ class CrossfadeEngine {
   String? _preloadedSongId;
   bool _isPreloadedReady = false;
   String? _inFlightPreloadSongId;
+  Future<void> _standbyLockTail = Future<void>.value();
   ConcatenatingAudioSource? _standbyPlaylistSource;
   bool _isPaused = false;
   int _elapsedCrossfadeMs = 0;
@@ -126,84 +128,6 @@ class CrossfadeEngine {
       incoming: incoming,
       phraseBeats: SettingsManager.transitionPhraseBeats,
     );
-  }
-
-  /// Preloads [source] onto the lazy standby player (paused at volume 0.0).
-  Future<void> preloadStandby({
-    required String songId,
-    required AudioSource source,
-  }) async {
-    if (facade == null || standbyFactory == null) return;
-    if (_state == CrossfadeState.crossfading) return;
-    if (_preloadedSongId == songId && _isPreloadedReady) return;
-    if (_inFlightPreloadSongId == songId) return;
-
-    final attempt = ++_preloadAttemptToken;
-    _inFlightPreloadSongId = songId;
-    try {
-      final standby = facade!.getOrCreateStandby(standbyFactory!);
-      if (standby == null) return;
-      if (_inFlightPreloadSongId == songId && _preloadedSongId != null && _preloadedSongId != songId) {
-        try {
-          await standby.stop();
-        } catch (e) {
-          AppLogger.debug('CrossfadeEngine', 'Standby pre-load stop notice: $e');
-        }
-        if (attempt != _preloadAttemptToken || _state == CrossfadeState.crossfading) {
-          return;
-        }
-      }
-      _preloadedSongId = songId;
-      _isPreloadedReady = false;
-      final playlistSource = source is ConcatenatingAudioSource
-          ? source
-          : ConcatenatingAudioSource(children: [source], useLazyPreparation: true);
-      _standbyPlaylistSource = playlistSource;
-      await standby.setVolume(0.0);
-      if (attempt != _preloadAttemptToken || _state == CrossfadeState.crossfading) {
-        return;
-      }
-      await standby.setAudioSource(playlistSource, preload: true);
-      if (attempt != _preloadAttemptToken || _state == CrossfadeState.crossfading) {
-        return;
-      }
-      await standby.pause();
-      if (attempt != _preloadAttemptToken || _state == CrossfadeState.crossfading) {
-        return;
-      }
-      _isPreloadedReady = true;
-      AppLogger.log('CrossfadeEngine', 'Standby preloaded for songId=$songId');
-    } catch (e) {
-      if (attempt == _preloadAttemptToken) {
-        _preloadedSongId = null;
-        _isPreloadedReady = false;
-        _standbyPlaylistSource = null;
-      }
-      AppLogger.log(
-          'CrossfadeEngine', 'Standby preload failed (will fallback to gapless): $e');
-    } finally {
-      if (attempt == _preloadAttemptToken) {
-        _inFlightPreloadSongId = null;
-      }
-    }
-  }
-
-  /// Clears any preloaded standby track when the upcoming queue changes.
-  Future<void> invalidateStandby() async {
-    if (_state == CrossfadeState.crossfading) return;
-    _preloadAttemptToken++;
-    _inFlightPreloadSongId = null;
-    _preloadedSongId = null;
-    _isPreloadedReady = false;
-    _standbyPlaylistSource = null;
-    final standby = facade?.standbyPlayer;
-    if (standby != null) {
-      try {
-        await standby.stop();
-      } catch (e) {
-        AppLogger.debug('CrossfadeEngine', 'invalidateStandby stop notice: $e');
-      }
-    }
   }
 
   bool canStartDualCrossfade({required String? nextSongId}) {
@@ -288,7 +212,8 @@ class CrossfadeEngine {
             final wasCommitted = _swapCommitted;
             final rollback = _onSwapRollback;
             final expectedTx = _transitionToken + 1;
-            unawaited(cancelCrossfade().then((_) {
+            unawaited(cancelCrossfade().then((_) async {
+              await _disposeStandbyOnError();
               if (wasCommitted && _transitionToken == expectedTx) {
                 rollback?.call();
               }
@@ -327,6 +252,9 @@ class CrossfadeEngine {
         }
       }
       if (txToken != _transitionToken || _state != CrossfadeState.crossfading) {
+        if (playFailed) {
+          await _disposeStandbyOnError();
+        }
         return false;
       }
       final proc = standby.playerState.processingState;
@@ -334,6 +262,7 @@ class CrossfadeEngine {
           !standby.playing ||
           (proc != ProcessingState.ready && proc != ProcessingState.buffering)) {
         await cancelCrossfade(snapActiveToFull: true);
+        await _disposeStandbyOnError();
         return false;
       }
     } catch (e) {
@@ -341,6 +270,7 @@ class CrossfadeEngine {
       AppLogger.log('CrossfadeEngine', 'Standby play failed, falling back: $e');
       if (txToken == _transitionToken && _state == CrossfadeState.crossfading) {
         await cancelCrossfade(snapActiveToFull: true);
+        await _disposeStandbyOnError();
       }
       return false;
     }
@@ -491,7 +421,8 @@ class CrossfadeEngine {
               final wasCommitted = _swapCommitted;
               final rollback = _onSwapRollback;
               final expectedTx = _transitionToken + 1;
-              unawaited(cancelCrossfade().then((_) {
+              unawaited(cancelCrossfade().then((_) async {
+                await _disposeStandbyOnError();
                 if (wasCommitted && _transitionToken == expectedTx) {
                   rollback?.call();
                 }

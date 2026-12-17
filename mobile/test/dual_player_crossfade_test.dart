@@ -12,6 +12,7 @@ class _MockDualPlayer implements AudioPlayer {
   bool isPlaying = false;
   bool wasStopped = false;
   bool shouldThrowOnSetSource = false;
+  bool shouldThrowOnPlay = false;
 
   final _posCtrl = StreamController<Duration>.broadcast();
   final _stateCtrl = StreamController<PlayerState>.broadcast();
@@ -98,6 +99,9 @@ class _MockDualPlayer implements AudioPlayer {
 
   @override
   Future<void> play() async {
+    if (shouldThrowOnPlay) {
+      throw Exception('Simulated AudioTrack init failed');
+    }
     isPlaying = true;
     wasStopped = false;
   }
@@ -296,6 +300,88 @@ void main() {
     expect(p2.isPlaying, isFalse);
     expect(p1.currentVolume, closeTo(0.7, 0.01));
     expect(engine.canStartDualCrossfade(nextSongId: songB.id), isFalse);
+
+    engine.dispose();
+    await facade.dispose();
+  });
+
+  test('ActivePlayerFacade.pauseAll and stopAll control both active and standby players', () async {
+    final p1 = _MockDualPlayer()..isPlaying = true;
+    final p2 = _MockDualPlayer()..isPlaying = true;
+    final facade = ActivePlayerFacade(initialPlayer: p1);
+    facade.getOrCreateStandby(() => p2);
+
+    await facade.pauseAll();
+    expect(p1.isPlaying, isFalse);
+    expect(p2.isPlaying, isFalse);
+
+    p1.isPlaying = true;
+    p2.isPlaying = true;
+    await facade.stopAll();
+    expect(p1.isPlaying, isFalse);
+    expect(p2.isPlaying, isFalse);
+    expect(p1.wasStopped, isTrue);
+    expect(p2.wasStopped, isTrue);
+
+    await facade.dispose();
+  });
+
+  test('Concurrent preloadStandby and invalidateStandby serialize cleanly without leaving stale preload', () async {
+    final p1 = _MockDualPlayer()..isPlaying = true;
+    final p2 = _MockDualPlayer();
+    final facade = ActivePlayerFacade(initialPlayer: p1);
+    final engine = CrossfadeEngine(
+      primaryPlayer: p1,
+      facade: facade,
+      standbyFactory: () => p2,
+    );
+
+    final f1 = engine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse('https://example.com/b.mp4')),
+    );
+    final f2 = engine.invalidateStandby();
+    await Future.wait([f1, f2]);
+
+    expect(engine.isStandbyReady, isFalse);
+    expect(engine.canStartDualCrossfade(nextSongId: songB.id), isFalse);
+
+    engine.dispose();
+    await facade.dispose();
+  });
+
+  test('Standby play failure disposes standby and keeps active player playing', () async {
+    final p1 = _MockDualPlayer()..isPlaying = true;
+    final p2 = _MockDualPlayer();
+    final facade = ActivePlayerFacade(initialPlayer: p1);
+    final engine = CrossfadeEngine(
+      primaryPlayer: p1,
+      facade: facade,
+      standbyFactory: () => p2,
+    );
+
+    await engine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse('https://example.com/b.mp4')),
+    );
+    // Force standby play() to fail with a native AudioTrack error
+    p2.shouldThrowOnPlay = true;
+
+    final started = await engine.startDualCrossfade(
+      outgoing: songA,
+      incoming: songB,
+      outgoingNorm: 0.85,
+      incomingNorm: 0.9,
+      durationMs: 400,
+      onSwapCommitted: () => true,
+      onCrossfadeCompleted: () {},
+    );
+
+    expect(started, isFalse);
+    expect(p1.isPlaying, isTrue);
+    expect(p1.currentVolume, closeTo(0.85, 0.01));
+    expect(facade.standbyPlayer, isNull);
+    expect(engine.state, CrossfadeState.idle);
 
     engine.dispose();
     await facade.dispose();

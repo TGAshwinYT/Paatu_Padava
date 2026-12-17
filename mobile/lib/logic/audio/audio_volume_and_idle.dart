@@ -134,6 +134,8 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
             : (_contextIndex + 1 < _contextQueue.length));
     if (crossfadeSec > 0 &&
         SettingsManager.isDualPlayerCrossfadeEnabled &&
+        player.playing &&
+        !_isPreparing &&
         !_isTransitioning &&
         !_isAdvancing &&
         !_isLoading &&

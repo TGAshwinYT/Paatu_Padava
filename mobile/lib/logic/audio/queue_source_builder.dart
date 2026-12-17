@@ -48,10 +48,18 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
     if (SettingsManager.crossfadeSeconds > 0 &&
         SettingsManager.isDualPlayerCrossfadeEnabled &&
         !PartySyncCoordinator.isActive) {
-      final standbySource = await _buildAudioSource(song, allowNetworkResolve: false);
+      await _crossfadeEngine.preloadStandby(songId: next.id, source: source);
       if (token != _sessionToken || _isDisposed) return;
-      if (standbySource != null) {
-        unawaited(_crossfadeEngine.preloadStandby(songId: next.id, source: standbySource));
+      if (_crossfadeEngine.isStandbyReady) {
+        final currentPlayingIdx = getSafeCurrentIndex() ?? 0;
+        while (_playlistSource.length > currentPlayingIdx + 1) {
+          try {
+            await _playlistSource.removeAt(_playlistSource.length - 1);
+          } catch (_) {
+            break;
+          }
+        }
+        return;
       }
     }
 

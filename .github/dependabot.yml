@@ -6,12 +6,6 @@ updates:
       interval: "weekly"
     open-pull-requests-limit: 5
 
-  - package-ecosystem: "npm"
-    directory: "/frontend-react"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-
   - package-ecosystem: "pub"
     directory: "/mobile"
     schedule:

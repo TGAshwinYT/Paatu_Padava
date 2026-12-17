@@ -69,8 +69,6 @@ jobs:
             -e SUPABASE_JWT_SECRET="ci_testing_supabase_jwt_secret_minimum_32_characters" \
             -e DATABASE_URL="postgresql://mock_user:mock_pass@localhost:5432/mock_db" \
             -e SAAVN_API_URL="https://saavn.sumit.co/api" \
-            -e ALLOWED_ORIGINS="https://paatupadava.vercel.app" \
-            -e FRONTEND_URL="https://paatupadava.vercel.app" \
             paatu-backend-smoke:ci)
 
           cleanup() {
@@ -105,59 +103,6 @@ jobs:
             echo "::error::Python Traceback detected in container logs!"
             exit 1
           fi
-
-  frontend-build:
-    name: Frontend Build (React 19 / Vite + WASM)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Rust (WASM)
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: wasm32-unknown-unknown
-
-      - name: Cache Rust WASM Dependencies
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index/
-            ~/.cargo/registry/cache/
-            ~/.cargo/git/db/
-            rust_core/target/
-          key: ${{ runner.os }}-rust-wasm-${{ hashFiles('rust_core/Cargo.toml', 'rust_core/Cargo.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-rust-wasm-
-
-      - name: Install wasm-pack
-        uses: jetli/wasm-pack-action@v0.4.0
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: frontend-react/package-lock.json
-
-      - name: Install Dependencies
-        working-directory: frontend-react
-        run: npm ci
-
-      - name: Build Rust WASM Module
-        working-directory: frontend-react
-        run: npm run build:wasm
-
-      - name: Run Unit Tests
-        working-directory: frontend-react
-        run: npm run test
-
-      - name: Run ESLint
-        working-directory: frontend-react
-        run: npm run lint
-
-      - name: Build React Application
-        working-directory: frontend-react
-        run: npm run build
 
   mobile-tests:
     name: Mobile Test Suite (Flutter SDK + Live Rust FFI)

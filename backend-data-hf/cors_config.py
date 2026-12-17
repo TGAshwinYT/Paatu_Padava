@@ -31,10 +31,4 @@ def get_allowed_origins() -> List[str]:
     if frontend_url and frontend_url != "*" and frontend_url not in origins:
         origins.append(frontend_url)
 
-    if is_prod and not origins:
-        logger.warning(
-            "[CORS] ENV=production is active but ALLOWED_ORIGINS/FRONTEND_URL is empty; "
-            "cross-origin browser requests will be blocked."
-        )
-
     return origins

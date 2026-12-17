@@ -34,27 +34,6 @@ jobs:
       - name: Run pip-audit with Expiry Allowlist
         run: python scripts/run_pip_audit.py
 
-  frontend-audit:
-    name: Frontend audit-ci
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Set up Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: frontend-react/package-lock.json
-
-      - name: Install Locked Frontend Dependencies
-        working-directory: frontend-react
-        run: npm ci
-
-      - name: Run audit-ci (High+)
-        working-directory: frontend-react
-        run: npx audit-ci --config audit-ci.jsonc
-
   compile-linux-lockfile:
     name: Compile Linux Backend Lockfile (Fallback)
     if: github.event_name == 'workflow_dispatch' && github.event.inputs.compile_lockfile == 'true'

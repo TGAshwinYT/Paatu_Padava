@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Body, Depends, HTTPException, status, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
 from connection import get_db, get_redis
@@ -23,13 +24,11 @@ import uuid
 import random
 import time
 import json
-import secrets
-
-logger = logging.getLogger(__name__)
 import logging
-from typing import Annotated, Dict, Any, List, Optional
-from pydantic import BaseModel, EmailStr, StringConstraints, field_validator
 import re
+import secrets
+from typing import Annotated, Any, Dict, List, Optional
+from pydantic import BaseModel, EmailStr, StringConstraints, field_validator
 
 logger = logging.getLogger(__name__)
 
@@ -656,7 +655,24 @@ async def verify_email(request: Request, token: str, db: AsyncSession = Depends(
     user.is_verified = True
     user.verification_token = None # Clear token after verification
     await db.commit()
-    
+
+    accept = (request.headers.get("accept") or "").lower()
+    if "text/html" in accept and "application/json" not in accept:
+        return HTMLResponse(
+            content=(
+                "<!doctype html><html><head><meta charset='utf-8'>"
+                "<title>Paatu Padava - Email Verified</title>"
+                "<style>body{font-family:system-ui,sans-serif;background:#0d0b14;color:#f8fafc;"
+                "display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0}"
+                ".card{background:#1a152b;padding:2rem;border-radius:16px;text-align:center;"
+                "max-width:420px;border:1px solid rgba(168,85,247,.35)}</style></head>"
+                "<body><div class='card'><h2>Email Verified</h2>"
+                "<p>Your Paatu Padava account is verified. You can now return to the app and sign in.</p>"
+                "</div></body></html>"
+            ),
+            status_code=200,
+        )
+
     return {"message": "Email verified successfully! You can now log in."}
 
 @router.post("/logout")

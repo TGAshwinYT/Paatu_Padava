@@ -26,7 +26,7 @@ jobs:
           # Create a clean orphan branch containing only the backend files for Hugging Face
           git checkout --orphan hf-sync
           # Remove non-backend directories (and binary docs/images) so Hugging Face Space hosts only the backend
-          git rm -rf frontend-react mobile scripts archive plans docs tools .agent .agents .antigravity .github --ignore-unmatch
+          git rm -rf mobile scripts archive plans docs tools .agent .agents .antigravity .github --ignore-unmatch
           git commit -m "Deploy Paatu Padava Backend to Hugging Face Spaces"
           
           # Add HF remote and force-push to main

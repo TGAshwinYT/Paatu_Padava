@@ -184,27 +184,34 @@ class LanguageDetector {
 
     final artistAndComposer =
         '${candidate.artist} ${candidate.composer ?? ''}'.toLowerCase();
+    var matchedKnownArtistOrComposer = false;
     for (final entry in _artistLanguages.entries) {
-      if (artistAndComposer.contains(entry.key) &&
-          entry.value.contains(normTarget)) {
-        return true;
+      if (artistAndComposer.contains(entry.key)) {
+        matchedKnownArtistOrComposer = true;
+        if (entry.value.contains(normTarget)) return true;
       }
     }
 
     for (final entry in composerLanguagesMap.entries) {
-      if (artistAndComposer.contains(entry.key) &&
-          entry.value.contains(normTarget)) {
-        return true;
+      if (artistAndComposer.contains(entry.key)) {
+        matchedKnownArtistOrComposer = true;
+        if (entry.value.contains(normTarget)) return true;
       }
     }
 
     final lower = combined.toLowerCase();
+    var matchedRegionalKeyword = false;
     for (final entry in _regionalKeywords.entries) {
-      if (lower.contains(entry.key) && entry.value == normTarget) {
-        return true;
+      if (lower.contains(entry.key)) {
+        matchedRegionalKeyword = true;
+        if (entry.value == normTarget) return true;
       }
     }
     if (lower.contains(normTarget)) return true;
+
+    if (matchedKnownArtistOrComposer || matchedRegionalKeyword) {
+      return false;
+    }
 
     // Unknown/neutral metadata (e.g., YouTube tracks with no explicit language tag):
     // allow rather than wiping out recommendations under Same-Language Lock.

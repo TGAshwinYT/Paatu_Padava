@@ -119,6 +119,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -169,6 +170,19 @@ jobs:
           REQUIRE_RUST_CORE: "1"
           FRB_DART_LOAD_EXTERNAL_LIBRARY_NATIVE_LIB_DIR: "../rust_core/target/release/"
         run: flutter test --reporter expanded test/rust_live_bridge_test.dart
+
+      - name: Prepare Android Gradle Config
+        working-directory: mobile
+        run: flutter build apk --config-only --debug
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Run Android Java Unit Tests (just_audio)
+        working-directory: mobile/android
+        run: gradle :just_audio:testDebugUnitTest --no-daemon --console=plain
 
   rust-core:
     name: Rust Core (Tests & WASM Build)

@@ -145,6 +145,14 @@ void main() {
     await SettingsManager.init();
   });
 
+  tearDown(() async {
+    if (isAudioHandlerInitialized) {
+      try {
+        await audioHandler.stop();
+      } catch (_) {}
+    }
+  });
+
   tearDownAll(() async {
     await Hive.close();
     try {

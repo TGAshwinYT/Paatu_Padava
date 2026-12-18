@@ -253,5 +253,20 @@ void main() {
       final videoId = await YouTubeClient.resolveVideoIdForSong(saavnSongWithYtVersion);
       expect(videoId, equals('dQw4w9WgXcQ'));
     });
+
+    test('extractVideoId and resolveVideoIdForSong handle empty and malformed IDs safely', () async {
+      expect(YouTubeClient.extractVideoId(''), isNull);
+      expect(YouTubeClient.extractVideoId('short'), isNull);
+      expect(YouTubeClient.extractVideoId('https://example.com/watch?v=123'), isNull);
+
+      final emptySong = Song(
+        id: '',
+        title: '',
+        artist: '',
+        coverUrl: '',
+        source: 'youtube',
+      );
+      expect(await YouTubeClient.resolveVideoIdForSong(emptySong), isNull);
+    });
   });
 }

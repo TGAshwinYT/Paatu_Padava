@@ -62,6 +62,16 @@ void main() {
   });
 
   group('PlayerGestureDetector Widget Tests', () {
+    late bool prevGesturesEnabled;
+
+    setUp(() {
+      prevGesturesEnabled = SettingsManager.playerGesturesEnabledNotifier.value;
+    });
+
+    tearDown(() {
+      SettingsManager.playerGesturesEnabledNotifier.value = prevGesturesEnabled;
+    });
+
     testWidgets('Renders wrapped child container within Stack', (tester) async {
       SettingsManager.playerGesturesEnabledNotifier.value = true;
 

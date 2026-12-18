@@ -19,8 +19,11 @@ class MainActivity: AudioServiceActivity() {
     private val SYNC_NOTIFICATION_ID = 2001
     private var dataSyncWakeLock: PowerManager.WakeLock? = null
     private var isDataSyncActive: Boolean = false
-    private var pendingNotificationResult: MethodChannel.Result? = null
     private lateinit var audioDspBridge: AudioDspBridge
+
+    companion object {
+        private var pendingNotificationResult: MethodChannel.Result? = null
+    }
 
     private fun updateSyncNotification(title: String, message: String, progress: Int, max: Int) {
         val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager ?: return
@@ -246,9 +249,13 @@ class MainActivity: AudioServiceActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 1002) {
-            val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (requestCode == 1002 &&
+            permissions.contains(android.Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            val idx = permissions.indexOf(android.Manifest.permission.POST_NOTIFICATIONS)
+            val granted = idx >= 0 &&
+                idx < grantResults.size &&
+                grantResults[idx] == android.content.pm.PackageManager.PERMISSION_GRANTED
             pendingNotificationResult?.success(granted)
             pendingNotificationResult = null
         }

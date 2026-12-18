@@ -7,6 +7,8 @@ import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
+import android.os.Handler
+import android.os.Looper
 import com.ryanheise.just_audio.EarBalanceState
 import com.ryanheise.just_audio.KaraokeDsp
 import io.flutter.plugin.common.MethodCall
@@ -27,6 +29,11 @@ class AudioDspBridge private constructor(private val appContext: Context) {
     private val cachedBandLevels = mutableMapOf<Int, Short>()
     private var cachedBassStrength: Short? = null
     private var cachedVirtualizerStrength: Short? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingReleaseRunnable: Runnable? = null
+    private var outgoingEqualizer: Equalizer? = null
+    private var outgoingBassBoost: BassBoost? = null
+    private var outgoingVirtualizer: Virtualizer? = null
     private var currentVocalAttenuation: Double = 0.0
     private val rustAudioProcessor: RustAudioProcessor? = try {
         val proc = RustAudioProcessor()
@@ -215,67 +222,98 @@ class AudioDspBridge private constructor(private val appContext: Context) {
         }
     }
 
+    private fun releaseOutgoingEffects() {
+        pendingReleaseRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingReleaseRunnable = null
+        try { outgoingEqualizer?.release() } catch (_: Exception) {}
+        try { outgoingBassBoost?.release() } catch (_: Exception) {}
+        try { outgoingVirtualizer?.release() } catch (_: Exception) {}
+        outgoingEqualizer = null
+        outgoingBassBoost = null
+        outgoingVirtualizer = null
+    }
+
     private fun attachToSession(newSessionId: Int) {
         if (newSessionId == 0) {
             release()
             return
         }
-        if (newSessionId == sessionId && equalizer != null) {
+        if (newSessionId == sessionId && equalizer != null && bassBoost != null && virtualizer != null) {
             return
         }
-        val oldEq = equalizer
-        val oldBb = bassBoost
-        val oldVz = virtualizer
 
-        // Allocate and configure new session effects before releasing the outgoing session's effects.
-        val newEq = try {
-            Equalizer(0, newSessionId).apply {
-                for ((band, level) in cachedBandLevels) {
-                    if (band >= 0 && band < numberOfBands) {
-                        setBandLevel(band.toShort(), level)
-                    }
-                }
-                enabled = true
+        if (newSessionId == sessionId) {
+            // Retry only missing effects on the same session without tearing down active ones.
+            if (equalizer == null) {
+                equalizer = createConfiguredEqualizer(newSessionId)
             }
-        } catch (_: Exception) {
-            null
+            if (bassBoost == null) {
+                bassBoost = createConfiguredBassBoost(newSessionId)
+            }
+            if (virtualizer == null) {
+                virtualizer = createConfiguredVirtualizer(newSessionId)
+            }
+            return
         }
 
-        val newBb = try {
-            BassBoost(0, newSessionId).apply {
-                val s = cachedBassStrength
-                if (s != null && strengthSupported) {
-                    setStrength(s)
-                    enabled = s > 0
-                }
-            }
-        } catch (_: Exception) {
-            null
-        }
-
-        val newVz = try {
-            Virtualizer(0, newSessionId).apply {
-                val s = cachedVirtualizerStrength
-                if (s != null && strengthSupported) {
-                    setStrength(s)
-                    enabled = s > 0
-                }
-            }
-        } catch (_: Exception) {
-            null
-        }
+        // Release any older outgoing effects, then keep the immediately-previous session's FX
+        // alive across the crossfade window (15s) before releasing.
+        releaseOutgoingEffects()
+        outgoingEqualizer = equalizer
+        outgoingBassBoost = bassBoost
+        outgoingVirtualizer = virtualizer
 
         sessionId = newSessionId
-        equalizer = newEq
-        bassBoost = newBb
-        virtualizer = newVz
+        equalizer = createConfiguredEqualizer(newSessionId)
+        bassBoost = createConfiguredBassBoost(newSessionId)
+        virtualizer = createConfiguredVirtualizer(newSessionId)
 
-        try { oldEq?.release() } catch (_: Exception) {}
-        try { oldBb?.release() } catch (_: Exception) {}
-        try { oldVz?.release() } catch (_: Exception) {}
+        if (outgoingEqualizer != null || outgoingBassBoost != null || outgoingVirtualizer != null) {
+            val cleanup = Runnable { releaseOutgoingEffects() }
+            pendingReleaseRunnable = cleanup
+            mainHandler.postDelayed(cleanup, 15_000L)
+        }
+    }
+
+    private fun createConfiguredEqualizer(sid: Int): Equalizer? = try {
+        Equalizer(0, sid).apply {
+            for ((band, level) in cachedBandLevels) {
+                if (band >= 0 && band < numberOfBands) {
+                    setBandLevel(band.toShort(), level)
+                }
+            }
+            enabled = true
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun createConfiguredBassBoost(sid: Int): BassBoost? = try {
+        BassBoost(0, sid).apply {
+            val s = cachedBassStrength
+            if (s != null && strengthSupported) {
+                setStrength(s)
+                enabled = s > 0
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun createConfiguredVirtualizer(sid: Int): Virtualizer? = try {
+        Virtualizer(0, sid).apply {
+            val s = cachedVirtualizerStrength
+            if (s != null && strengthSupported) {
+                setStrength(s)
+                enabled = s > 0
+            }
+        }
+    } catch (_: Exception) {
+        null
     }
 
     fun release() {
+        releaseOutgoingEffects()
         sessionId = 0
         try { equalizer?.release() } catch (_: Exception) {}
         try { bassBoost?.release() } catch (_: Exception) {}

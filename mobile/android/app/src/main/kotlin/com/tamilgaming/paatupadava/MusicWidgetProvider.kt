@@ -33,11 +33,8 @@ class MusicWidgetProvider : AppWidgetProvider() {
         @Volatile private var lastArtist: String = "Tap to play"
         @Volatile private var lastIsPlaying: Boolean = false
         @Volatile private var lastCoverBytes: ByteArray? = null
-        @Volatile private var prefsLoaded: Boolean = false
 
         private fun ensurePrefsLoaded(context: Context) {
-            if (prefsLoaded) return
-            prefsLoaded = true
             try {
                 val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                 lastTitle = prefs.getString("title", "Paatu Padava") ?: "Paatu Padava"
@@ -119,9 +116,12 @@ class MusicWidgetProvider : AppWidgetProvider() {
 
         private fun saveCachedArtBitmap(context: Context, bmp: Bitmap) {
             try {
-                FileOutputStream(File(context.cacheDir, ART_CACHE_FILE)).use { out ->
+                val tmp = File(context.cacheDir, "$ART_CACHE_FILE.tmp")
+                val target = File(context.cacheDir, ART_CACHE_FILE)
+                FileOutputStream(tmp).use { out ->
                     bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
                 }
+                tmp.renameTo(target)
             } catch (_: Throwable) {}
         }
 

@@ -174,6 +174,21 @@ void main() {
       expect(grouped.first.language, equals('tamil'));
       expect(grouped.first.versions.length, equals(1));
       expect(grouped.first.versions.first.language, equals('telugu'));
+
+      // Negative/edge case: empty language + 0-length streamUrl still group safely
+      final emptyLangTrack = tamilTrack.copyWith(
+        id: 'empty_lang_1',
+        source: 'youtube',
+        language: '',
+        streamUrl: '',
+      );
+      final groupedWithEmpty = SongRepository.groupCanonicalSongs(
+        [emptyLangTrack, tamilTrack.copyWith(streamUrl: 'https://aac.saavncdn.com/1/hi_320.mp4')],
+        preferredLanguages: ['tamil'],
+      );
+      expect(groupedWithEmpty.length, equals(1));
+      expect(groupedWithEmpty.first.id, equals(tamilTrack.id));
+      expect(groupedWithEmpty.first.streamUrl, equals('https://aac.saavncdn.com/1/hi_320.mp4'));
     });
 
     test('filterGenuineAlbums sorts regional preferred language album ahead of other languages', () {

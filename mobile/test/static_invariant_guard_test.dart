@@ -269,5 +269,25 @@ void main() {
             'Test override hooks must only be called from test/, never production lib/:\n${violations.join('\n')}',
       );
     });
+
+    test('10. Test files calling Hive.init() must also call Hive.close()', () {
+      final testDir = Directory('test');
+      final violations = <String>[];
+
+      for (final file in dartFilesUnder(testDir)) {
+        if (file.uri.pathSegments.last == 'static_invariant_guard_test.dart') continue;
+        final content = stripComments(file.readAsStringSync());
+        if (content.contains('Hive.init(') && !content.contains('Hive.close()')) {
+          violations.add(file.path);
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Every test file that initializes Hive must close it in tearDown/tearDownAll:\n${violations.join('\n')}',
+      );
+    });
   });
 }

@@ -30,6 +30,7 @@ void main() {
   });
 
   tearDownAll(() async {
+    await Hive.close();
     try {
       tempDir.deleteSync(recursive: true);
     } catch (_) {}

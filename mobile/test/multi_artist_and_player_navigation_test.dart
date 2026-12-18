@@ -99,6 +99,34 @@ void main() {
       final artistScreenWidget = tester.widget<ArtistScreen>(artistScreenFinder);
       expect(artistScreenWidget.artistName, equals('Sai Abhyankkar'));
     });
+
+    testWidgets('Empty or unknown artist list does not throw or open broken sheet', (tester) async {
+      final unknownSong = Song(
+        id: 'unknown_artist_1',
+        title: 'Instrumental',
+        artist: '',
+        coverUrl: '',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => ArtistPickerSheet.show(context, song: unknownSong),
+                child: const Text('Open Unknown'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Unknown'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Go to artist'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 
   group('Floating SnackBar Clearance Over MiniPlayer Tests', () {

@@ -22,6 +22,13 @@ void main() {
     await SettingsManager.init();
   });
 
+  tearDownAll(() async {
+    await Hive.close().timeout(const Duration(seconds: 5), onTimeout: () => <void>[]);
+    try {
+      tempDir.deleteSync(recursive: true);
+    } catch (_) {}
+  });
+
   group('Settings Hub & Sub-screens Architecture Tests', () {
     testWidgets('SettingsScreen Hub renders all modular navigation tiles', (tester) async {
       tester.view.physicalSize = const Size(1080, 2400);

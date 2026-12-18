@@ -19,6 +19,7 @@ void main() {
   });
 
   tearDown(() async {
+    PartySyncCoordinator.onJoinerManualPlayAttempted = null;
     await PartySyncCoordinator.leaveParty();
   });
 
@@ -56,7 +57,30 @@ void main() {
         isPlaying: true,
       );
       expect(expectedPlay, 14860);
-      expect(14860 - expectedPlay, 0);
+
+      // Verify invariant across positive BT delay and non-zero clockOffsetMs
+      final expectedWithOffset = ScheduledPlaybackCalculator.calculateExpectedPositionMs(
+        referenceHostEpochMs: refEpoch,
+        referenceTrackPositionMs: refPos,
+        currentLocalEpochMs: nowEpoch,
+        clockOffsetMs: 250,
+        bluetoothDelayMs: 120,
+        hardwareLatencyMs: 0,
+        isPlaying: true,
+      );
+      expect(expectedWithOffset - expectedPlay, equals(250 + (120 - btAutoDelay)));
+
+      // Paused playback must stay at referenceTrackPositionMs + btAutoDelay
+      final expectedPaused = ScheduledPlaybackCalculator.calculateExpectedPositionMs(
+        referenceHostEpochMs: refEpoch,
+        referenceTrackPositionMs: refPos,
+        currentLocalEpochMs: nowEpoch,
+        clockOffsetMs: 250,
+        bluetoothDelayMs: btAutoDelay,
+        hardwareLatencyMs: 0,
+        isPlaying: false,
+      );
+      expect(expectedPaused, equals(refPos + btAutoDelay));
     });
 
     test('collaborative queue suggestion validates host role and deduplicates cmdId', () async {

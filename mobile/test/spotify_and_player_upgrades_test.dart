@@ -18,6 +18,10 @@ void main() {
     await FavoritesManager.init();
   });
 
+  tearDownAll(() async {
+    await Hive.close();
+  });
+
   group('1. Spotify Client Credentials & Top 10 Hits', () {
     test('SpotifyImportService has client credentials configured and valid endpoint URL formatting', () async {
       // Test URL construction and method signature

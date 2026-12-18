@@ -33,7 +33,11 @@ void main() {
 
     // Reopening with EncryptedHiveHelper succeeds with the stored AES key
     final reopened = await EncryptedHiveHelper.openEncryptedBox(boxName);
+    addTearDown(() async {
+      if (reopened.isOpen) await reopened.close();
+    });
     expect(reopened.get('user_profile'), {'id': 'u1', 'username': 'Ash'});
+    await reopened.close();
   });
 
   test('concurrent openEncryptedBox calls share a single AES key', () async {
@@ -47,7 +51,13 @@ void main() {
 
     final reopenedA = await EncryptedHiveHelper.openEncryptedBox('concurrent_a');
     final reopenedB = await EncryptedHiveHelper.openEncryptedBox('concurrent_b');
+    addTearDown(() async {
+      if (reopenedA.isOpen) await reopenedA.close();
+      if (reopenedB.isOpen) await reopenedB.close();
+    });
     expect(reopenedA.get('k'), 'v1');
     expect(reopenedB.get('k'), 'v2');
+    await reopenedA.close();
+    await reopenedB.close();
   });
 }

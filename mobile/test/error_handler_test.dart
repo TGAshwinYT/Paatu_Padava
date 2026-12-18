@@ -95,6 +95,18 @@ void main() {
         expect(error.category, equals(AppErrorCategory.upstreamUnavailable));
         expect(error.userMessage, equals('Saavn search service unreachable.'));
       });
+
+      test('Handles malformed JSON, empty responseBody, and unexpected status codes safely', () {
+        final malformed = ErrorHandler.resolveHttpStatus(500, responseBody: '{not-valid-json');
+        expect(malformed.category, isNotNull);
+        expect(malformed.userMessage, isNotEmpty);
+
+        final emptyBody = ErrorHandler.resolveHttpStatus(500, responseBody: '');
+        expect(emptyBody.userMessage, isNotEmpty);
+
+        final unknownCode = ErrorHandler.resolveHttpStatus(418, responseBody: null);
+        expect(unknownCode.userMessage, isNotEmpty);
+      });
     });
   });
 }

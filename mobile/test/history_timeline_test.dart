@@ -141,6 +141,14 @@ void main() {
     await HistoryManager.clearHistory();
   });
 
+  tearDown(() async {
+    if (isAudioHandlerInitialized) {
+      try {
+        await audioHandler.stop();
+      } catch (_) {}
+    }
+  });
+
   TrackEntity createSampleTrack(String id, String title, {int duration = 180}) {
     return TrackEntity(
       id: id,

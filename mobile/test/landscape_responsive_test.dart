@@ -36,6 +36,12 @@ void main() {
         const LyricsState.loaded('[00:05.00] Line one\n[00:12.00] Line two');
   });
 
+  tearDown(() async {
+    try {
+      await audioHandler.stop();
+    } catch (_) {}
+  });
+
   testWidgets('AppDimensions classifies phone landscape vs tablet correctly', (tester) async {
     late bool isLandscapeSmall;
     late DesktopLayoutTier tierSmall;

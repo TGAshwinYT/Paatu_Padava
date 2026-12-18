@@ -62,5 +62,31 @@ void main() {
       await tester.pumpWidget(wrap(song));
       expect(find.text('YOUTUBE'), findsOneWidget);
     });
+
+    testWidgets('updates badge when streamUrl changes from unresolved to Saavn and clears on error', (tester) async {
+      final unresolved = Song(
+        id: 'e3J4obdALQw',
+        title: 'Unsweetened Lemonade',
+        artist: 'Amélie Farren',
+        album: 'YouTube',
+        coverUrl: '',
+        duration: 180,
+        source: 'youtube',
+        streamUrl: '',
+      );
+      await tester.pumpWidget(wrap(unresolved));
+      expect(find.text('STREAM'), findsOneWidget);
+
+      final resolvedSaavn = unresolved.copyWith(
+        streamUrl: 'https://aac.saavncdn.com/123/abc_320.mp4',
+      );
+      await tester.pumpWidget(wrap(resolvedSaavn));
+      expect(find.text('320 KBPS • HQ'), findsOneWidget);
+      expect(find.text('YOUTUBE'), findsNothing);
+
+      final clearedAfterError = resolvedSaavn.copyWith(streamUrl: '');
+      await tester.pumpWidget(wrap(clearedAfterError));
+      expect(find.text('STREAM'), findsOneWidget);
+    });
   });
 }

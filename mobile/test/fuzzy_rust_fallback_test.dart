@@ -13,10 +13,14 @@ void main() {
       await FuzzySearchService.ensureInitializedAsync();
       await FuzzyEngineRouter.flushPendingSyncForTest();
 
+      final rustCoreDir = Directory('rust_core').existsSync()
+          ? Directory('rust_core')
+          : Directory('../rust_core');
+      final releaseDir = '${rustCoreDir.path}/target/release';
       final hasLocalBuiltLib =
-          File('../rust_core/target/release/librust_core.so').existsSync() ||
-          File('../rust_core/target/release/librust_core.dylib').existsSync() ||
-          File('../rust_core/target/release/rust_core.dll').existsSync();
+          File('$releaseDir/librust_core.so').existsSync() ||
+          File('$releaseDir/librust_core.dylib').existsSync() ||
+          File('$releaseDir/rust_core.dll').existsSync();
 
       if (!hasLocalBuiltLib) {
         expect(FuzzySearchService.activeEngineName, equals('dart'));

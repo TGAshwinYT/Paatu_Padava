@@ -111,5 +111,13 @@ void main() {
       );
       expect(favBoost, greaterThan(otherBoost));
     });
+
+    test('handles empty, whitespace, and punctuation-only queries safely', () {
+      expect(CatalogSoundIndex.search(''), isEmpty);
+      expect(CatalogSoundIndex.search('   '), isEmpty);
+      expect(CatalogSoundIndex.search('!!!---...'), isEmpty);
+      expect(SearchCache.get(''), isNull);
+      expect(SoundKeyScorer.phoneticBoost('', _song('s1', 'Punchiri')), equals(0.0));
+    });
   });
 }

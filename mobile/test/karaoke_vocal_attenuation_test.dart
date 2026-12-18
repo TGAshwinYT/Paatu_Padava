@@ -74,5 +74,22 @@ void main() {
       expect(result[0], equals(10.0)); // 8 + 5 = 13 -> clamped to 10
       expect(result[2], equals(-10.0)); // -9 - 12 = -21 -> clamped to -10
     });
+
+    test('10-band EQ curve preserves length and clamps within [-10.0, 10.0] dB', () {
+      final base10 = List<double>.filled(10, 0.0);
+      final result = EqualizerService.calculateEffectiveBands(
+        baseBands: base10,
+        bassBoost: 0.5,
+        virtualizer: 0.5,
+        vocalAttenuation: 1.0,
+      );
+
+      expect(result.length, equals(10));
+      for (final band in result) {
+        expect(band >= -10.0 && band <= 10.0, isTrue);
+      }
+      // Mid-band vocal attenuation cuts below 0 dB
+      expect(result[3], lessThan(0.0));
+    });
   });
 }

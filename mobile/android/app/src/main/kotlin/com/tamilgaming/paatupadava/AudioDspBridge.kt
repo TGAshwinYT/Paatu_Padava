@@ -95,6 +95,9 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                 )
                 result.success(true)
             }
+            "isDspAvailable" -> {
+                result.success(rustAudioProcessor != null && rustAudioProcessor.isNativeAvailable)
+            }
             "getDspStatus" -> {
                 val karaokeStatus = KaraokeDsp.getInstance().getDspStatus()
                 val karaokeAttached = (karaokeStatus["attached"] as? Boolean) == true
@@ -147,6 +150,31 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                             eq.setBandLevel(band.toShort(), clamped)
                             eq.enabled = true
                         }
+                    }
+                    result.success(true)
+                } catch (_: Exception) {
+                    result.success(false)
+                }
+            }
+            "setAllBands" -> {
+                val levels = call.argument<List<Number>>("levels")
+                if (levels == null) {
+                    result.success(false)
+                    return
+                }
+                try {
+                    for (i in levels.indices) {
+                        cachedBandLevels[i] = levels[i].toInt().toShort()
+                    }
+                    equalizer?.let { eq ->
+                        val range = eq.bandLevelRange
+                        val numBands = eq.numberOfBands.toInt()
+                        for (i in 0 until minOf(levels.size, numBands)) {
+                            val clamped = levels[i].toInt().coerceIn(range[0].toInt(), range[1].toInt()).toShort()
+                            cachedBandLevels[i] = clamped
+                            eq.setBandLevel(i.toShort(), clamped)
+                        }
+                        eq.enabled = true
                     }
                     result.success(true)
                 } catch (_: Exception) {

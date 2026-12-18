@@ -203,7 +203,8 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             for (Object rawAudioEffect : rawAudioEffects) {
                 Map<?, ?> json = (Map<?, ?>)rawAudioEffect;
                 AudioEffect audioEffect = decodeAudioEffect(rawAudioEffect, this.audioSessionId);
-                if ((Boolean)json.get("enabled")) {
+                if (audioEffect == null) continue;
+                if (Boolean.TRUE.equals(json.get("enabled"))) {
                     audioEffect.setEnabled(true);
                 }
                 audioEffects.add(audioEffect);
@@ -855,16 +856,26 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     }
 
     private void audioEffectSetEnabled(String type, boolean enabled) {
-        audioEffectsMap.get(type).setEnabled(enabled);
+        AudioEffect effect = audioEffectsMap.get(type);
+        if (effect != null) {
+            effect.setEnabled(enabled);
+        }
     }
 
     private void loudnessEnhancerSetTargetGain(double targetGain) {
-        int targetGainMillibels = (int)Math.round(targetGain * 1000.0);
-        ((LoudnessEnhancer)audioEffectsMap.get("AndroidLoudnessEnhancer")).setTargetGain(targetGainMillibels);
+        AudioEffect effect = audioEffectsMap.get("AndroidLoudnessEnhancer");
+        if (effect instanceof LoudnessEnhancer) {
+            int targetGainMillibels = (int)Math.round(targetGain * 1000.0);
+            ((LoudnessEnhancer)effect).setTargetGain(targetGainMillibels);
+        }
     }
 
     private Map<String, Object> equalizerAudioEffectGetParameters() {
-        Equalizer equalizer = (Equalizer)audioEffectsMap.get("AndroidEqualizer");
+        AudioEffect effect = audioEffectsMap.get("AndroidEqualizer");
+        if (!(effect instanceof Equalizer)) {
+            return mapOf("parameters", mapOf("minDecibels", -15.0, "maxDecibels", 15.0, "bands", new ArrayList<>()));
+        }
+        Equalizer equalizer = (Equalizer)effect;
         ArrayList<Object> rawBands = new ArrayList<>();
         for (short i = 0; i < equalizer.getNumberOfBands(); i++) {
             rawBands.add(mapOf(
@@ -885,7 +896,10 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
     }
 
     private void equalizerBandSetGain(int bandIndex, double gain) {
-        ((Equalizer)audioEffectsMap.get("AndroidEqualizer")).setBandLevel((short)bandIndex, (short)(Math.round(gain * 1000.0)));
+        AudioEffect effect = audioEffectsMap.get("AndroidEqualizer");
+        if (effect instanceof Equalizer) {
+            ((Equalizer)effect).setBandLevel((short)bandIndex, (short)(Math.round(gain * 1000.0)));
+        }
     }
 
     /// Creates an event based on the current state.

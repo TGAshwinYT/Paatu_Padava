@@ -72,6 +72,8 @@ void main() {
   });
 
   group('Fix 2: InnerTube Client Configs with Built-in Defaults & Remote JSON Support', () {
+    tearDown(InnerTubeConfigService.resetToDefaults);
+
     test('InnerTubeConfigService has complete built-in defaults with valid headers and clients', () {
       final defaults = InnerTubeConfigService.builtInDefaults;
       expect(defaults, isNotEmpty);

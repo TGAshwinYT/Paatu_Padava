@@ -108,13 +108,15 @@ void main() {
         {'id': 3, 'duration': 244, 'syncedLyrics': '[00:01.00] Studio version'},// delta 4s  -> Accept
       ];
 
-      final matching = candidates.where((c) {
-        final dur = c['duration'] as int;
-        return (dur - targetDurationSeconds).abs() <= 12;
-      }).toList();
+      final best = LyricsClient.selectBestSyncedCandidate(candidates, targetDurationSeconds);
+      expect(best, isNotNull);
+      expect(best!['id'], equals(3));
 
-      expect(matching.length, equals(1));
-      expect(matching.first['id'], equals(3));
+      final rejected = LyricsClient.selectBestSyncedCandidate(
+        candidates.where((c) => c['id'] != 3).toList(),
+        targetDurationSeconds,
+      );
+      expect(rejected, isNull);
     });
   });
 }

@@ -745,6 +745,29 @@ class LyricsClient {
     return notFoundState;
   }
 
+  /// Selects the best duration-matched synced candidate within [maxDeltaSeconds].
+  static Map<String, dynamic>? selectBestSyncedCandidate(
+    List<Map<String, dynamic>> candidates,
+    int targetDurationSeconds, {
+    int maxDeltaSeconds = 12,
+  }) {
+    final syncedCandidates = candidates
+        .where((c) => (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true)
+        .toList();
+    if (syncedCandidates.isEmpty) return null;
+
+    syncedCandidates.sort((a, b) {
+      final durA = ((a['duration'] as num?)?.toInt() ?? 0);
+      final durB = ((b['duration'] as num?)?.toInt() ?? 0);
+      return (durA - targetDurationSeconds).abs().compareTo((durB - targetDurationSeconds).abs());
+    });
+
+    final best = syncedCandidates.first;
+    final bestDiff = (((best['duration'] as num?)?.toInt() ?? targetDurationSeconds) - targetDurationSeconds).abs();
+    if (bestDiff > maxDeltaSeconds) return null;
+    return best;
+  }
+
   /// Automatically re-selects candidate if the audio player's actual duration becomes
   /// known after playback starts and differs by > 4 seconds.
   Future<LyricsState?> reselectForActualDuration({
@@ -754,21 +777,9 @@ class LyricsClient {
     final candidates = _candidatesCache[trackId];
     if (candidates == null || candidates.isEmpty) return null;
 
-    final syncedCandidates = candidates
-        .where((c) => (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true)
-        .toList();
-
-    if (syncedCandidates.isEmpty) return null;
-
-    syncedCandidates.sort((a, b) {
-      final durA = ((a['duration'] as num?)?.toInt() ?? 0);
-      final durB = ((b['duration'] as num?)?.toInt() ?? 0);
-      return (durA - actualDurationSeconds).abs().compareTo((durB - actualDurationSeconds).abs());
-    });
-
-    final best = syncedCandidates.first;
+    final best = selectBestSyncedCandidate(candidates, actualDurationSeconds);
+    if (best == null) return null;
     final bestDiff = (((best['duration'] as num?)?.toInt() ?? actualDurationSeconds) - actualDurationSeconds).abs();
-    if (bestDiff > 12) return null;
 
     final rawLrc = best['syncedLyrics'] as String;
     final current = _memoryCache[trackId];

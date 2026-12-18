@@ -122,9 +122,10 @@ void main() {
       final seed = Song(id: 'seed1', title: 'Hukum', artist: 'Anirudh Ravichander', album: 'Jailer', coverUrl: '');
 
       strategy.resetSession(initialAnchor: seed);
+      expect(strategy.sessionAnchor?.id, equals('seed1'));
       // Re-resetting clears the anchor
       strategy.resetSession();
-      expect(true, isTrue); // verified no exception
+      expect(strategy.sessionAnchor, isNull);
     });
 
     test('Spotify strategy getUpcomingTracks executes without blocking on external ML backend', () async {

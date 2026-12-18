@@ -41,6 +41,11 @@ void main() {
       CoverArtResolver.clearMemoryCache();
     });
 
+    tearDown(() {
+      CoverArtResolver.setTestingOverrides(box: null, client: null);
+      CoverArtResolver.clearMemoryCache();
+    });
+
     test('1. JioSaavn: Upgrades 50x50 and 150x150 thumbnails to 500x500 square', () async {
       final song = Song(
         id: 'saavn_test_1',

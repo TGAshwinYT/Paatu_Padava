@@ -5,7 +5,7 @@ import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/services/platform/artist_sanitizer.dart';
 
 void main() {
-  setUp(() async {
+  setUpAll(() async {
     await CatalogDatabase.init();
   });
 
@@ -87,8 +87,10 @@ void main() {
 
       final found = await CatalogDatabase.searchCatalog('Thuru Thuru');
       expect(found, isNotEmpty);
-      expect(found.first.id, equals('new_release_2026_single_001'));
-      expect(found.first.title, equals('Thuru Thuru Vizhigal'));
+      final inserted = found.firstWhere(
+        (s) => s.id == 'new_release_2026_single_001',
+      );
+      expect(inserted.title, equals('Thuru Thuru Vizhigal'));
     });
 
     test('8. ArtistSanitizer extracts genuine artists and filters non-musicians', () {

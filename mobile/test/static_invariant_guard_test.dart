@@ -136,6 +136,10 @@ void main() {
       );
     });
 
+    String stripComments(String source) => source
+        .replaceAll(RegExp(r'//.*$', multiLine: true), '')
+        .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
+
     test('5. Uri.http/Uri.https must not interpolate raw \$vars into path string', () {
       final rawUriPathInterp = RegExp(
         r'''Uri\.https?\(\s*[^,]+,\s*['"][^'"]*\$''',
@@ -143,7 +147,7 @@ void main() {
       final violations = <String>[];
 
       for (final file in dartFilesUnder(libDir)) {
-        final content = file.readAsStringSync();
+        final content = stripComments(file.readAsStringSync());
         for (final match in rawUriPathInterp.allMatches(content)) {
           final line = '\n'.allMatches(content.substring(0, match.start)).length + 1;
           violations.add('${file.path}:$line: ${match.group(0)}');
@@ -165,10 +169,10 @@ void main() {
       final violations = <String>[];
 
       for (final file in dartFilesUnder(libDir)) {
-        final lines = file.readAsLinesSync();
+        final lines = stripComments(file.readAsStringSync()).split('\n');
         for (int i = 0; i < lines.length; i++) {
           final trimmed = lines[i].trim();
-          if (trimmed.startsWith('//') || trimmed.startsWith('///')) continue;
+          if (trimmed.isEmpty) continue;
           if (badCompleteRegex.hasMatch(trimmed)) {
             violations.add('${file.path}:${i + 1}: $trimmed');
           }
@@ -213,10 +217,10 @@ void main() {
       final violations = <String>[];
 
       for (final file in dartFilesUnder(servicesDir)) {
-        final lines = file.readAsLinesSync();
+        final lines = stripComments(file.readAsStringSync()).split('\n');
         for (int i = 0; i < lines.length; i++) {
           final trimmed = lines[i].trim();
-          if (trimmed.startsWith('//') || trimmed.startsWith('///')) continue;
+          if (trimmed.isEmpty) continue;
           if (httpCallRegex.hasMatch(trimmed)) {
             final end = (i + 16) < lines.length ? i + 16 : lines.length;
             final window = lines.sublist(i, end).join('\n');

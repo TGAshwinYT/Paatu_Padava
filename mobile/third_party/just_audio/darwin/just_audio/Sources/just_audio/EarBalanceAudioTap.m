@@ -41,7 +41,7 @@ static BOOL isHeadphoneRouteActiveOnOS(void) {
             [port isEqualToString:AVAudioSessionPortBluetoothA2DP] ||
             [port isEqualToString:AVAudioSessionPortBluetoothHFP] ||
             [port isEqualToString:AVAudioSessionPortBluetoothLE] ||
-            [port isEqualToString:AVAudioSessionPortUsbAudio]) {
+            [port isEqualToString:AVAudioSessionPortUSBAudio]) {
             return YES;
         }
     }
@@ -214,7 +214,7 @@ static void tapProcessCallback(MTAudioProcessingTapRef tap,
     updateAtomicGains(balanceDb, makeupDb, mono, isHeadphones);
 
     NSString *routeCopy = [routeType copy];
-    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_UTILITY, 0), ^{
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
         [defaults setDouble:balanceDb forKey:kEarBalDbKey];
         [defaults setDouble:makeupDb forKey:kEarMakeupDbKey];

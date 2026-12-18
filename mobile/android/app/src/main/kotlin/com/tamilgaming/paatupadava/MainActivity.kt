@@ -255,8 +255,10 @@ class MainActivity: AudioServiceActivity() {
     }
 
     override fun onDestroy() {
-        pendingNotificationResult?.success(false)
-        pendingNotificationResult = null
+        if (!isChangingConfigurations) {
+            pendingNotificationResult?.success(false)
+            pendingNotificationResult = null
+        }
         if (::audioDspBridge.isInitialized) {
             audioDspBridge.detachActivity(this)
         }

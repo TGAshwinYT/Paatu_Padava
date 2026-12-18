@@ -11,7 +11,10 @@ import android.graphics.BitmapFactory
 import android.os.Build
 import android.view.KeyEvent
 import android.widget.RemoteViews
+import java.io.File
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 class MusicWidgetProvider : AppWidgetProvider() {
 
@@ -20,9 +23,11 @@ class MusicWidgetProvider : AppWidgetProvider() {
         const val ACTION_PREV = "com.tamilgaming.paatupadava.WIDGET_PREV"
         const val ACTION_NEXT = "com.tamilgaming.paatupadava.WIDGET_NEXT"
         private const val PREFS_NAME = "paatu_widget_prefs"
+        private const val ART_CACHE_FILE = "widget_art.jpg"
         private const val MAX_WIDGET_ART_PX = 256
 
         private val decodeExecutor = Executors.newSingleThreadExecutor()
+        private val updateGen = AtomicInteger(0)
 
         @Volatile private var lastTitle: String = "Paatu Padava"
         @Volatile private var lastArtist: String = "Tap to play"
@@ -92,15 +97,40 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val snapArtist = lastArtist
             val snapPlaying = lastIsPlaying
             val snapBytes = lastCoverBytes
+            val hasNewBytes = coverBytes != null
+            val gen = updateGen.incrementAndGet()
 
             decodeExecutor.execute {
+                if (gen != updateGen.get()) return@execute
                 val decodedBmp = decodeBoundedBitmap(snapBytes)
+                    ?: loadCachedArtBitmap(appCtx)
+                if (hasNewBytes && decodedBmp != null) {
+                    saveCachedArtBitmap(appCtx, decodedBmp)
+                }
+                if (gen != updateGen.get()) return@execute
                 for (widgetId in widgetIds) {
                     try {
                         val views = buildRemoteViews(appCtx, snapTitle, snapArtist, snapPlaying, decodedBmp)
                         appWidgetManager.updateAppWidget(widgetId, views)
                     } catch (_: Throwable) {}
                 }
+            }
+        }
+
+        private fun saveCachedArtBitmap(context: Context, bmp: Bitmap) {
+            try {
+                FileOutputStream(File(context.cacheDir, ART_CACHE_FILE)).use { out ->
+                    bmp.compress(Bitmap.CompressFormat.JPEG, 85, out)
+                }
+            } catch (_: Throwable) {}
+        }
+
+        private fun loadCachedArtBitmap(context: Context): Bitmap? {
+            return try {
+                val f = File(context.cacheDir, ART_CACHE_FILE)
+                if (!f.exists()) null else BitmapFactory.decodeFile(f.absolutePath)
+            } catch (_: Throwable) {
+                null
             }
         }
 
@@ -184,8 +214,11 @@ class MusicWidgetProvider : AppWidgetProvider() {
         val snapArtist = lastArtist
         val snapPlaying = lastIsPlaying
         val snapBytes = lastCoverBytes
+        val gen = updateGen.incrementAndGet()
         decodeExecutor.execute {
-            val decodedBmp = decodeBoundedBitmap(snapBytes)
+            if (gen != updateGen.get()) return@execute
+            val decodedBmp = decodeBoundedBitmap(snapBytes) ?: loadCachedArtBitmap(appCtx)
+            if (gen != updateGen.get()) return@execute
             for (widgetId in appWidgetIds) {
                 try {
                     val views = buildRemoteViews(appCtx, snapTitle, snapArtist, snapPlaying, decodedBmp)

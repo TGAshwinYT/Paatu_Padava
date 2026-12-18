@@ -24,6 +24,9 @@ class AudioDspBridge private constructor(private val appContext: Context) {
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
     private var virtualizer: Virtualizer? = null
+    private val cachedBandLevels = mutableMapOf<Int, Short>()
+    private var cachedBassStrength: Short? = null
+    private var cachedVirtualizerStrength: Short? = null
     private var currentVocalAttenuation: Double = 0.0
     private val rustAudioProcessor: RustAudioProcessor? = try {
         val proc = RustAudioProcessor()
@@ -68,8 +71,8 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                 result.success(true)
             }
             "setStereoBalance" -> {
-                val balance = call.argument<Number>("balance")?.toDouble() ?: 0.0
-                result.success(applyStereoBalance(balance))
+                // Legacy path disabled; Ear Balance uses setEarBalance with route gating.
+                result.success(false)
             }
             "setEarBalance" -> {
                 val balanceDb = (call.argument<Number>("balanceDb")?.toDouble() ?: 0.0).toFloat()
@@ -127,10 +130,13 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                 val band = call.argument<Number>("band")?.toInt() ?: 0
                 val level = call.argument<Number>("level")?.toInt() ?: 0
                 try {
+                    val clampedLevel = level.toShort()
+                    cachedBandLevels[band] = clampedLevel
                     equalizer?.let { eq ->
                         if (band >= 0 && band < eq.numberOfBands) {
                             val range = eq.bandLevelRange
                             val clamped = level.coerceIn(range[0].toInt(), range[1].toInt()).toShort()
+                            cachedBandLevels[band] = clamped
                             eq.setBandLevel(band.toShort(), clamped)
                             eq.enabled = true
                         }
@@ -143,9 +149,11 @@ class AudioDspBridge private constructor(private val appContext: Context) {
             "setBassBoostStrength" -> {
                 val strength = (call.argument<Number>("strength")?.toInt() ?: 0).coerceIn(0, 1000)
                 try {
+                    val s = strength.toShort()
+                    cachedBassStrength = s
                     bassBoost?.let { bb ->
                         if (bb.strengthSupported) {
-                            bb.setStrength(strength.toShort())
+                            bb.setStrength(s)
                             bb.enabled = strength > 0
                         }
                     }
@@ -157,9 +165,11 @@ class AudioDspBridge private constructor(private val appContext: Context) {
             "setVirtualizerStrength" -> {
                 val strength = (call.argument<Number>("strength")?.toInt() ?: 0).coerceIn(0, 1000)
                 try {
+                    val s = strength.toShort()
+                    cachedVirtualizerStrength = s
                     virtualizer?.let { vz ->
                         if (vz.strengthSupported) {
-                            vz.setStrength(strength.toShort())
+                            vz.setStrength(s)
                             vz.enabled = strength > 0
                         }
                     }
@@ -213,40 +223,56 @@ class AudioDspBridge private constructor(private val appContext: Context) {
         if (newSessionId == sessionId && equalizer != null) {
             return
         }
-        release()
+        val oldEq = equalizer
+        val oldBb = bassBoost
+        val oldVz = virtualizer
+
+        // Allocate and configure new session effects before releasing the outgoing session's effects.
+        val newEq = try {
+            Equalizer(0, newSessionId).apply {
+                for ((band, level) in cachedBandLevels) {
+                    if (band >= 0 && band < numberOfBands) {
+                        setBandLevel(band.toShort(), level)
+                    }
+                }
+                enabled = true
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        val newBb = try {
+            BassBoost(0, newSessionId).apply {
+                val s = cachedBassStrength
+                if (s != null && strengthSupported) {
+                    setStrength(s)
+                    enabled = s > 0
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+
+        val newVz = try {
+            Virtualizer(0, newSessionId).apply {
+                val s = cachedVirtualizerStrength
+                if (s != null && strengthSupported) {
+                    setStrength(s)
+                    enabled = s > 0
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+
         sessionId = newSessionId
+        equalizer = newEq
+        bassBoost = newBb
+        virtualizer = newVz
 
-        try {
-            equalizer = Equalizer(0, newSessionId).apply { enabled = true }
-        } catch (_: Exception) {
-            equalizer = null
-        }
-
-        try {
-            bassBoost = BassBoost(0, newSessionId)
-        } catch (_: Exception) {
-            bassBoost = null
-        }
-
-        try {
-            virtualizer = Virtualizer(0, newSessionId)
-        } catch (_: Exception) {
-            virtualizer = null
-        }
-    }
-
-    private fun applyStereoBalance(balance: Double): Boolean {
-        val clamped = balance.coerceIn(-1.0, 1.0)
-        val balanceDb = (clamped * 24.0).toFloat()
-        // Preserve active route gating & make-up gain so legacy calls never defeat headphone-only mode.
-        EarBalanceState.setState(
-            appContext,
-            balanceDb,
-            EarBalanceState.getTargetMakeupDb(),
-            EarBalanceState.isMonoEnabled(),
-            EarBalanceState.getActiveRouteType()
-        )
-        return true
+        try { oldEq?.release() } catch (_: Exception) {}
+        try { oldBb?.release() } catch (_: Exception) {}
+        try { oldVz?.release() } catch (_: Exception) {}
     }
 
     fun release() {

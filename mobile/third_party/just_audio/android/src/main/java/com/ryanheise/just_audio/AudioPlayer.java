@@ -205,7 +205,9 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                 AudioEffect audioEffect = decodeAudioEffect(rawAudioEffect, this.audioSessionId);
                 if (audioEffect == null) continue;
                 if (Boolean.TRUE.equals(json.get("enabled"))) {
-                    audioEffect.setEnabled(true);
+                    try {
+                        audioEffect.setEnabled(true);
+                    } catch (Exception ignored) {}
                 }
                 audioEffects.add(audioEffect);
                 audioEffectsMap.put((String)json.get("type"), audioEffect);

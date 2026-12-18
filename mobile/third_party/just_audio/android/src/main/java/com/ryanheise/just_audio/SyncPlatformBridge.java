@@ -40,10 +40,28 @@ public class SyncPlatformBridge implements MethodCallHandler {
     }
 
     public static synchronized void unregister() {
-        if (instance != null && instance.channel != null) {
-            instance.channel.setMethodCallHandler(null);
-            instance.channel = null;
+        if (instance != null) {
+            if (instance.channel != null) {
+                instance.channel.setMethodCallHandler(null);
+                instance.channel = null;
+            }
+            instance.releaseLocksSafely();
         }
+    }
+
+    private void releaseLocksSafely() {
+        try {
+            if (multicastLock != null && multicastLock.isHeld()) {
+                multicastLock.release();
+            }
+        } catch (Exception ignored) {}
+        multicastLock = null;
+        try {
+            if (wifiLock != null && wifiLock.isHeld()) {
+                wifiLock.release();
+            }
+        } catch (Exception ignored) {}
+        wifiLock = null;
     }
 
     private void updateMessenger(BinaryMessenger messenger) {

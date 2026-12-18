@@ -201,10 +201,12 @@ void main() {
       );
 
       final resolver = DefaultStreamResolver();
-      expect(
-        () => resolver.resolveStreamUrl(saavnSong, forceYouTubeFallback: true),
-        returnsNormally,
+      final fallbackUrl = await resolver.resolveStreamUrl(
+        saavnSong,
+        forceYouTubeFallback: true,
       );
+      // Should return either a valid fallback URL or null cleanly without reusing the stale Saavn URL
+      expect(fallbackUrl, anyOf(isNull, isNot(equals(saavnSong.streamUrl))));
     });
 
     test('Bitrate fallback preserves 160kbps without forced-320 overwrite', () {

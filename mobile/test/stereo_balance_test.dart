@@ -23,14 +23,17 @@ void main() {
 
   group('SettingsManager stereoBalance persistence', () {
     late Directory tempDir;
+    late dynamic prevDevice;
 
     setUp(() async {
+      prevDevice = DeviceConnectCoordinator.instance.currentDeviceNotifier.value;
       tempDir = await Directory.systemTemp.createTemp('pp_balance_test_');
       Hive.init(tempDir.path);
       await SettingsManager.init();
     });
 
     tearDown(() async {
+      DeviceConnectCoordinator.instance.currentDeviceNotifier.value = prevDevice;
       await Hive.close();
       if (tempDir.existsSync()) {
         await tempDir.delete(recursive: true);

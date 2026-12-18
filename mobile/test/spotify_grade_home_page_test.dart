@@ -139,6 +139,10 @@ void main() {
   });
 
   group('RecentContainersManager LRU Quick Grid Tests', () {
+    tearDown(() {
+      RecentContainersManager.containersNotifier.value = [];
+    });
+
     test('recordContainer hoists new items to [0][0] and evicts [3][2] past max 6', () async {
       RecentContainersManager.containersNotifier.value = [];
 

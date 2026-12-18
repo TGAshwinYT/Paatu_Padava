@@ -142,7 +142,8 @@ void main() {
 
     test('5. Uri.http/Uri.https must not interpolate raw \$vars into path string', () {
       final rawUriPathInterp = RegExp(
-        r'''Uri\.https?\(\s*[^,]+,\s*['"][^'"]*\$''',
+        r'''Uri\.https?\(\s*[^,]+,\s*r?['"][^'"]*\$''',
+        dotAll: true,
       );
       final violations = <String>[];
 
@@ -165,19 +166,15 @@ void main() {
     test('6. Completer.complete must never pass await or its own .future', () {
       final badCompleteRegex = RegExp(
         r'\.complete(?:Error)?\s*\(\s*(?:await\s+|[\w_]+\.future\b)',
+        dotAll: true,
       );
       final violations = <String>[];
 
       for (final file in dartFilesUnder(libDir)) {
-        // Allow the backward-compatibility test bridge in innertube_config_service.dart
-        if (file.uri.pathSegments.last == 'innertube_config_service.dart') continue;
-        final lines = stripComments(file.readAsStringSync()).split('\n');
-        for (int i = 0; i < lines.length; i++) {
-          final trimmed = lines[i].trim();
-          if (trimmed.isEmpty) continue;
-          if (badCompleteRegex.hasMatch(trimmed)) {
-            violations.add('${file.path}:${i + 1}: $trimmed');
-          }
+        final content = stripComments(file.readAsStringSync());
+        for (final match in badCompleteRegex.allMatches(content)) {
+          final line = '\n'.allMatches(content.substring(0, match.start)).length + 1;
+          violations.add('${file.path}:$line: ${match.group(0)}');
         }
       }
 

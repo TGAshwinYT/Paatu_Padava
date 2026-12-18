@@ -12,14 +12,19 @@ import 'dart:io';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  late Directory tempDir;
+
   setUpAll(() async {
-    final tempDir = await Directory.systemTemp.createTemp('spotify_test_hive_');
+    tempDir = await Directory.systemTemp.createTemp('spotify_test_hive_');
     Hive.init(tempDir.path);
     await FavoritesManager.init();
   });
 
   tearDownAll(() async {
     await Hive.close();
+    try {
+      await tempDir.delete(recursive: true);
+    } catch (_) {}
   });
 
   group('1. Spotify Client Credentials & Top 10 Hits', () {

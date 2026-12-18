@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +8,7 @@ import 'package:paatu_padava_mobile/services/audio/device_connect_coordinator.da
 import 'package:paatu_padava_mobile/services/audio/ear_balance_controller.dart';
 import 'package:paatu_padava_mobile/services/audio/ear_balance_route_resolver.dart';
 import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
+import 'package:paatu_padava_mobile/ui/widgets/player/ear_balance_calibration_dialog.dart';
 import 'package:paatu_padava_mobile/ui/widgets/player/stereo_balance_card.dart';
 
 void main() {
@@ -154,6 +156,77 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(StereoBalanceCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    test('buildAlternatingChimeWav generates valid RIFF WAVE with isolated L then R segments', () {
+      final wav = buildAlternatingChimeWav(sampleRate: 8000, segmentSeconds: 0.25);
+      expect(String.fromCharCodes(wav.sublist(0, 4)), equals('RIFF'));
+      expect(String.fromCharCodes(wav.sublist(8, 12)), equals('WAVE'));
+      final bd = ByteData.sublistView(wav);
+      // Left segment (samples 200..1800): non-zero Left, strictly silent Right
+      var maxLeft = 0;
+      for (var i = 200; i < 1800; i++) {
+        final l = bd.getInt16(44 + i * 4, Endian.little).abs();
+        final r = bd.getInt16(44 + i * 4 + 2, Endian.little);
+        if (l > maxLeft) maxLeft = l;
+        expect(r, equals(0));
+      }
+      expect(maxLeft, greaterThan(1000));
+
+      // Right segment (samples 3800..5400): strictly silent Left, non-zero Right
+      var maxRight = 0;
+      for (var i = 3800; i < 5400; i++) {
+        final l = bd.getInt16(44 + i * 4, Endian.little);
+        final r = bd.getInt16(44 + i * 4 + 2, Endian.little).abs();
+        expect(l, equals(0));
+        if (r > maxRight) maxRight = r;
+      }
+      expect(maxRight, greaterThan(1000));
+    });
+
+    test('buildDesktopPanFilter formats stereo and mono pan expressions', () {
+      final stereo = EarBalanceController.buildDesktopPanFilter(balanceDb: 6.0, makeupDb: 0.0);
+      expect(stereo, startsWith('@earbal:lavfi=[pan=stereo|c0=0.5012*c0|c1=1.0000*c1]'));
+
+      final mono = EarBalanceController.buildDesktopPanFilter(
+        balanceDb: 6.0,
+        makeupDb: 0.0,
+        mono: true,
+      );
+      expect(mono, contains('c0=0.2506*c0+0.2506*c1'));
+      expect(mono, contains('c1=0.5000*c0+0.5000*c1'));
+    });
+
+    testWidgets('EarBalanceCalibrationDialog renders at 360x640 @ 1.5x and resets cleanly', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      double? reported;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: MaterialApp(
+            home: Scaffold(
+              body: EarBalanceCalibrationDialog(
+                initialBalanceDb: 8.0,
+                makeupDb: 0.0,
+                autoPlayTone: false,
+                onBalanceChanged: (v) => reported = v,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Calibrate by Ear'), findsOneWidget);
+      expect(find.text('L -8.0 dB  •  R 0.0 dB'), findsOneWidget);
+      await tester.tap(find.text('Reset'));
+      await tester.pumpAndSettle();
+      expect(reported, equals(0.0));
       expect(tester.takeException(), isNull);
     });
   });

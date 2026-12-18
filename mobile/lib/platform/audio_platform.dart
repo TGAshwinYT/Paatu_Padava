@@ -14,6 +14,7 @@ export '../services/platform/battery_optimization_service.dart';
 /// Native DSP Audio Platform Barrier
 class AudioPlatform {
   static const MethodChannel _channel = MethodChannel('com.tamilgaming.paatupadava/equalizer');
+  static const MethodChannel _justAudioChannel = MethodChannel('com.ryanheise.just_audio.methods');
 
   /// Sets native DSP center-channel vocal cancellation attenuation (0.0 = full vocals, 1.0 = cancel vocals).
   static Future<bool> setVocalCancellation(double attenuation) async {
@@ -64,16 +65,21 @@ class AudioPlatform {
   }
 
   /// Sets per-sink dB Ear Balance (-24.0..+24.0 dB), symmetric make-up gain (0..3 dB),
-  /// Mono downmix flag, and routeType ('headphones' | 'speaker') on Android.
+  /// Mono downmix flag, and routeType ('headphones' | 'speaker') on Android & iOS.
   static Future<bool> setEarBalance({
     required double balanceDb,
     double makeupDb = 0.0,
     bool mono = false,
     String routeType = 'speaker',
   }) async {
-    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    if (defaultTargetPlatform != TargetPlatform.android &&
+        defaultTargetPlatform != TargetPlatform.iOS) {
+      return false;
+    }
+    final MethodChannel targetChannel =
+        defaultTargetPlatform == TargetPlatform.iOS ? _justAudioChannel : _channel;
     try {
-      final bool? success = await _channel.invokeMethod<bool>('setEarBalance', {
+      final bool? success = await targetChannel.invokeMethod<bool>('setEarBalance', {
         'balanceDb': balanceDb.clamp(-24.0, 24.0),
         'makeupDb': makeupDb.clamp(0.0, 3.0),
         'mono': mono,

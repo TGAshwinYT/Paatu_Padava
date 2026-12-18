@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../../services/audio/ear_balance_controller.dart';
 import '../../../services/audio/ear_balance_route_resolver.dart';
 import '../../../services/storage/settings_manager.dart';
+import 'ear_balance_calibration_dialog.dart';
 
 /// Headphone-scoped, per-device L/R Ear Balance control card (-24.0 to +24.0 dB).
 /// Attenuates the louder ear so users with uneven earbuds can listen comfortably
@@ -301,6 +302,36 @@ class StereoBalanceCard extends StatelessWidget {
                             style: TextStyle(color: Colors.white60, fontSize: 11),
                           ),
                         ),
+                      if (route.isHeadphones && (isAndroid || isIos))
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              icon: const Icon(Icons.hearing_rounded, size: 16),
+                              label: const Text('Calibrate by Ear (L / R Tone)'),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white24),
+                              ),
+                              onPressed: () {
+                                showDialog<void>(
+                                  context: context,
+                                  builder: (ctx) => EarBalanceCalibrationDialog(
+                                    initialBalanceDb: deviceDb,
+                                    makeupDb: SettingsManager.makeupGainDb,
+                                    onBalanceChanged: (val) => _onSliderChanged(
+                                      ctx,
+                                      route,
+                                      val,
+                                      deviceDb,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
                       ValueListenableBuilder<bool>(
                         valueListenable: SettingsManager.monoAudioEnabledNotifier,
                         builder: (context, mono, _) {
@@ -312,7 +343,9 @@ class StereoBalanceCard extends StatelessWidget {
                               ),
                               Switch.adaptive(
                                 value: mono,
-                                onChanged: isAndroid ? SettingsManager.setMonoAudioEnabled : null,
+                                onChanged: (isAndroid || isIos)
+                                    ? SettingsManager.setMonoAudioEnabled
+                                    : null,
                               ),
                             ],
                           );

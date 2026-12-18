@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:just_audio/just_audio.dart';
 import '../../platform/audio_platform.dart';
 import '../storage/settings_manager.dart';
 import 'device_connect_coordinator.dart';
@@ -92,8 +94,93 @@ class EarBalanceController {
     return (leftDb, rightDb);
   }
 
+  /// Builds a single replaceable libmpv `af` filter string (`@earbal:lavfi=[pan=stereo|...]`)
+  /// matching the mobile DSP chain (Mono -> Balance -> Make-Up).
+  ///
+  /// Note: `just_audio_media_kit` (`^2.1.0`) keeps its internal `media_kit` `Player`
+  /// private, so desktop currently exposes the manual headphone override and UI
+  /// gating while keeping this filter builder ready for a direct `media_kit` bridge.
+  static String buildDesktopPanFilter({
+    required double balanceDb,
+    double makeupDb = 0.0,
+    bool mono = false,
+  }) {
+    final (leftDb, rightDb) = computeDisplayPerEarDb(balanceDb, makeupDb);
+    final lGain = math.pow(10.0, leftDb / 20.0).toDouble().clamp(0.0, 1.42);
+    final rGain = math.pow(10.0, rightDb / 20.0).toDouble().clamp(0.0, 1.42);
+    final lStr = lGain.toStringAsFixed(4);
+    final rStr = rGain.toStringAsFixed(4);
+    if (mono) {
+      final lHalf = (lGain * 0.5).toStringAsFixed(4);
+      final rHalf = (rGain * 0.5).toStringAsFixed(4);
+      return '@earbal:lavfi=[pan=stereo|c0=$lHalf*c0+$lHalf*c1|c1=$rHalf*c0+$rHalf*c1]';
+    }
+    return '@earbal:lavfi=[pan=stereo|c0=$lStr*c0|c1=$rStr*c1]';
+  }
+
+  AudioPlayer? _calibrationPlayer;
+
+  /// Pauses active music playback and loops an alternating L/R calibration WAV
+  /// through an isolated `AudioPlayer` so it passes through Ear Balance DSP.
+  Future<bool> startCalibrationTone(Uint8List wavBytes) async {
+    await stopCalibrationTone();
+    try {
+      if (audioHandler.playbackState.value.playing) {
+        await audioHandler.pause();
+      }
+    } catch (_) {}
+
+    final player = AudioPlayer(handleInterruptions: false);
+    _calibrationPlayer = player;
+    try {
+      await player.setAudioSource(_MemoryWavAudioSource(wavBytes));
+      await player.setLoopMode(LoopMode.one);
+      await player.play();
+      return true;
+    } catch (_) {
+      await stopCalibrationTone();
+      return false;
+    }
+  }
+
+  /// Stops and disposes any active calibration tone player.
+  Future<void> stopCalibrationTone() async {
+    final player = _calibrationPlayer;
+    _calibrationPlayer = null;
+    if (player != null) {
+      try {
+        await player.stop();
+      } catch (_) {}
+      try {
+        await player.dispose();
+      } catch (_) {}
+    }
+  }
+
   void dispose() {
     _routeDebounce?.cancel();
+    unawaited(stopCalibrationTone());
     _initialized = false;
+  }
+}
+
+// ignore: experimental_member_use
+class _MemoryWavAudioSource extends StreamAudioSource {
+  final Uint8List _bytes;
+  _MemoryWavAudioSource(this._bytes);
+
+  @override
+  // ignore: experimental_member_use
+  Future<StreamAudioResponse> request([int? start, int? end]) async {
+    final s = start ?? 0;
+    final e = end ?? _bytes.length;
+    // ignore: experimental_member_use
+    return StreamAudioResponse(
+      sourceLength: _bytes.length,
+      contentLength: e - s,
+      offset: s,
+      stream: Stream.value(_bytes.sublist(s, e)),
+      contentType: 'audio/wav',
+    );
   }
 }

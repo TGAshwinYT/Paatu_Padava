@@ -1,5 +1,6 @@
 #import "./include/just_audio/BetterEventChannel.h"
 #import "./include/just_audio/AudioPlayer.h"
+#import "./include/just_audio/EarBalanceAudioTap.h"
 #import "./include/just_audio/AudioSource.h"
 #import "./include/just_audio/IndexedAudioSource.h"
 #import "./include/just_audio/LoadControl.h"
@@ -776,6 +777,7 @@
         [playerItem.audioSource onStatusChanged:status];
         switch (status) {
             case AVPlayerItemStatusReadyToPlay: {
+                [EarBalanceAudioTap attachToPlayerItem:playerItem];
                 if (playerItem != _player.currentItem) return;
                 // Detect buffering in different ways depending on whether we're playing
                 if (_playing) {

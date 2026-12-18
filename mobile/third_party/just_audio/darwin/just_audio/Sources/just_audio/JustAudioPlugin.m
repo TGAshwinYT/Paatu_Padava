@@ -1,5 +1,6 @@
 #import "./include/just_audio/JustAudioPlugin.h"
 #import "./include/just_audio/AudioPlayer.h"
+#import "./include/just_audio/EarBalanceAudioTap.h"
 #import <AVFoundation/AVFoundation.h>
 #include <TargetConditionals.h>
 
@@ -49,6 +50,19 @@
         }
         [_players removeAllObjects];
         result(@{});
+    } else if ([@"setEarBalance" isEqualToString:call.method]) {
+        NSDictionary *request = (NSDictionary *)call.arguments;
+        double balanceDb = [request[@"balanceDb"] doubleValue];
+        double makeupDb = [request[@"makeupDb"] doubleValue];
+        BOOL mono = [request[@"mono"] boolValue];
+        NSString *routeType = [request[@"routeType"] isKindOfClass:[NSString class]]
+            ? (NSString *)request[@"routeType"]
+            : @"speaker";
+        [EarBalanceAudioTap setBalanceDb:balanceDb
+                                makeupDb:makeupDb
+                                    mono:mono
+                               routeType:routeType];
+        result(@(YES));
     } else {
         result(FlutterMethodNotImplemented);
     }

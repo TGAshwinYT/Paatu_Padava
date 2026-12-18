@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:paatu_padava_mobile/domain/models/app_error.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/ui/screens/search_screen.dart';
 import 'package:paatu_padava_mobile/services/storage/download_manager.dart';
@@ -14,6 +15,11 @@ import 'package:paatu_padava_mobile/services/search/search_service.dart';
 import 'package:paatu_padava_mobile/logic/search_query_planner.dart';
 
 void main() {
+  tearDown(() {
+    SearchCache.clear();
+    DownloadManager.downloadedSongsNotifier.value = [];
+  });
+
   group('3-State Progressive Search UI Tests', () {
     testWidgets('State A (Zero-Query) renders SearchPreContent with Quick Vibes & Recent searches', (tester) async {
       await tester.pumpWidget(
@@ -521,8 +527,20 @@ void main() {
       // Verify cached song is visible
       expect(find.text('Master The Blaster'), findsOneWidget);
 
-      // Simulate a failed revalidation: error arrives, but cached song MUST NOT be discarded
-      expect(resultsNotifier.value.songs.isNotEmpty, isTrue);
+      // Simulate a failed revalidation: emit an error while preserving cached songs
+      const timeoutErr = AppError(
+        category: AppErrorCategory.timeout,
+        userMessage: 'timeout',
+        errorCode: 'TIMEOUT',
+      );
+      resultsNotifier.value = SearchResultsState(
+        songs: resultsNotifier.value.songs,
+        error: timeoutErr,
+      );
+      await tester.pump();
+
+      expect(resultsNotifier.value.error?.category, equals(AppErrorCategory.timeout));
+      expect(resultsNotifier.value.songs.map((s) => s.id), equals([song.id]));
       expect(find.byType(SearchAllResultsView), findsOneWidget);
       expect(find.text('Master The Blaster'), findsOneWidget);
     });

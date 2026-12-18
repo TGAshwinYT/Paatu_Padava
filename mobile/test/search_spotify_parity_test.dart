@@ -399,6 +399,12 @@ void main() {
 
         final unknownHit = FuzzyEngineRouter.correctQueryWords('anirudh paadal');
         expect(unknownHit?.id.toLowerCase(), isNot('anirudh kaadhal'));
+      } else {
+        // Explicit Dart fallback verification so test never silently passes
+        expect(FuzzyEngineRouter.activeEngineName, equals('dart'));
+        final dartHit = FuzzyEngineRouter.correctQueryWords('kaadhal enbatu');
+        expect(dartHit, isNotNull);
+        expect(dartHit!.id, equals('Kaadhal Enbathu'));
       }
     });
   });

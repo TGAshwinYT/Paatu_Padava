@@ -137,5 +137,15 @@ void main() {
       final sLow = SearchResultRanker.calculateCompositeRelevance(lowViewTypo, intent);
       expect(sOff, greaterThan(sLow));
     });
+
+    test('near-miss collision ranks exact "Kadal" above "Kadhal" for query "kadal"', () {
+      final intent = QueryNormalizer.understandQuery('kadal');
+      final exact = _track('exact_kadal', 'Kadal', playCount: 500000);
+      final nearMiss = _track('near_kadhal', 'Kadhal', playCount: 500000);
+
+      final sExact = SearchResultRanker.calculateCompositeRelevance(exact, intent);
+      final sNear = SearchResultRanker.calculateCompositeRelevance(nearMiss, intent);
+      expect(sExact, greaterThan(sNear));
+    });
   });
 }

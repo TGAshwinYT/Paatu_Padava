@@ -7,6 +7,8 @@ import 'package:paatu_padava_mobile/services/storage/user_preference_matrix.dart
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  tearDown(SearchCache.clear);
+
   group('Global Album & Playlist Extraction (Fix for Missing Albums on "Hi")', () {
     test('extractAlbumsFromSongList extracts clean movie album from single with (From "Movie")', () {
       final pachaPulla = Song(
@@ -216,6 +218,17 @@ void main() {
       expect(filtered.length, equals(2));
       expect(filtered.first['title'], equals('Hi Nanna - Tamil'));
       expect(filtered.last['title'], equals('Hi Nanna - Telugu'));
+
+      // Non-numeric song_count should not throw
+      final malformedFiltered = SearchService.filterGenuineAlbums(
+        [
+          ...rawAlbums,
+          {'id': '103', 'title': 'Hi Nanna - OST', 'song_count': 'abc', 'language': 'tamil'},
+        ],
+        query: 'Hi Nanna',
+        preferredLanguages: ['tamil'],
+      );
+      expect(malformedFiltered, isNotEmpty);
     });
 
     test('UserPreferenceMatrix breaks ties in favor of user preferred language', () {

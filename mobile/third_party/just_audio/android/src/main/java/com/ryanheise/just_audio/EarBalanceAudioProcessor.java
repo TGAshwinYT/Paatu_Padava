@@ -37,6 +37,14 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
     private int ringWriteIdx = 0;
     private int ringReadIdx = 0;
     private int ringCount = 0;
+    private long frameSeq = 0L;
+
+    // Pre-allocated O(1) monotonic decreasing deque for exact 3 ms look-ahead peak
+    private long[] peakSeq = new long[0];
+    private float[] peakVal = new float[0];
+    private int peakHead = 0;
+    private int peakTail = 0;
+    private int peakSize = 0;
 
     // Peak limiter envelope
     private float limiterGain = 1.0f;
@@ -67,6 +75,12 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         ringWriteIdx = 0;
         ringReadIdx = 0;
         ringCount = 0;
+        frameSeq = 0L;
+        peakSeq = new long[ringCapacity + 1];
+        peakVal = new float[ringCapacity + 1];
+        peakHead = 0;
+        peakTail = 0;
+        peakSize = 0;
         limiterGain = 1.0f;
 
         if (!gainsInitialized) {
@@ -103,8 +117,30 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         float targetR = targetGains[1];
         boolean mono = EarBalanceState.isMonoEnabled();
 
-        // Worst-case output frames = inputFrames (never exceeds inputFrames while priming/steady)
-        ByteBuffer out = replaceOutputBuffer(inputFrames * frameBytes);
+        boolean isNeutral = !mono
+                && Math.abs(targetL - 1.0f) < 1e-4f
+                && Math.abs(targetR - 1.0f) < 1e-4f
+                && Math.abs(currentLeftGain - 1.0f) < 1e-4f
+                && Math.abs(currentRightGain - 1.0f) < 1e-4f;
+
+        if (isNeutral && ringCount == 0) {
+            // Zero-overhead pass-through when Ear Balance & Mono are inactive
+            ByteBuffer out = replaceOutputBuffer(remaining);
+            out.put(inputBuffer);
+            out.flip();
+            return;
+        }
+
+        // Worst-case output bytes = remaining input + any queued ringCount (if draining to neutral)
+        ByteBuffer out = replaceOutputBuffer(remaining + ringCount * frameBytes);
+
+        if (isNeutral) {
+            // Drain remaining look-ahead frames once, then pass through the rest directly
+            drainRing(out);
+            out.put(inputBuffer);
+            out.flip();
+            return;
+        }
 
         for (int i = 0; i < inputFrames; i++) {
             float inL;
@@ -130,6 +166,9 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
             float procL = inL * currentLeftGain;
             float procR = inR * currentRightGain;
 
+            float framePeak = Math.max(Math.abs(procL), Math.abs(procR));
+            pushPeak(frameSeq++, framePeak);
+
             // 3. Push into 3 ms look-ahead buffer; emit delayed frame once buffer is full
             if (ringCount < ringCapacity) {
                 ringL[ringWriteIdx] = procL;
@@ -145,7 +184,8 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
                 ringR[ringWriteIdx] = procR;
                 ringWriteIdx = (ringWriteIdx + 1) % ringCapacity;
 
-                emitLimitedFrame(out, delayedL, delayedR);
+                long readSeq = frameSeq - ringCapacity - 1;
+                emitLimitedFrame(out, delayedL, delayedR, readSeq);
             }
         }
 
@@ -158,15 +198,19 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         int bytesPerSample = (encoding == C.ENCODING_PCM_FLOAT) ? 4 : 2;
         int frameBytes = bytesPerSample * channelCount;
         ByteBuffer out = replaceOutputBuffer(ringCount * frameBytes);
+        drainRing(out);
+        out.flip();
+    }
 
+    private void drainRing(ByteBuffer out) {
         while (ringCount > 0) {
+            long readSeq = frameSeq - ringCount;
             float delayedL = ringL[ringReadIdx];
             float delayedR = ringR[ringReadIdx];
             ringReadIdx = (ringReadIdx + 1) % ringCapacity;
             ringCount--;
-            emitLimitedFrame(out, delayedL, delayedR);
+            emitLimitedFrame(out, delayedL, delayedR, readSeq);
         }
-        out.flip();
     }
 
     @Override
@@ -174,6 +218,10 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         ringWriteIdx = 0;
         ringReadIdx = 0;
         ringCount = 0;
+        frameSeq = 0L;
+        peakHead = 0;
+        peakTail = 0;
+        peakSize = 0;
         limiterGain = 1.0f;
         float[] targetGains = EarBalanceState.computeChannelGains(
                 EarBalanceState.getTargetBalanceDb(),
@@ -189,14 +237,36 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         encoding = C.ENCODING_INVALID;
     }
 
-    private void emitLimitedFrame(ByteBuffer out, float delayedL, float delayedR) {
-        // Scan look-ahead window peak so gain reduction ramps smoothly before transient hits
-        float lookAheadPeak = Math.max(Math.abs(delayedL), Math.abs(delayedR));
-        for (int k = 0; k < ringCount; k++) {
-            int idx = (ringReadIdx + k) % ringCapacity;
-            float p = Math.max(Math.abs(ringL[idx]), Math.abs(ringR[idx]));
-            if (p > lookAheadPeak) lookAheadPeak = p;
+    private void pushPeak(long seq, float val) {
+        int cap = peakSeq.length;
+        if (cap == 0) return;
+        while (peakSize > 0) {
+            int lastIdx = (peakTail - 1 + cap) % cap;
+            if (peakVal[lastIdx] <= val) {
+                peakTail = lastIdx;
+                peakSize--;
+            } else {
+                break;
+            }
         }
+        peakSeq[peakTail] = seq;
+        peakVal[peakTail] = val;
+        peakTail = (peakTail + 1) % cap;
+        peakSize++;
+    }
+
+    private float queryLookAheadPeak(long minValidSeq, float delayedPeak) {
+        int cap = peakSeq.length;
+        while (peakSize > 0 && peakSeq[peakHead] < minValidSeq) {
+            peakHead = (peakHead + 1) % cap;
+            peakSize--;
+        }
+        return (peakSize > 0) ? Math.max(delayedPeak, peakVal[peakHead]) : delayedPeak;
+    }
+
+    private void emitLimitedFrame(ByteBuffer out, float delayedL, float delayedR, long readSeq) {
+        float delayedPeak = Math.max(Math.abs(delayedL), Math.abs(delayedR));
+        float lookAheadPeak = queryLookAheadPeak(readSeq, delayedPeak);
 
         float neededGain = (lookAheadPeak > LIMITER_CEILING)
                 ? (LIMITER_CEILING / lookAheadPeak)

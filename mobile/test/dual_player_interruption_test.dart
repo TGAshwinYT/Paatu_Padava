@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:just_audio/just_audio.dart';
@@ -15,6 +16,7 @@ class _InterruptionMockPlayer implements AudioPlayer {
   double currentSpeed = 1.0;
   bool isPlaying = false;
   bool wasStopped = false;
+  bool wasDisposed = false;
   Duration currentPos = Duration.zero;
   Duration? currentDur = const Duration(seconds: 180);
   LoopMode currentLoopMode = LoopMode.off;
@@ -29,6 +31,10 @@ class _InterruptionMockPlayer implements AudioPlayer {
   final _indexCtrl = StreamController<int?>.broadcast();
   final _seqCtrl = StreamController<SequenceState?>.broadcast();
   final _eventCtrl = StreamController<PlaybackEvent>.broadcast();
+
+  void emitPlaybackError(Object err) {
+    if (!_eventCtrl.isClosed) _eventCtrl.addError(err, StackTrace.current);
+  }
 
   void emitPosition(Duration pos) {
     currentPos = pos;
@@ -164,6 +170,7 @@ class _InterruptionMockPlayer implements AudioPlayer {
 
   @override
   Future<void> dispose() async {
+    wasDisposed = true;
     await _posCtrl.close();
     await _durCtrl.close();
     await _stateCtrl.close();
@@ -370,5 +377,54 @@ void main() {
       p1.currentVolume,
       closeTo(handler.getEffectiveVolumeForSong(songA), 0.01),
     );
+  });
+
+  test('post-swap error does not dispose active player', () async {
+    await handler.loadQueue([songA, songB], initialIndex: 0, autoPlay: true);
+    await handler.crossfadeEngine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse(songB.streamUrl!)),
+    );
+
+    await handler.crossfadeEngine.startDualCrossfade(
+      outgoing: songA,
+      incoming: songB,
+      outgoingNorm: 1.0,
+      incomingNorm: 1.0,
+      durationMs: 600,
+      onSwapCommitted: () => true,
+      onCrossfadeCompleted: () {},
+    );
+
+    expect(facade.activePlayer, same(p2));
+    p1.emitPlaybackError(PlatformException(code: '0', message: 'Source error', details: {'index': 0}));
+    await handler.crossfadeEngine.cancelCrossfade(snapActiveToFull: true);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(p2.wasDisposed, isFalse);
+    expect(p1.wasDisposed, isFalse);
+  });
+
+  test('volume watchdog does not overwrite active crossfade ramp', () async {
+    await handler.loadQueue([songA, songB], initialIndex: 0, autoPlay: true);
+    await handler.crossfadeEngine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse(songB.streamUrl!)),
+    );
+
+    await handler.crossfadeEngine.startDualCrossfade(
+      outgoing: songA,
+      incoming: songB,
+      outgoingNorm: 1.0,
+      incomingNorm: 1.0,
+      durationMs: 800,
+      onSwapCommitted: () => true,
+      onCrossfadeCompleted: () {},
+    );
+
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+    expect(handler.crossfadeEngine.isCrossfading, isTrue);
+    // Mid-crossfade, p2 should not be snapped to 1.0 by the watchdog
+    expect(p2.currentVolume, lessThan(0.95));
   });
 }

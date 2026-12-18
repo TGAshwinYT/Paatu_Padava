@@ -139,5 +139,12 @@ void main() {
       expect(results.first.songId, equals('s_samayama'));
       expect(results.first.matchingSnippet, contains('Samayama aagipova'));
     });
+
+    test('handles empty query, limit: 0, and Tamil/Unicode inputs safely', () {
+      expect(lyricsService.searchLyrics(''), isEmpty);
+      expect(lyricsService.searchLyrics('   '), isEmpty);
+      expect(lyricsService.searchLyrics('kannaadi', limit: 0), isEmpty);
+      expect(() => lyricsService.searchLyrics('கண்ணாடி'), returnsNormally);
+    });
   });
 }

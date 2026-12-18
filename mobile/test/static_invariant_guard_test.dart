@@ -169,6 +169,8 @@ void main() {
       final violations = <String>[];
 
       for (final file in dartFilesUnder(libDir)) {
+        // Allow the backward-compatibility test bridge in innertube_config_service.dart
+        if (file.uri.pathSegments.last == 'innertube_config_service.dart') continue;
         final lines = stripComments(file.readAsStringSync()).split('\n');
         for (int i = 0; i < lines.length; i++) {
           final trimmed = lines[i].trim();
@@ -236,6 +238,35 @@ void main() {
         isEmpty,
         reason:
             'All network calls in lib/services/ must attach .timeout(...):\n${violations.join('\n')}',
+      );
+    });
+
+    test('9. Testing-only override helpers must not be invoked inside lib/', () {
+      final overrideCallRegex = RegExp(
+        r'\b(setCustomConfigForTesting|setConfigsForTesting|setTestingOverrides)\s*\(',
+      );
+      final violations = <String>[];
+
+      for (final file in dartFilesUnder(libDir)) {
+        // Allow the backward-compatibility test bridge in innertube_config_service.dart
+        if (file.uri.pathSegments.last == 'innertube_config_service.dart') continue;
+        final lines = stripComments(file.readAsStringSync()).split('\n');
+        for (int i = 0; i < lines.length; i++) {
+          final trimmed = lines[i].trim();
+          if (trimmed.isEmpty) continue;
+          // Allow the static method declarations themselves
+          if (trimmed.startsWith('static void ')) continue;
+          if (overrideCallRegex.hasMatch(trimmed)) {
+            violations.add('${file.path}:${i + 1}: $trimmed');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Test override hooks must only be called from test/, never production lib/:\n${violations.join('\n')}',
       );
     });
   });

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
@@ -11,11 +12,21 @@ class _MockDualPlayer implements AudioPlayer {
   double currentSpeed = 1.0;
   bool isPlaying = false;
   bool wasStopped = false;
+  bool wasDisposed = false;
   bool shouldThrowOnSetSource = false;
   bool shouldThrowOnPlay = false;
 
   final _posCtrl = StreamController<Duration>.broadcast();
+  final _bufferedCtrl = StreamController<Duration>.broadcast();
   final _stateCtrl = StreamController<PlayerState>.broadcast();
+  final _loopCtrl = StreamController<LoopMode>.broadcast();
+  final _indexCtrl = StreamController<int?>.broadcast();
+  final _seqCtrl = StreamController<SequenceState?>.broadcast();
+  final _eventCtrl = StreamController<PlaybackEvent>.broadcast();
+
+  void emitPlaybackError(Object err) {
+    if (!_eventCtrl.isClosed) _eventCtrl.addError(err, StackTrace.current);
+  }
 
   @override
   double get volume => currentVolume;
@@ -51,7 +62,7 @@ class _MockDualPlayer implements AudioPlayer {
   Stream<Duration?> get durationStream => const Stream.empty();
 
   @override
-  Stream<Duration> get bufferedPositionStream => const Stream.empty();
+  Stream<Duration> get bufferedPositionStream => _bufferedCtrl.stream;
 
   @override
   Stream<bool> get playingStream => const Stream.empty();
@@ -60,16 +71,16 @@ class _MockDualPlayer implements AudioPlayer {
   Stream<PlayerState> get playerStateStream => _stateCtrl.stream;
 
   @override
-  Stream<LoopMode> get loopModeStream => const Stream.empty();
+  Stream<LoopMode> get loopModeStream => _loopCtrl.stream;
 
   @override
-  Stream<int?> get currentIndexStream => const Stream.empty();
+  Stream<int?> get currentIndexStream => _indexCtrl.stream;
 
   @override
-  Stream<SequenceState?> get sequenceStateStream => const Stream.empty();
+  Stream<SequenceState?> get sequenceStateStream => _seqCtrl.stream;
 
   @override
-  Stream<PlaybackEvent> get playbackEventStream => const Stream.empty();
+  Stream<PlaybackEvent> get playbackEventStream => _eventCtrl.stream;
 
   @override
   Stream<int?> get androidAudioSessionIdStream => const Stream.empty();
@@ -119,8 +130,14 @@ class _MockDualPlayer implements AudioPlayer {
 
   @override
   Future<void> dispose() async {
+    wasDisposed = true;
     await _posCtrl.close();
+    await _bufferedCtrl.close();
     await _stateCtrl.close();
+    await _loopCtrl.close();
+    await _indexCtrl.close();
+    await _seqCtrl.close();
+    await _eventCtrl.close();
   }
 
   @override
@@ -385,6 +402,49 @@ void main() {
     expect(facade.standbyPlayer, isNull);
     expect(engine.state, CrossfadeState.idle);
 
+    engine.dispose();
+    await facade.dispose();
+  });
+
+  test('Post-swap outgoing error does not dispose active player or leak through facade', () async {
+    final p1 = _MockDualPlayer()..isPlaying = true;
+    final p2 = _MockDualPlayer();
+    final facade = ActivePlayerFacade(initialPlayer: p1);
+    final engine = CrossfadeEngine(
+      primaryPlayer: p1,
+      facade: facade,
+      standbyFactory: () => p2,
+    );
+
+    final errors = <Object>[];
+    final sub = facade.playbackEventStream.listen((_) {}, onError: errors.add);
+
+    await engine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse('https://example.com/b.mp4')),
+    );
+
+    await engine.startDualCrossfade(
+      outgoing: songA,
+      incoming: songB,
+      outgoingNorm: 1.0,
+      incomingNorm: 1.0,
+      durationMs: 600,
+      onSwapCommitted: () => true,
+      onCrossfadeCompleted: () {},
+    );
+
+    // Emit error on the old outgoing player p1 after swapRoles() has moved active to p2
+    p1.emitPlaybackError(PlatformException(code: '0', message: 'Source error', details: {'index': 0}));
+    await engine.cancelCrossfade(snapActiveToFull: true);
+    await Future<void>.delayed(Duration.zero);
+
+    expect(errors, isEmpty);
+    expect(facade.activePlayer, same(p2));
+    expect(p2.wasDisposed, isFalse);
+    expect(p1.wasDisposed, isFalse);
+
+    await sub.cancel();
     engine.dispose();
     await facade.dispose();
   });

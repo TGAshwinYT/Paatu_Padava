@@ -12,6 +12,10 @@ void main() {
     DynamicScraperConfigService.resetToDefaults();
   });
 
+  tearDown(() {
+    DynamicScraperConfigService.resetToDefaults();
+  });
+
   group('Dynamic Scraper Configuration Service - Defaults & State', () {
     test('Loads built-in defaults when initialized', () {
       expect(DynamicScraperConfigService.saavnDesKey, equals('38346591'));

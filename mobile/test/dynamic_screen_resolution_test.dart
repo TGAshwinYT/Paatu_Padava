@@ -32,6 +32,11 @@ void main() {
         ),
       );
 
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
       // Compact (320dp)
       tester.view.physicalSize = const Size(320 * 2, 640 * 2);
       tester.view.devicePixelRatio = 2.0;
@@ -61,11 +66,6 @@ void main() {
       expect(AppDimensions.isTablet(tabletCtx), isTrue);
       expect(AppDimensions.screenPadding(tabletCtx), 28.0);
       expect(AppDimensions.songTileCoverSize(tabletCtx), 56.0);
-
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
     });
 
     testWidgets('TextScaler Clamping: bounds extremes to prevent layout breaks', (tester) async {

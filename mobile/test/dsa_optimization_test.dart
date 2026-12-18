@@ -456,5 +456,30 @@ void main() {
 
       expect(simScoreSimilar, greaterThan(simScoreDistant));
     });
+
+    test('DSA boundary cases: empty queries, limit: 0, and Unicode/Tamil inputs', () {
+      final trie = PrefixTrie<String>();
+      trie.insert('ஹுக்கும்', weight: 10);
+      trie.insert('Hukum', weight: 9);
+      expect(trie.findByPrefix(''), isEmpty);
+      expect(trie.findByPrefix('Hu', limit: 0), isEmpty);
+      expect(trie.findByPrefix('ஹு').map((m) => m.term), contains('ஹுக்கும்'));
+
+      final lru = LruCache<String, int>(capacity: 2);
+      lru.put('a', 1);
+      lru.put('b', 2);
+      expect(lru.get('a'), 1);
+      lru.put('c', 3);
+      expect(lru.get('b'), isNull);
+
+      final tree = BkTree();
+      tree.insertAll(['Hukum', 'ஹுக்கும்']);
+      expect(tree.search('', maxDistance: 1), isEmpty);
+      expect(tree.findBestMatch('', maxDistance: 2), isNull);
+
+      final bloom = BloomFilter(expectedElements: 10, falsePositiveProbability: 0.01);
+      expect(() => bloom.add(''), returnsNormally);
+      expect(bloom.contains(''), isTrue);
+    });
   });
 }

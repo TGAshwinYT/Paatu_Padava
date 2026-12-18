@@ -131,7 +131,16 @@ class YouTubeClient {
     final cleanId = extractVideoId(videoId) ?? videoId.trim();
     if (cleanId.isEmpty) return null;
     try {
-      final manifest = await _yt.videos.streamsClient.getManifest(cleanId);
+      final manifest = await _yt.videos.streamsClient
+          .getManifest(
+            cleanId,
+            ytClients: [
+              YoutubeApiClient.ios,
+              YoutubeApiClient.androidVr,
+              YoutubeApiClient.tv,
+            ],
+          )
+          .timeout(const Duration(seconds: 16));
       // Prefer muxed streams (combined video + audio) for immediate hardware playback
       if (manifest.muxed.isNotEmpty) {
         final bestMuxed = manifest.muxed.withHighestBitrate();

@@ -2,7 +2,10 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:paatu_padava_mobile/domain/models/app_error.dart';
+import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
+import 'package:paatu_padava_mobile/logic/stream_resolver.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
 
 class MockAudioPlayer extends Fake implements AudioPlayer {
@@ -12,12 +15,18 @@ class MockAudioPlayer extends Fake implements AudioPlayer {
   final StreamController<Duration> _positionController = StreamController<Duration>.broadcast();
 
   double _volume = 1.0;
+  final List<double> volumeHistory = [];
   bool _playing = false;
+  ProcessingState _processingState = ProcessingState.ready;
   Duration _position = Duration.zero;
   final Duration _duration = const Duration(minutes: 3);
   AudioSource? _audioSource;
   int? _sourceIndex;
+  int setAudioSourceCalls = 0;
   LoopMode _loopMode = LoopMode.off;
+
+  @override
+  ProcessingState get processingState => _processingState;
 
   @override
   int? get currentIndex => _sourceIndex;
@@ -60,11 +69,13 @@ class MockAudioPlayer extends Fake implements AudioPlayer {
   @override
   Future<void> setVolume(double value) async {
     _volume = value;
+    volumeHistory.add(value);
   }
 
   @override
   Future<void> play() async {
     _playing = true;
+    _processingState = ProcessingState.ready;
     _playerStateController.add(PlayerState(true, ProcessingState.ready));
   }
 
@@ -77,6 +88,7 @@ class MockAudioPlayer extends Fake implements AudioPlayer {
   @override
   Future<void> stop() async {
     _playing = false;
+    _processingState = ProcessingState.idle;
     _playerStateController.add(PlayerState(false, ProcessingState.idle));
   }
 
@@ -87,6 +99,7 @@ class MockAudioPlayer extends Fake implements AudioPlayer {
     int? initialIndex,
     Duration? initialPosition,
   }) async {
+    setAudioSourceCalls++;
     _audioSource = source;
     _sourceIndex = initialIndex ?? 0;
     _currentIndexController.add(_sourceIndex);
@@ -114,8 +127,44 @@ class MockAudioPlayer extends Fake implements AudioPlayer {
   }
 
   void simulateTrackCompleted() {
+    _processingState = ProcessingState.completed;
     _playerStateController.add(PlayerState(false, ProcessingState.completed));
   }
+}
+
+class _FaultInjectingStreamResolver implements StreamResolver {
+  final List<String> candidates;
+  int resolveCalls = 0;
+  int invalidateCalls = 0;
+
+  _FaultInjectingStreamResolver(this.candidates);
+
+  @override
+  AppError? get lastResolutionError => null;
+
+  @override
+  Future<String?> resolve(dynamic track, {bool forceSaavnFallback = false, bool forceYouTubeFallback = false}) async {
+    final song = track is Song ? track : (track as TrackEntity).toSong();
+    return resolveStreamUrl(song, forceSaavnFallback: forceSaavnFallback, forceYouTubeFallback: forceYouTubeFallback);
+  }
+
+  @override
+  Future<String?> resolveStreamUrl(Song song, {bool forceSaavnFallback = false, bool forceYouTubeFallback = false}) async {
+    final idx = resolveCalls < candidates.length ? resolveCalls : candidates.length - 1;
+    resolveCalls++;
+    return idx >= 0 ? candidates[idx] : null;
+  }
+
+  @override
+  bool verifyAudioMatch(Song candidate, Song target) => true;
+
+  @override
+  void invalidate(String songId) {
+    invalidateCalls++;
+  }
+
+  @override
+  bool isExpired(String songId) => false;
 }
 
 void main() {
@@ -378,6 +427,58 @@ void main() {
       // The playing song must NOT be invalidated or stopped
       expect(queueHandler.currentSong?.id, equals('playing_healthy_1'));
       expect(queueHandler.errorNotifier.value, isNull);
+    });
+
+    test('13. Source error on {index: 0} invalidates and retries candidate fallback before tripping breaker', () async {
+      final resolver = _FaultInjectingStreamResolver([
+        'https://aac.saavncdn.com/fallback/recovered_160.mp4',
+      ]);
+      final faultHandler = AudioQueueHandler(player: player, streamResolver: resolver);
+
+      final song1 = createSampleSong('yt_source_err_1', 'Unsweetened Lemonade').copyWith(
+        source: 'youtube',
+        streamUrl: 'https://rr1---sn-broken.googlevideo.com/videoplayback?itag=140',
+      );
+      final song2 = createSampleSong('next_song_2', 'Next Song');
+
+      await faultHandler.loadQueue([song1, song2], initialIndex: 0, autoPlay: true);
+      final initialSetSourceCalls = player.setAudioSourceCalls;
+
+      final activeErr = PlatformException(
+        code: '0',
+        message: 'Source error',
+        details: {'index': 0},
+      );
+      await faultHandler.handlePlaybackError(activeErr, null, context: 'test-index-0');
+
+      expect(resolver.invalidateCalls, greaterThanOrEqualTo(1));
+      expect(resolver.resolveCalls, greaterThanOrEqualTo(1));
+      expect(player.setAudioSourceCalls, greaterThan(initialSetSourceCalls));
+      expect(faultHandler.currentSong?.id, equals('yt_source_err_1'));
+      expect(
+        faultHandler.currentSong?.streamUrl,
+        equals('https://aac.saavncdn.com/fallback/recovered_160.mp4'),
+      );
+      expect(faultHandler.errorNotifier.value, isNull);
+
+      faultHandler.dispose();
+    });
+
+    test('14. Volume watchdog cancels cleanly when user volume fade changes token', () async {
+      final song1 = createSampleSong('watchdog_1', 'Watchdog Track').copyWith(
+        source: 'youtube',
+        streamUrl: 'https://rr1---sn-ok.googlevideo.com/videoplayback?itag=140',
+      );
+      await queueHandler.loadQueue([song1], initialIndex: 0, autoPlay: true);
+
+      // User changes volume mid-playback; watchdog must not snap volume back to 1.0
+      await queueHandler.setUserVolume(0.25);
+      player.volumeHistory.clear();
+
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+
+      expect(player.volume, closeTo(0.25, 0.01));
+      expect(player.volumeHistory.every((v) => (v - 1.0).abs() > 0.05), isTrue);
     });
   });
 }

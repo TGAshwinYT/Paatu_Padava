@@ -135,5 +135,104 @@ void main() {
             'New/edited Dart files must stay <= 25 KB (.agent/rules/file-size-limits.md):\n${violations.join('\n')}',
       );
     });
+
+    test('5. Uri.http/Uri.https must not interpolate raw \$vars into path string', () {
+      final rawUriPathInterp = RegExp(
+        r'''Uri\.https?\(\s*[^,]+,\s*['"][^'"]*\$''',
+      );
+      final violations = <String>[];
+
+      for (final file in dartFilesUnder(libDir)) {
+        final content = file.readAsStringSync();
+        for (final match in rawUriPathInterp.allMatches(content)) {
+          final line = '\n'.allMatches(content.substring(0, match.start)).length + 1;
+          violations.add('${file.path}:$line: ${match.group(0)}');
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Use Uri.https(host, path, query) with static path or pathSegments instead of raw \$ interpolation:\n${violations.join('\n')}',
+      );
+    });
+
+    test('6. Completer.complete must never pass await or its own .future', () {
+      final badCompleteRegex = RegExp(
+        r'\.complete(?:Error)?\s*\(\s*(?:await\s+|[\w_]+\.future\b)',
+      );
+      final violations = <String>[];
+
+      for (final file in dartFilesUnder(libDir)) {
+        final lines = file.readAsLinesSync();
+        for (int i = 0; i < lines.length; i++) {
+          final trimmed = lines[i].trim();
+          if (trimmed.startsWith('//') || trimmed.startsWith('///')) continue;
+          if (badCompleteRegex.hasMatch(trimmed)) {
+            violations.add('${file.path}:${i + 1}: $trimmed');
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'Never pass await or completer.future directly into Completer.complete():\n${violations.join('\n')}',
+      );
+    });
+
+    test('7. All streamsClient.getManifest calls must specify ytClients', () {
+      final violations = <String>[];
+
+      for (final file in dartFilesUnder(libDir)) {
+        final lines = file.readAsLinesSync();
+        for (int i = 0; i < lines.length; i++) {
+          if (lines[i].contains('streamsClient.getManifest(')) {
+            final end = (i + 10) < lines.length ? i + 10 : lines.length;
+            final window = lines.sublist(i, end).join('\n');
+            if (!window.contains('ytClients:')) {
+              violations.add('${file.path}:${i + 1}: ${lines[i].trim()}');
+            }
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'All streamsClient.getManifest calls must pass explicit ytClients:\n${violations.join('\n')}',
+      );
+    });
+
+    test('8. Direct http.get/post/send calls in services/ must specify timeout()', () {
+      final httpCallRegex = RegExp(r'\b(?:http|_http|_client|_innertubeHttpClient)\.(get|post|put|delete|send)\s*\(');
+      final servicesDir = Directory('lib/services');
+      final violations = <String>[];
+
+      for (final file in dartFilesUnder(servicesDir)) {
+        final lines = file.readAsLinesSync();
+        for (int i = 0; i < lines.length; i++) {
+          final trimmed = lines[i].trim();
+          if (trimmed.startsWith('//') || trimmed.startsWith('///')) continue;
+          if (httpCallRegex.hasMatch(trimmed)) {
+            final end = (i + 16) < lines.length ? i + 16 : lines.length;
+            final window = lines.sublist(i, end).join('\n');
+            if (!window.contains('.timeout(')) {
+              violations.add('${file.path}:${i + 1}: $trimmed');
+            }
+          }
+        }
+      }
+
+      expect(
+        violations,
+        isEmpty,
+        reason:
+            'All network calls in lib/services/ must attach .timeout(...):\n${violations.join('\n')}',
+      );
+    });
   });
 }

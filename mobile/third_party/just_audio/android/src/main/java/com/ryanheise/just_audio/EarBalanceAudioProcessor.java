@@ -76,8 +76,8 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         ringReadIdx = 0;
         ringCount = 0;
         frameSeq = 0L;
-        peakSeq = new long[ringCapacity + 1];
-        peakVal = new float[ringCapacity + 1];
+        peakSeq = new long[ringCapacity + 2];
+        peakVal = new float[ringCapacity + 2];
         peakHead = 0;
         peakTail = 0;
         peakSize = 0;
@@ -261,7 +261,12 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
             peakHead = (peakHead + 1) % cap;
             peakSize--;
         }
-        return (peakSize > 0) ? Math.max(delayedPeak, peakVal[peakHead]) : delayedPeak;
+        float peak = (peakSize > 0) ? Math.max(delayedPeak, peakVal[peakHead]) : delayedPeak;
+        if (peakSize > 0 && peakSeq[peakHead] == minValidSeq) {
+            peakHead = (peakHead + 1) % cap;
+            peakSize--;
+        }
+        return peak;
     }
 
     private void emitLimitedFrame(ByteBuffer out, float delayedL, float delayedR, long readSeq) {

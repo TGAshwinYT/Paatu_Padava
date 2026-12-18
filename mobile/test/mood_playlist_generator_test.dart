@@ -107,5 +107,22 @@ void main() {
       expect(result.prompt, equals('calm melodic rain'));
       expect(result.moodEmoji, equals('🌧️'));
     });
+
+    test('generate handles targetCount: 0, empty preferredLanguage, and deduplicates IDs', () async {
+      final zeroResult = await MoodPlaylistGenerator.generate(
+        prompt: 'calm melodic rain',
+        targetCount: 0,
+        preferredLanguage: '',
+      );
+      expect(zeroResult.tracks, isEmpty);
+
+      final result = await MoodPlaylistGenerator.generate(
+        prompt: 'calm melodic rain',
+        targetCount: 10,
+        preferredLanguage: null,
+      );
+      final uniqueIds = result.tracks.map((t) => t.id).toSet();
+      expect(uniqueIds.length, equals(result.tracks.length));
+    });
   });
 }

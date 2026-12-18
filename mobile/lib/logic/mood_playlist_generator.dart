@@ -146,6 +146,16 @@ class MoodPlaylistGenerator {
     final emoji = detectMoodEmoji(cleanPrompt);
     final title = formatTitle(cleanPrompt);
 
+    if (targetCount <= 0) {
+      return MoodPlaylistResult(
+        title: title,
+        description: 'Curated from "$cleanPrompt" • 0 tracks',
+        prompt: cleanPrompt,
+        moodEmoji: emoji,
+        tracks: const [],
+      );
+    }
+
     final explicitLang = detectLanguageInPrompt(cleanPrompt);
     final targetLang = explicitLang ??
         preferredLanguage ??

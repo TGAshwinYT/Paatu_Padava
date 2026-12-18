@@ -73,5 +73,12 @@ void main() {
         isFalse,
       );
     });
+
+    test('LyricsClient.parseLrc safely ignores empty or malformed LRC inputs', () {
+      expect(LyricsClient.parseLrc(''), isEmpty);
+      expect(LyricsClient.parseLrc('   \n  '), isEmpty);
+      final lines = LyricsClient.parseLrc('[99:xx] broken\n[00:05.00] Valid line');
+      expect(lines.any((l) => l.text == 'Valid line'), isTrue);
+    });
   });
 }

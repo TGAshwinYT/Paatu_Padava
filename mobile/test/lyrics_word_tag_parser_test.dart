@@ -29,4 +29,22 @@ void main() {
     );
     expect(pAt1080, closeTo(8 / 22, 0.01));
   });
+
+  test('LyricsClient.parseLrc handles negative offset, out-of-order/zero-duration tags, and empty input', () {
+    expect(LyricsClient.parseLrc(''), isEmpty);
+
+    const malformedLrc = '[offset:-500]\n'
+        '[00:10.00]<00:12.00>Out <00:10.50>Of <00:10.50>Order\n'
+        '[bad:tag] Ignored line\n'
+        '[00:15.00]Plain synced line';
+    final lines = LyricsClient.parseLrc(malformedLrc, durationSeconds: 60);
+    expect(lines, isNotEmpty);
+
+    final plain = lines.lastWhere((l) => !l.isBgm);
+    expect(plain.text, equals('Plain synced line'));
+    expect(
+      KaraokeLineText.computeLineProgress(plain, const Duration(seconds: 15)),
+      inInclusiveRange(0.0, 1.0),
+    );
+  });
 }

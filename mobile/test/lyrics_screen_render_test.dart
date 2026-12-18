@@ -23,6 +23,12 @@ void main() {
     audioHandler.isKaraokeModeNotifier.value = false;
   });
 
+  tearDown(() async {
+    try {
+      await audioHandler.stop();
+    } catch (_) {}
+  });
+
   testWidgets('LyricsScreen builds and renders with lyrics', (tester) async {
     const lrc = '''
 [00:10.00] First lyric line

@@ -131,7 +131,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Cache Host Rust Build
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/
@@ -202,7 +202,7 @@ jobs:
           targets: wasm32-unknown-unknown
 
       - name: Cache Rust Dependencies
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.cargo/bin/

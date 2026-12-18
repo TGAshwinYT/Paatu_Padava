@@ -6,10 +6,12 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Build
 import android.view.KeyEvent
 import android.widget.RemoteViews
+import java.util.concurrent.Executors
 
 class MusicWidgetProvider : AppWidgetProvider() {
 
@@ -17,11 +19,47 @@ class MusicWidgetProvider : AppWidgetProvider() {
         const val ACTION_PLAY_PAUSE = "com.tamilgaming.paatupadava.WIDGET_PLAY_PAUSE"
         const val ACTION_PREV = "com.tamilgaming.paatupadava.WIDGET_PREV"
         const val ACTION_NEXT = "com.tamilgaming.paatupadava.WIDGET_NEXT"
+        private const val PREFS_NAME = "paatu_widget_prefs"
+        private const val MAX_WIDGET_ART_PX = 256
 
-        private var lastTitle: String = "Paatu Padava"
-        private var lastArtist: String = "Tap to play"
-        private var lastIsPlaying: Boolean = false
-        private var lastCoverBytes: ByteArray? = null
+        private val decodeExecutor = Executors.newSingleThreadExecutor()
+
+        @Volatile private var lastTitle: String = "Paatu Padava"
+        @Volatile private var lastArtist: String = "Tap to play"
+        @Volatile private var lastIsPlaying: Boolean = false
+        @Volatile private var lastCoverBytes: ByteArray? = null
+        @Volatile private var prefsLoaded: Boolean = false
+
+        private fun ensurePrefsLoaded(context: Context) {
+            if (prefsLoaded) return
+            prefsLoaded = true
+            try {
+                val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                lastTitle = prefs.getString("title", "Paatu Padava") ?: "Paatu Padava"
+                lastArtist = prefs.getString("artist", "Tap to play") ?: "Tap to play"
+                lastIsPlaying = prefs.getBoolean("is_playing", false)
+            } catch (_: Throwable) {}
+        }
+
+        private fun decodeBoundedBitmap(bytes: ByteArray?): Bitmap? {
+            if (bytes == null || bytes.isEmpty()) return null
+            return try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var sampleSize = 1
+                val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+                while (maxSide / sampleSize > MAX_WIDGET_ART_PX) {
+                    sampleSize *= 2
+                }
+                val opts = BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = Bitmap.Config.RGB_565
+                }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            } catch (_: Throwable) {
+                null
+            }
+        }
 
         fun updateAllWidgets(
             context: Context,
@@ -30,18 +68,39 @@ class MusicWidgetProvider : AppWidgetProvider() {
             isPlaying: Boolean,
             coverBytes: ByteArray? = null
         ) {
+            val appCtx = context.applicationContext
+            ensurePrefsLoaded(appCtx)
             if (title != null) lastTitle = title
             if (artist != null) lastArtist = artist
             lastIsPlaying = isPlaying
             if (coverBytes != null) lastCoverBytes = coverBytes
 
-            val appWidgetManager = AppWidgetManager.getInstance(context) ?: return
-            val componentName = ComponentName(context, MusicWidgetProvider::class.java)
-            val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            try {
+                appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
+                    .putString("title", lastTitle)
+                    .putString("artist", lastArtist)
+                    .putBoolean("is_playing", lastIsPlaying)
+                    .apply()
+            } catch (_: Throwable) {}
 
-            for (widgetId in widgetIds) {
-                val views = buildRemoteViews(context, lastTitle, lastArtist, lastIsPlaying, lastCoverBytes)
-                appWidgetManager.updateAppWidget(widgetId, views)
+            val appWidgetManager = AppWidgetManager.getInstance(appCtx) ?: return
+            val componentName = ComponentName(appCtx, MusicWidgetProvider::class.java)
+            val widgetIds = appWidgetManager.getAppWidgetIds(componentName)
+            if (widgetIds.isEmpty()) return
+
+            val snapTitle = lastTitle
+            val snapArtist = lastArtist
+            val snapPlaying = lastIsPlaying
+            val snapBytes = lastCoverBytes
+
+            decodeExecutor.execute {
+                val decodedBmp = decodeBoundedBitmap(snapBytes)
+                for (widgetId in widgetIds) {
+                    try {
+                        val views = buildRemoteViews(appCtx, snapTitle, snapArtist, snapPlaying, decodedBmp)
+                        appWidgetManager.updateAppWidget(widgetId, views)
+                    } catch (_: Throwable) {}
+                }
             }
         }
 
@@ -50,7 +109,7 @@ class MusicWidgetProvider : AppWidgetProvider() {
             title: String,
             artist: String,
             isPlaying: Boolean,
-            coverBytes: ByteArray?
+            coverBitmap: Bitmap?
         ): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.music_widget_layout)
 
@@ -64,17 +123,8 @@ class MusicWidgetProvider : AppWidgetProvider() {
             }
             views.setImageViewResource(R.id.widget_btn_play_pause, playPauseIcon)
 
-            if (coverBytes != null && coverBytes.isNotEmpty()) {
-                try {
-                    val bmp = BitmapFactory.decodeByteArray(coverBytes, 0, coverBytes.size)
-                    if (bmp != null) {
-                        views.setImageViewBitmap(R.id.widget_album_art, bmp)
-                    } else {
-                        views.setImageViewResource(R.id.widget_album_art, R.drawable.ic_notification)
-                    }
-                } catch (_: Exception) {
-                    views.setImageViewResource(R.id.widget_album_art, R.drawable.ic_notification)
-                }
+            if (coverBitmap != null) {
+                views.setImageViewBitmap(R.id.widget_album_art, coverBitmap)
             } else {
                 views.setImageViewResource(R.id.widget_album_art, R.drawable.ic_notification)
             }
@@ -128,9 +178,20 @@ class MusicWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (widgetId in appWidgetIds) {
-            val views = buildRemoteViews(context, lastTitle, lastArtist, lastIsPlaying, lastCoverBytes)
-            appWidgetManager.updateAppWidget(widgetId, views)
+        val appCtx = context.applicationContext
+        ensurePrefsLoaded(appCtx)
+        val snapTitle = lastTitle
+        val snapArtist = lastArtist
+        val snapPlaying = lastIsPlaying
+        val snapBytes = lastCoverBytes
+        decodeExecutor.execute {
+            val decodedBmp = decodeBoundedBitmap(snapBytes)
+            for (widgetId in appWidgetIds) {
+                try {
+                    val views = buildRemoteViews(appCtx, snapTitle, snapArtist, snapPlaying, decodedBmp)
+                    appWidgetManager.updateAppWidget(widgetId, views)
+                } catch (_: Throwable) {}
+            }
         }
     }
 

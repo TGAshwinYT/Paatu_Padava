@@ -1,6 +1,7 @@
 package com.tamilgaming.paatupadava
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.BassBoost
@@ -10,13 +11,15 @@ import com.ryanheise.just_audio.EarBalanceState
 import com.ryanheise.just_audio.KaraokeDsp
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import kotlin.math.roundToInt
+import java.lang.ref.WeakReference
 
 /**
- * Native Android DSP & Stereo L/R Earbud Balance bridge for `com.tamilgaming.paatupadava/equalizer`.
- * Ear Balance & Mono downmix run inside per-sink `EarBalanceAudioProcessor` instances via `EarBalanceState`.
+ * Process-wide Native Android DSP & Stereo L/R Earbud Balance bridge for `com.tamilgaming.paatupadava/equalizer`.
+ * Held at Application scope so Equalizer/BassBoost/Virtualizer and `RustAudioProcessor` survive
+ * Activity recreation while background audio continues playing.
  */
-class AudioDspBridge(private val activity: Activity) {
+class AudioDspBridge private constructor(private val appContext: Context) {
+    private var activityRef: WeakReference<Activity>? = null
     private var sessionId: Int = 0
     private var equalizer: Equalizer? = null
     private var bassBoost: BassBoost? = null
@@ -34,24 +37,47 @@ class AudioDspBridge(private val activity: Activity) {
         null
     }
 
+    companion object {
+        @Volatile
+        private var instance: AudioDspBridge? = null
+
+        fun getInstance(context: Context): AudioDspBridge {
+            val existing = instance
+            if (existing != null) return existing
+            return synchronized(this) {
+                instance ?: AudioDspBridge(context.applicationContext).also { instance = it }
+            }
+        }
+    }
+
+    fun attachActivity(activity: Activity) {
+        activityRef = WeakReference(activity)
+    }
+
+    fun detachActivity(activity: Activity) {
+        if (activityRef?.get() === activity) {
+            activityRef = null
+        }
+    }
+
     fun handleMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "setAudioSessionId" -> {
-                val sid = call.argument<Int>("sessionId") ?: 0
+                val sid = call.argument<Number>("sessionId")?.toInt() ?: 0
                 attachToSession(sid)
                 result.success(true)
             }
             "setStereoBalance" -> {
-                val balance = call.argument<Double>("balance") ?: 0.0
+                val balance = call.argument<Number>("balance")?.toDouble() ?: 0.0
                 result.success(applyStereoBalance(balance))
             }
             "setEarBalance" -> {
-                val balanceDb = (call.argument<Double>("balanceDb") ?: 0.0).toFloat()
-                val makeupDb = (call.argument<Double>("makeupDb") ?: 0.0).toFloat()
+                val balanceDb = (call.argument<Number>("balanceDb")?.toDouble() ?: 0.0).toFloat()
+                val makeupDb = (call.argument<Number>("makeupDb")?.toDouble() ?: 0.0).toFloat()
                 val mono = call.argument<Boolean>("mono") ?: false
                 val routeType = call.argument<String>("routeType") ?: "speaker"
                 EarBalanceState.setState(
-                    activity.applicationContext,
+                    appContext,
                     balanceDb,
                     makeupDb,
                     mono,
@@ -98,8 +124,8 @@ class AudioDspBridge(private val activity: Activity) {
                 result.success(bands)
             }
             "setBandLevel" -> {
-                val band = call.argument<Int>("band") ?: 0
-                val level = call.argument<Int>("level") ?: 0
+                val band = call.argument<Number>("band")?.toInt() ?: 0
+                val level = call.argument<Number>("level")?.toInt() ?: 0
                 try {
                     equalizer?.let { eq ->
                         if (band >= 0 && band < eq.numberOfBands) {
@@ -115,7 +141,7 @@ class AudioDspBridge(private val activity: Activity) {
                 }
             }
             "setBassBoostStrength" -> {
-                val strength = (call.argument<Int>("strength") ?: 0).coerceIn(0, 1000)
+                val strength = (call.argument<Number>("strength")?.toInt() ?: 0).coerceIn(0, 1000)
                 try {
                     bassBoost?.let { bb ->
                         if (bb.strengthSupported) {
@@ -129,7 +155,7 @@ class AudioDspBridge(private val activity: Activity) {
                 }
             }
             "setVirtualizerStrength" -> {
-                val strength = (call.argument<Int>("strength") ?: 0).coerceIn(0, 1000)
+                val strength = (call.argument<Number>("strength")?.toInt() ?: 0).coerceIn(0, 1000)
                 try {
                     virtualizer?.let { vz ->
                         if (vz.strengthSupported) {
@@ -143,25 +169,26 @@ class AudioDspBridge(private val activity: Activity) {
                 }
             }
             "setVocalCancellation" -> {
-                val attenuation = (call.argument<Double>("attenuation") ?: 0.0).coerceIn(0.0, 1.0)
+                val attenuation = (call.argument<Number>("attenuation")?.toDouble() ?: 0.0).coerceIn(0.0, 1.0)
                 currentVocalAttenuation = attenuation
                 rustAudioProcessor?.setAttenuation(attenuation.toFloat())
                 KaraokeDsp.getInstance().setAttenuation(attenuation.toFloat())
                 result.success(true)
             }
             "openSystemEqualizer" -> {
-                if (sessionId == 0) {
+                val act = activityRef?.get()?.takeIf { !it.isFinishing && !it.isDestroyed }
+                if (sessionId == 0 || act == null) {
                     result.success(false)
                     return
                 }
                 try {
                     val intent = Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
                         putExtra(AudioEffect.EXTRA_AUDIO_SESSION, sessionId)
-                        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, activity.packageName)
+                        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, act.packageName)
                         putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
                     }
-                    if (intent.resolveActivity(activity.packageManager) != null) {
-                        activity.startActivityForResult(intent, 1009)
+                    if (intent.resolveActivity(act.packageManager) != null) {
+                        act.startActivityForResult(intent, 1009)
                         result.success(true)
                     } else {
                         result.success(false)
@@ -211,13 +238,13 @@ class AudioDspBridge(private val activity: Activity) {
     private fun applyStereoBalance(balance: Double): Boolean {
         val clamped = balance.coerceIn(-1.0, 1.0)
         val balanceDb = (clamped * 24.0).toFloat()
-        val routeType = if (clamped != 0.0) "headphones" else "speaker"
+        // Preserve active route gating & make-up gain so legacy calls never defeat headphone-only mode.
         EarBalanceState.setState(
-            activity.applicationContext,
+            appContext,
             balanceDb,
-            0.0f,
+            EarBalanceState.getTargetMakeupDb(),
             EarBalanceState.isMonoEnabled(),
-            routeType
+            EarBalanceState.getActiveRouteType()
         )
         return true
     }

@@ -18,6 +18,8 @@ class MainActivity: AudioServiceActivity() {
     private val SYNC_CHANNEL_ID = "com.paatupaadava.music.channel.sync"
     private val SYNC_NOTIFICATION_ID = 2001
     private var dataSyncWakeLock: PowerManager.WakeLock? = null
+    private var isDataSyncActive: Boolean = false
+    private var pendingNotificationResult: MethodChannel.Result? = null
     private lateinit var audioDspBridge: AudioDspBridge
 
     private fun updateSyncNotification(title: String, message: String, progress: Int, max: Int) {
@@ -28,10 +30,9 @@ class MainActivity: AudioServiceActivity() {
             @Suppress("DEPRECATION")
             android.app.Notification.Builder(applicationContext)
         }
-        val appIcon = applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.stat_sys_download
         builder.setContentTitle(title)
             .setContentText(message)
-            .setSmallIcon(appIcon)
+            .setSmallIcon(R.drawable.ic_notification)
             .setOngoing(true)
             .setAutoCancel(false)
         if (max > 0) {
@@ -74,9 +75,12 @@ class MainActivity: AudioServiceActivity() {
                 notificationManager.createNotificationChannel(syncChannel)
             }
         }
-        // Request POST_NOTIFICATIONS runtime permission on Android 13+ (API 33+) on launch
+        // Request POST_NOTIFICATIONS runtime permission on Android 13+ (API 33+) at most once automatically
         if (Build.VERSION.SDK_INT >= 33) {
-            if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            val prefs = getSharedPreferences("paatu_app_prefs", Context.MODE_PRIVATE)
+            val alreadyPrompted = prefs.getBoolean("notif_permission_prompted", false)
+            if (!alreadyPrompted && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                prefs.edit().putBoolean("notif_permission_prompted", true).apply()
                 requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1002)
             }
         }
@@ -87,10 +91,13 @@ class MainActivity: AudioServiceActivity() {
                 "requestNotificationPermission" -> {
                     if (Build.VERSION.SDK_INT >= 33) {
                         val granted = checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                        if (!granted) {
+                        if (granted) {
+                            result.success(true)
+                        } else {
+                            pendingNotificationResult?.success(false)
+                            pendingNotificationResult = result
                             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 1002)
                         }
-                        result.success(granted)
                     } else {
                         result.success(true)
                     }
@@ -115,6 +122,7 @@ class MainActivity: AudioServiceActivity() {
                     val message = call.argument<String>("message") ?: "Processing..."
                     val max = call.argument<Int>("max") ?: 0
                     val progress = call.argument<Int>("progress") ?: 0
+                    isDataSyncActive = true
 
                     if (dataSyncWakeLock == null) {
                         val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
@@ -138,6 +146,7 @@ class MainActivity: AudioServiceActivity() {
                     result.success(true)
                 }
                 "stopDataSync" -> {
+                    isDataSyncActive = false
                     val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
                     notificationManager?.cancel(SYNC_NOTIFICATION_ID)
                     try {
@@ -221,25 +230,45 @@ class MainActivity: AudioServiceActivity() {
             }
         }
 
-        // Native Android DSP & Left/Right Stereo Balance channel
-        audioDspBridge = AudioDspBridge(this)
+        // Native Android DSP & Left/Right Stereo Balance channel (app-scoped singleton)
+        audioDspBridge = AudioDspBridge.getInstance(applicationContext).also {
+            it.attachActivity(this)
+        }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EQUALIZER_CHANNEL).setMethodCallHandler { call, result ->
             audioDspBridge.handleMethodCall(call, result)
         }
 
     }
 
-    override fun onDestroy() {
-        if (::audioDspBridge.isInitialized) {
-            audioDspBridge.release()
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1002) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED
+            pendingNotificationResult?.success(granted)
+            pendingNotificationResult = null
         }
-        try {
-            if (dataSyncWakeLock?.isHeld == true) {
-                dataSyncWakeLock?.release()
-            }
-        } catch (_: Exception) {}
-        val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
-        notificationManager?.cancel(SYNC_NOTIFICATION_ID)
+    }
+
+    override fun onDestroy() {
+        pendingNotificationResult?.success(false)
+        pendingNotificationResult = null
+        if (::audioDspBridge.isInitialized) {
+            audioDspBridge.detachActivity(this)
+        }
+        if (!isDataSyncActive) {
+            try {
+                if (dataSyncWakeLock?.isHeld == true) {
+                    dataSyncWakeLock?.release()
+                }
+            } catch (_: Exception) {}
+            val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            notificationManager?.cancel(SYNC_NOTIFICATION_ID)
+        }
         super.onDestroy()
     }
 }

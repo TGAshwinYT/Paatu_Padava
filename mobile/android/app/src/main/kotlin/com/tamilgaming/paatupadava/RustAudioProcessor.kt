@@ -51,15 +51,6 @@ class RustAudioProcessor : BaseAudioProcessor() {
     }
 
     @Synchronized
-    fun setStereoBalance(balance: Float) {
-        val clamped = balance.coerceIn(-1.0f, 1.0f)
-        val h = nativeHandle
-        if (h != 0L && nativeLoaded) {
-            safeNativeCall { nativeSetStereoBalance(h, clamped) }
-        }
-    }
-
-    @Synchronized
     fun setLoudnessNormalization(enabled: Boolean) {
         val h = nativeHandle
         if (h != 0L && nativeLoaded) {
@@ -172,15 +163,11 @@ class RustAudioProcessor : BaseAudioProcessor() {
     private external fun nativeCreate(sampleRate: Int): Long
     private external fun nativeDestroy(handle: Long)
     private external fun nativeSetKaraokeStrength(handle: Long, strength: Float)
-    private external fun nativeSetStereoBalance(handle: Long, balance: Float)
     private external fun nativeSetLoudnessNormalization(handle: Long, enabled: Boolean)
     private external fun nativeSetEqGains(handle: Long, gains: FloatArray)
     private external fun nativeProcessPcm16(handle: Long, buffer: ByteBuffer, bytes: Int, sampleRate: Int)
 
     companion object {
-        @Volatile
-        var activeInstance: RustAudioProcessor? = null
-
         @Volatile
         private var nativeLoaded: Boolean = false
 

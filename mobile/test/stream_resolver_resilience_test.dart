@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
@@ -186,6 +187,7 @@ void main() {
   });
 
   tearDown(() async {
+    DefaultStreamResolver.clearCache();
     queueHandler.dispose();
     await player.dispose();
   });
@@ -307,6 +309,26 @@ void main() {
 
       expect(queueHandler.currentSong?.streamUrl, equals('https://cdn.example.com/valid_after_retry.m4a'));
       expect(fakeResolver.resolutionAttempts, contains('retry_song_403'));
+    });
+
+    test('9. Source error on {index: 0} invalidates and recovers with fresh candidate URL', () async {
+      final song = makeSong(
+        id: 'yt_idx0_err',
+        title: 'Broken Candidate Track',
+        streamUrl: 'https://rr1---sn-bad.googlevideo.com/videoplayback?itag=140',
+      );
+      await queueHandler.loadQueue([song], initialIndex: 0, autoPlay: true);
+
+      fakeResolver.songStreamMap['yt_idx0_err'] = 'https://aac.saavncdn.com/recovered/track_160.mp4';
+      await queueHandler.handlePlaybackError(
+        PlatformException(code: '0', message: 'Source error', details: {'index': 0}),
+        null,
+        context: 'resilience-test',
+      );
+
+      expect(fakeResolver.isExpired('yt_idx0_err'), isTrue);
+      expect(queueHandler.currentSong?.streamUrl, equals('https://aac.saavncdn.com/recovered/track_160.mp4'));
+      expect(queueHandler.errorNotifier.value, isNull);
     });
   });
 }

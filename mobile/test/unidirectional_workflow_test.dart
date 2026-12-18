@@ -195,6 +195,8 @@ void main() {
     test('Playback scrobble milestone triggers HistoryManager and QueueCooldownManager exactly once', () async {
       final player = MockAudioPlayer();
       final handler = PaatuAudioHandler(player: player);
+      addTearDown(handler.stop);
+      addTearDown(player.dispose);
       audioHandler = handler;
 
       final track = Song(

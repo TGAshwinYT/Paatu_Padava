@@ -82,6 +82,21 @@ void main() {
       expect(headers['Accept'], equals('*/*'));
       expect(headers['Connection'], equals('keep-alive'));
     });
+
+    test('userAgentForUrl selects client-matching User-Agent offline', () {
+      expect(
+        YouTubeClient.userAgentForUrl('https://rr1---sn.googlevideo.com/videoplayback?c=IOS'),
+        contains('com.google.ios.youtube'),
+      );
+      expect(
+        YouTubeClient.userAgentForUrl('https://rr1---sn.googlevideo.com/videoplayback?c=ANDROID_VR'),
+        contains('com.google.android.apps.youtube.vr.oculus'),
+      );
+      expect(
+        YouTubeClient.userAgentForUrl('https://rr1---sn.googlevideo.com/videoplayback?c=WEB_REMIX'),
+        contains('Mozilla/5.0'),
+      );
+    });
   });
 
   group('Stream Cache & Invalidation Behavior', () {
@@ -153,22 +168,16 @@ void main() {
       'calls search and getStreamUrl returning valid stream URL',
       () async {
         final client = YoutubeClient();
-        try {
-          final results = await client.search('Anirudh Tamil');
-          if (results.isEmpty) {
-            return;
-          }
-          expect(results, isNotEmpty);
-          final firstResult = results.first;
-          expect(firstResult.id, isNotEmpty);
+        final results = await client.search('Anirudh Tamil');
+        expect(results, isNotEmpty);
+        final firstResult = results.first;
+        expect(firstResult.id, isNotEmpty);
 
-          final streamUrl = await client.getStreamUrl(firstResult.id);
-          if (streamUrl != null) {
-            expect(streamUrl, startsWith('https://'));
-            final isPlayable = await YouTubeClient.probeStreamUrl(streamUrl);
-            expect(isPlayable, isTrue);
-          }
-        } catch (_) {}
+        final streamUrl = await client.getStreamUrl(firstResult.id);
+        expect(streamUrl, isNotNull);
+        expect(streamUrl!, startsWith('https://'));
+        final isPlayable = await YouTubeClient.probeStreamUrl(streamUrl);
+        expect(isPlayable, isTrue);
       },
       timeout: const Timeout(Duration(seconds: 60)),
       skip: (Platform.environment['CI'] == 'true' ||

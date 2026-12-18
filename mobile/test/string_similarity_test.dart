@@ -49,5 +49,20 @@ void main() {
       expect(results.first.choice, 'Anirudh Ravichander');
       expect(results.first.score, greaterThanOrEqualTo(70));
     });
+
+    test('handles empty strings, whitespace, and Unicode Tamil inputs safely', () {
+      expect(StringSimilarity.ratio('', ''), 100);
+      expect(StringSimilarity.tokenSetRatio('', '   '), 0);
+      expect(StringSimilarity.ratio('ஹுக்கும்', 'ஹுக்கும்'), 100);
+      expect(
+        StringSimilarity.extractTop<String>(
+          query: '',
+          choices: const ['Hukum', 'Beast'],
+          limit: 3,
+          cutoff: 50,
+        ),
+        isEmpty,
+      );
+    });
   });
 }

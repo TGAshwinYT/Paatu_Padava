@@ -13,6 +13,12 @@ void main() {
     audioHandler = PaatuAudioHandler();
   });
 
+  tearDown(() async {
+    try {
+      await audioHandler.stop();
+    } catch (_) {}
+  });
+
   test('formatDuration handles hour-long tracks', () {
     expect(PlayerScrubber.formatDuration(const Duration(seconds: 200)), '03:20');
     expect(PlayerScrubber.formatDuration(const Duration(hours: 1, minutes: 2, seconds: 3)), '1:02:03');

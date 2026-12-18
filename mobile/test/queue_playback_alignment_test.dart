@@ -250,6 +250,8 @@ void main() {
     test('Playing index 4 of 10-track playlist preserves [0..9] order and skipToPrevious moves to index 3', () async {
       final player = _MockPlayer();
       final handler = AudioQueueHandler(player: player);
+      addTearDown(handler.dispose);
+      addTearDown(player.dispose);
       final songs = List.generate(10, createTestSong);
 
       await handler.loadQueue(songs, initialIndex: 4, autoPlay: true);
@@ -265,7 +267,6 @@ void main() {
 
       expect(handler.currentIndex, equals(3));
       expect(handler.currentSong?.id, equals('q_3'));
-      handler.dispose();
     });
   });
 }

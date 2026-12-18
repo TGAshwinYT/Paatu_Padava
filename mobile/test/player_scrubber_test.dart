@@ -20,6 +20,12 @@ void main() {
     audioHandler = PaatuAudioHandler();
   });
 
+  tearDown(() async {
+    try {
+      await audioHandler.stop();
+    } catch (_) {}
+  });
+
   group('PlayerScrubber Widget & Scrubbing Isolation Tests', () {
     testWidgets('Renders isolated scrubber with correct duration format', (tester) async {
       await tester.pumpWidget(
@@ -59,6 +65,31 @@ void main() {
       await tester.pump();
 
       expect(sliderFinder, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Zero-duration track renders 00:00 bounds safely on scrub', (tester) async {
+      final zeroSong = Song(
+        id: 'zero_1',
+        title: 'Unknown Duration',
+        artist: 'Artist',
+        duration: 0,
+        coverUrl: '',
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: PlayerScrubber(song: zeroSong),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('00:00'), findsWidgets);
+      await tester.drag(find.byType(Slider), const Offset(40.0, 0.0));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
   });
 }

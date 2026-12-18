@@ -36,6 +36,14 @@ class SettingsManager {
   static final ValueNotifier<double> bassBoostNotifier = ValueNotifier<double>(0.0);
   static final ValueNotifier<double> virtualizerNotifier = ValueNotifier<double>(0.0);
   static final ValueNotifier<double> stereoBalanceNotifier = ValueNotifier<double>(0.0);
+  static final headphoneOnlyBalanceNotifier = ValueNotifier<bool>(true);
+  static final headphoneBalanceDbByDeviceNotifier = ValueNotifier<Map<String, double>>({});
+  static final bluetoothHeadphoneChoicesNotifier = ValueNotifier<Map<String, bool>>({});
+  static final highBalanceConfirmedByDeviceNotifier = ValueNotifier<Map<String, bool>>({});
+  static final monoAudioEnabledNotifier = ValueNotifier<bool>(false);
+  static final makeupGainDbNotifier = ValueNotifier<double>(0.0);
+  static final pendingLegacyBalanceDbNotifier = ValueNotifier<double?>(null);
+  static final desktopTreatOutputAsHeadphonesNotifier = ValueNotifier<bool>(false);
   static final ValueNotifier<Map<String, List<double>>> customEqPresetsNotifier =
       ValueNotifier<Map<String, List<double>>>({});
   static final ValueNotifier<List<String>> languagesNotifier = ValueNotifier<List<String>>(['Tamil', 'English']);
@@ -86,6 +94,14 @@ class SettingsManager {
   static double get bassBoost => bassBoostNotifier.value;
   static double get virtualizer => virtualizerNotifier.value;
   static double get stereoBalance => stereoBalanceNotifier.value;
+  static bool get isHeadphoneOnlyBalanceEnabled => headphoneOnlyBalanceNotifier.value;
+  static Map<String, double> get headphoneBalanceDbByDevice => headphoneBalanceDbByDeviceNotifier.value;
+  static Map<String, bool> get bluetoothHeadphoneChoices => bluetoothHeadphoneChoicesNotifier.value;
+  static Map<String, bool> get highBalanceConfirmedByDevice => highBalanceConfirmedByDeviceNotifier.value;
+  static bool get isMonoAudioEnabled => monoAudioEnabledNotifier.value;
+  static double get makeupGainDb => makeupGainDbNotifier.value;
+  static double? get pendingLegacyBalanceDb => pendingLegacyBalanceDbNotifier.value;
+  static bool get desktopTreatOutputAsHeadphones => desktopTreatOutputAsHeadphonesNotifier.value;
   static Map<String, List<double>> get customEqPresets => customEqPresetsNotifier.value;
   static NextTrackStrategyMode get nextTrackStrategy => nextTrackStrategyNotifier.value;
   static int get maxCacheSizeMb => maxCacheSizeMbNotifier.value;
@@ -212,6 +228,16 @@ class SettingsManager {
   }
 
   static Future<void> setStereoBalance(double balance) => _setStereoBalanceImpl(balance);
+  static Future<void> setHeadphoneOnlyBalance(bool v) => _setHeadphoneOnlyBalanceImpl(v);
+  static Future<void> setHeadphoneBalanceDb(String k, double db) => _setHeadphoneBalanceDbImpl(k, db);
+  static Future<void> removeHeadphoneBalanceProfile(String k) => _removeHeadphoneBalanceProfileImpl(k);
+  static Future<void> setBluetoothHeadphoneChoice(String k, bool v) => _setBluetoothHeadphoneChoiceImpl(k, v);
+  static Future<void> setHighBalanceConfirmed(String k, bool v) => _setHighBalanceConfirmedImpl(k, v);
+  static Future<void> setMonoAudioEnabled(bool v) => _setMonoAudioEnabledImpl(v);
+  static Future<void> setMakeupGainDb(double db) => _setMakeupGainDbImpl(db);
+  static Future<void> resolvePendingLegacyBalance({String? assignToDeviceKey}) =>
+      _resolvePendingLegacyBalanceImpl(assignToDeviceKey: assignToDeviceKey);
+  static Future<void> setDesktopTreatOutputAsHeadphones(bool v) => _setDesktopTreatOutputAsHeadphonesImpl(v);
 
   static Future<void> setPersistentBackgroundPlayback(bool enabled) async {
     persistentBackgroundPlaybackNotifier.value = enabled;

@@ -8,6 +8,7 @@ import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.Virtualizer
 import android.os.Build
+import com.ryanheise.just_audio.EarBalanceState
 import com.ryanheise.just_audio.KaraokeDsp
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -49,6 +50,21 @@ class AudioDspBridge(private val activity: Activity) {
             "setStereoBalance" -> {
                 val balance = call.argument<Double>("balance") ?: 0.0
                 result.success(applyStereoBalance(balance))
+            }
+            "setEarBalance" -> {
+                val balanceDb = (call.argument<Double>("balanceDb") ?: 0.0).toFloat()
+                val makeupDb = (call.argument<Double>("makeupDb") ?: 0.0).toFloat()
+                val mono = call.argument<Boolean>("mono") ?: false
+                val routeType = call.argument<String>("routeType") ?: "speaker"
+                EarBalanceState.setState(
+                    activity.applicationContext,
+                    balanceDb,
+                    makeupDb,
+                    mono,
+                    routeType
+                )
+                currentStereoBalance = (balanceDb / 24.0).coerceIn(-1.0, 1.0)
+                result.success(true)
             }
             "getDspStatus" -> {
                 val karaokeStatus = KaraokeDsp.getInstance().getDspStatus()
@@ -213,26 +229,28 @@ class AudioDspBridge(private val activity: Activity) {
     private fun applyStereoBalance(balance: Double): Boolean {
         val clamped = balance.coerceIn(-1.0, 1.0)
         currentStereoBalance = clamped
-        RustAudioProcessor.activeInstance?.setStereoBalance(clamped.toFloat())
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return RustAudioProcessor.activeInstance != null
-        val dp = dynamicsProcessing ?: return false
-        val cfg = dpConfig ?: return false
-        return try {
-            // Attenuation-only gain (0 dB down to -60 dB, -96 dB at extremes) prevents digital clipping.
-            // Negative balance favors Left (attenuates Right channel 1).
-            // Positive balance favors Right (attenuates Left channel 0).
-            val maxAttenuationDb = if (kotlin.math.abs(clamped) >= 0.99) 96.0 else 60.0
-            val leftDb = if (clamped > 0.0) (-clamped * maxAttenuationDb).toFloat() else 0.0f
-            val rightDb = if (clamped < 0.0) (clamped * maxAttenuationDb).toFloat() else 0.0f
-            cfg.setInputGainByChannelIndex(0, leftDb)
-            cfg.setInputGainByChannelIndex(1, rightDb)
-            dp.setChannelTo(0, cfg.getChannelByChannelIndex(0))
-            dp.setChannelTo(1, cfg.getChannelByChannelIndex(1))
-            dp.enabled = clamped != 0.0
-            true
-        } catch (_: Exception) {
-            false
+        val balanceDb = (clamped * 24.0).toFloat()
+        val routeType = if (clamped != 0.0) "headphones" else "speaker"
+        EarBalanceState.setState(
+            activity.applicationContext,
+            balanceDb,
+            0.0f,
+            EarBalanceState.isMonoEnabled(),
+            routeType
+        )
+        // Ensure legacy DynamicsProcessing channel gain stays neutral so attenuation is never doubled
+        val dp = dynamicsProcessing
+        val cfg = dpConfig
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && dp != null && cfg != null) {
+            try {
+                cfg.setInputGainByChannelIndex(0, 0.0f)
+                cfg.setInputGainByChannelIndex(1, 0.0f)
+                dp.setChannelTo(0, cfg.getChannelByChannelIndex(0))
+                dp.setChannelTo(1, cfg.getChannelByChannelIndex(1))
+                dp.enabled = false
+            } catch (_: Exception) {}
         }
+        return true
     }
 
     fun release() {

@@ -777,6 +777,7 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             if (livePlaybackSpeedControl != null) {
                 builder.setLivePlaybackSpeedControl(livePlaybackSpeedControl);
             }
+            EarBalanceState.init(context);
             final boolean useSharedDsp = KaraokeDsp.getInstance().tryAcquireDsp(this);
             attachedKaraokeDsp = useSharedDsp;
             DefaultRenderersFactory renderersFactory = new DefaultRenderersFactory(context) {
@@ -785,10 +786,14 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                         Context context,
                         boolean enableFloatOutput,
                         boolean enableAudioTrackPlaybackParams) {
+                    EarBalanceAudioProcessor earBalanceProc = new EarBalanceAudioProcessor();
                     if (!useSharedDsp) {
                         return new DefaultAudioSink.Builder(context)
                                 .setEnableFloatOutput(enableFloatOutput)
                                 .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                                .setAudioProcessors(new AudioProcessor[] {
+                                    earBalanceProc
+                                })
                                 .build();
                     }
                     AudioProcessor rustProc = KaraokeDsp.getInstance().getRustProcessor();
@@ -796,7 +801,8 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
                             .setEnableFloatOutput(enableFloatOutput)
                             .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                             .setAudioProcessors(new AudioProcessor[] {
-                                rustProc != null ? rustProc : KaraokeDsp.getInstance().getProcessor()
+                                rustProc != null ? rustProc : KaraokeDsp.getInstance().getProcessor(),
+                                earBalanceProc
                             })
                             .build();
                 }

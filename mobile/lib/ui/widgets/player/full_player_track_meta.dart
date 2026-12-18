@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../data/repositories/song_repository.dart';
 import '../../../domain/models/song.dart';
+import '../../../services/audio/ear_balance_controller.dart';
 import '../../../services/platform/artist_sanitizer.dart';
 import '../../../services/storage/download_manager.dart';
 import '../../../services/storage/favorites_manager.dart';
@@ -171,6 +172,38 @@ class FullPlayerTrackMeta extends StatelessWidget {
                               letterSpacing: 0.8,
                             ),
                           ),
+                  );
+                },
+              ),
+              ValueListenableBuilder<double>(
+                valueListenable: EarBalanceController.instance.effectiveBalanceDbNotifier,
+                builder: (context, effDb, _) {
+                  if (effDb.abs() < 0.5) return const SizedBox.shrink();
+                  final isWarn = effDb.abs() > EarBalanceController.safeLimitDb;
+                  final label = effDb > 0
+                      ? 'R +${effDb.toStringAsFixed(1)} dB'
+                      : 'L +${effDb.abs().toStringAsFixed(1)} dB';
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          isWarn ? Icons.warning_amber_rounded : Icons.headphones_rounded,
+                          size: 11,
+                          color: isWarn ? const Color(0xFFF59E0B) : const Color(0xFF06B6D4),
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: isWarn ? const Color(0xFFF59E0B) : const Color(0xFF06B6D4),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
                   );
                 },
               ),

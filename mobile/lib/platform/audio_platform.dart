@@ -63,6 +63,28 @@ class AudioPlatform {
     }
   }
 
+  /// Sets per-sink dB Ear Balance (-24.0..+24.0 dB), symmetric make-up gain (0..3 dB),
+  /// Mono downmix flag, and routeType ('headphones' | 'speaker') on Android.
+  static Future<bool> setEarBalance({
+    required double balanceDb,
+    double makeupDb = 0.0,
+    bool mono = false,
+    String routeType = 'speaker',
+  }) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      final bool? success = await _channel.invokeMethod<bool>('setEarBalance', {
+        'balanceDb': balanceDb.clamp(-24.0, 24.0),
+        'makeupDb': makeupDb.clamp(0.0, 3.0),
+        'mono': mono,
+        'routeType': routeType,
+      });
+      return success ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Queries the actual hardware band count supported by the device equalizer.
   static Future<int> getBandCount() async {
     if (defaultTargetPlatform != TargetPlatform.android) return 5;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'ear_balance_controller.dart';
 import '../../platform/audio_platform.dart';
 import '../storage/settings_manager.dart';
 
@@ -70,12 +71,7 @@ class EqualizerService {
       SettingsManager.virtualizerNotifier.addListener(_virtualizerListener!);
     }
 
-    if (_stereoBalanceListener == null) {
-      _stereoBalanceListener = () {
-        AudioPlatform.setStereoBalance(SettingsManager.stereoBalance);
-      };
-      SettingsManager.stereoBalanceNotifier.addListener(_stereoBalanceListener!);
-    }
+    EarBalanceController.instance.init();
   }
 
   static int? _lastBoundSessionId;
@@ -110,9 +106,7 @@ class EqualizerService {
         isDspActiveNotifier.value = true;
       }
 
-      if (SettingsManager.stereoBalance != 0.0) {
-        await AudioPlatform.setStereoBalance(SettingsManager.stereoBalance);
-      }
+      await EarBalanceController.instance.refreshNow();
 
       final isNeutral = SettingsManager.bassBoost == 0.0 &&
           SettingsManager.virtualizer == 0.0 &&

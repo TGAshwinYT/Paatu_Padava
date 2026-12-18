@@ -8,15 +8,15 @@ import 'package:paatu_padava_mobile/ui/widgets/player/stereo_balance_card.dart';
 void main() {
   group('StereoBalanceCard formatting', () {
     test('formats center, left-favored, and right-favored labels', () {
-      expect(StereoBalanceCard.formatBalanceLabel(0.0), 'Balanced (Center)');
-      expect(StereoBalanceCard.formatBalanceLabel(0.01), 'Balanced (Center)');
+      expect(StereoBalanceCard.formatBalanceLabel(0.0), 'Balanced (0.0 dB)');
+      expect(StereoBalanceCard.formatBalanceLabel(0.1), 'Balanced (0.0 dB)');
       expect(
-        StereoBalanceCard.formatBalanceLabel(-0.5),
-        'Left favored • Right -15.0 dB',
+        StereoBalanceCard.formatBalanceLabel(-8.0),
+        'L +8.0 dB (L 0.0 dB • R -8.0 dB)',
       );
       expect(
-        StereoBalanceCard.formatBalanceLabel(0.5),
-        'Right favored • Left -15.0 dB',
+        StereoBalanceCard.formatBalanceLabel(8.0),
+        'R +8.0 dB (L -8.0 dB • R +0.0 dB)',
       );
     });
   });

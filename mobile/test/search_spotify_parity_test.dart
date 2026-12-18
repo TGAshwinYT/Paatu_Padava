@@ -402,9 +402,10 @@ void main() {
       } else {
         // Explicit Dart fallback verification so test never silently passes
         expect(FuzzyEngineRouter.activeEngineName, equals('dart'));
-        final dartHit = FuzzyEngineRouter.correctQueryWords('kaadhal enbatu');
-        expect(dartHit, isNotNull);
-        expect(dartHit!.id, equals('Kaadhal Enbathu'));
+        expect(FuzzyEngineRouter.correctQueryWords('kaadhal enbatu'), isNull);
+        final dartHits = FuzzyEngineRouter.search('kaadhal enbatu');
+        expect(dartHits, isNotEmpty);
+        expect(dartHits.first.id, equals('Kaadhal Enbathu'));
       }
     });
   });

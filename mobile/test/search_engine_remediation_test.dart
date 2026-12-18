@@ -9,6 +9,8 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Search Engine Remediation Verification Tests', () {
+    tearDown(SearchCache.clear);
+
     test('1. MinHash Shingling: Variable interpolation works and distinct songs yield similarity < 0.15', () {
       final minhash = MinHash();
       final sigA = minhash.computeFromText('Arabic Kuthu Beast Anirudh');

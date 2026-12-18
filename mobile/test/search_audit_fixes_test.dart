@@ -9,6 +9,10 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Search Audit Fixes Verification', () {
+    tearDown(() {
+      SearchCache.clear();
+    });
+
     test('1. "Hindi Medium" preserves "Hindi" as part of the movie title, not stripped', () {
       final intent = SearchService.understandQuery('Hindi Medium');
       // "Hindi" should remain part of the clean query title
@@ -93,10 +97,9 @@ void main() {
       final results = await CatalogDatabase.searchCatalog('Roja Janeman', limit: 1);
       final catalogSong = results.firstOrNull;
 
-      if (catalogSong != null) {
-        // Language should be preserved as 'hindi', not defaulted to 'tamil'
-        expect(catalogSong.language?.toLowerCase(), equals('hindi'));
-      }
+      expect(catalogSong, isNotNull);
+      // Language should be preserved as 'hindi', not defaulted to 'tamil'
+      expect(catalogSong!.language?.toLowerCase(), equals('hindi'));
     });
 
     test('6. filterArtistsByLanguage respects language and does not drop artists without avatar', () {

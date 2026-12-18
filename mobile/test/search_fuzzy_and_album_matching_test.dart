@@ -7,6 +7,8 @@ import 'package:paatu_padava_mobile/data/repositories/song_repository.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  tearDown(SearchCache.clear);
+
   final mersalSong = Song(
     id: 'mersal_neethanae',
     title: 'Neethanae',
@@ -92,6 +94,7 @@ void main() {
       final karkalamVariants = SearchService.generateUniversalPhoneticVariants('karkalam');
       // Must not double word-initial 'k' into junk 'kkarkkalam'
       expect(karkalamVariants, isNot(contains('kkarkkalam')));
+      expect(SearchService.generateUniversalPhoneticVariants(''), isEmpty);
     });
   });
 

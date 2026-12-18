@@ -111,6 +111,7 @@ void main() {
     setUp(() {
       QueueCooldownManager.clear();
     });
+    tearDown(QueueCooldownManager.clear);
 
     test('Maintains up to 75 songs in cooldown and evicts oldest when capacity is exceeded', () {
       expect(QueueCooldownManager.activeCooldownCount, equals(0));
@@ -382,6 +383,7 @@ void main() {
     setUp(() {
       SearchCache.clear();
     });
+    tearDown(SearchCache.clear);
 
     test('Caches and retrieves unified search results instantly', () {
       final testResult = SearchResults(

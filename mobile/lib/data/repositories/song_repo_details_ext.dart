@@ -12,16 +12,22 @@ Future<Map<String, dynamic>?> _getAlbumDetailsImpl({
       final searchAlbs = await SaavnClient.searchAlbums(albumTitle, limit: 15);
       if (searchAlbs.isNotEmpty) {
         final cleanTitle = albumTitle.toLowerCase().trim();
-        final match = searchAlbs.firstWhere(
-          (a) {
-            final t = (a['title'] ?? a['name'] ?? '').toString().toLowerCase().trim();
-            return t == cleanTitle || t.contains(cleanTitle) || cleanTitle.contains(t);
-          },
-          orElse: () => searchAlbs.first,
-        );
-        targetId = match['id']?.toString() ?? '';
-        final matchImg = match['image']?.toString() ?? '';
-        if (matchImg.isNotEmpty) imageUrl = matchImg;
+        Map<String, dynamic>? match;
+        for (final a in searchAlbs) {
+          final t = (a['title'] ?? a['name'] ?? '').toString().toLowerCase().trim();
+          if (t.isEmpty) continue;
+          if (t == cleanTitle ||
+              t.contains(cleanTitle) ||
+              (t.length >= 4 && cleanTitle.contains(t))) {
+            match = a;
+            break;
+          }
+        }
+        if (match != null) {
+          targetId = match['id']?.toString() ?? '';
+          final matchImg = match['image']?.toString() ?? '';
+          if (matchImg.isNotEmpty) imageUrl = matchImg;
+        }
       }
     } catch (e) {
       AppLogger.debug('SongRepository', 'Handled exception: $e');
@@ -56,8 +62,11 @@ Future<Map<String, dynamic>?> _getAlbumDetailsImpl({
     final searchResults = await SaavnClient.search(albumTitle, limit: 20);
     final cleanAlbum = albumTitle.toLowerCase().trim();
     songs = searchResults.where((s) {
-      return s.album.toLowerCase().trim().contains(cleanAlbum) ||
-          cleanAlbum.contains(s.album.toLowerCase().trim());
+      final sAlb = s.album.toLowerCase().trim();
+      if (sAlb.isEmpty) return false;
+      return sAlb == cleanAlbum ||
+          sAlb.contains(cleanAlbum) ||
+          (sAlb.length >= 4 && cleanAlbum.contains(sAlb));
     }).toList();
     if (songs.isEmpty) songs = searchResults;
   }

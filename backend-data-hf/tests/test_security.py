@@ -477,12 +477,17 @@ class TestAuthAndRateLimitHardening(_SecurityTestBase):
         self.assertEqual(live.status_code, 200)
         self.assertEqual(live.json()["status"], "ok")
 
+        import main as main_module
+        main_module._READY_CACHE["payload"] = None
+        main_module._READY_CACHE["ts"] = 0.0
         with patch("main.check_db_connection", AsyncMock(return_value=True)), \
              patch("main.check_redis_connection", AsyncMock(return_value=True)):
             ready_ok = client.get("/api/ready")
             self.assertEqual(ready_ok.status_code, 200)
             self.assertEqual(ready_ok.json()["status"], "ok")
 
+        main_module._READY_CACHE["payload"] = None
+        main_module._READY_CACHE["ts"] = 0.0
         with patch("main.check_db_connection", AsyncMock(return_value=False)), \
              patch("main.check_redis_connection", AsyncMock(return_value=True)):
             ready_down = client.get("/api/ready")
@@ -705,7 +710,7 @@ class TestHelperApiHardening(_SecurityTestBase):
             headers={"x-forwarded-for": "1.1.1.1, 2.2.2.2"},
             client=SimpleNamespace(host="127.0.0.1"),
         )
-        with self.assertLogs("limiter_config", level="INFO") as cm:
+        with self.assertLogs("limiter_config", level="DEBUG") as cm:
             limiter_config.get_client_ip(req)
             limiter_config.get_client_ip(req)
         hop_logs = [m for m in cm.output if "X-Forwarded-For hops: 2" in m]

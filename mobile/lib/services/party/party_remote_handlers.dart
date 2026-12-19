@@ -197,9 +197,12 @@ Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
 
     final nowLocal = DateTime.now().millisecondsSinceEpoch;
     final estimatedHostTimeMs = nowLocal + PartySyncCoordinator.clockOffsetMs;
-    final remainingDelayMs = startAtEpochMs - estimatedHostTimeMs - latencyOffsetMs;
+    final bool hasScheduledStart = startAtEpochMs > 0;
+    final remainingDelayMs = hasScheduledStart
+        ? (startAtEpochMs - estimatedHostTimeMs - latencyOffsetMs)
+        : 0;
 
-    if (remainingDelayMs > 15) {
+    if (hasScheduledStart && remainingDelayMs > 15) {
       PartySyncCoordinator._pendingScheduledPlayTimer?.cancel();
       PartySyncCoordinator._pendingScheduledPlayTimer = Timer(Duration(milliseconds: remainingDelayMs), () {
         if (PartySyncCoordinator.role != PartyRole.joiner) return;
@@ -209,15 +212,17 @@ Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
         PartySyncCoordinator.syncStatusDescription.value = 'In Sync';
       });
     } else {
-      final targetPosMs = ScheduledPlaybackCalculator.calculateExpectedPositionMs(
-        referenceHostEpochMs: refHostEpoch,
-        referenceTrackPositionMs: refHostPos,
-        currentLocalEpochMs: nowLocal,
-        clockOffsetMs: PartySyncCoordinator.clockOffsetMs,
-        bluetoothDelayMs: bluetoothDelayMs,
-        hardwareLatencyMs: hardwareLatencyMs,
-        isPlaying: isHostPlaying,
-      );
+      final targetPosMs = (hasScheduledStart && refHostEpoch > 0)
+          ? ScheduledPlaybackCalculator.calculateExpectedPositionMs(
+              referenceHostEpochMs: refHostEpoch,
+              referenceTrackPositionMs: refHostPos,
+              currentLocalEpochMs: nowLocal,
+              clockOffsetMs: PartySyncCoordinator.clockOffsetMs,
+              bluetoothDelayMs: bluetoothDelayMs,
+              hardwareLatencyMs: hardwareLatencyMs,
+              isPlaying: isHostPlaying,
+            )
+          : positionMs;
 
       if (targetPosMs > 0) {
         await audioHandler.seek(Duration(milliseconds: targetPosMs), isPartyDriven: true);
@@ -250,7 +255,7 @@ Future<void> _handleRemoteSeekImpl(Map<String, dynamic> payload) async {
   PartySyncCoordinator._cancelPendingScheduledOperations();
   final posMs = (payload['positionMs'] as num?)?.toInt() ?? 0;
   final startAtEpochMs = (payload['startAtEpochMs'] as num?)?.toInt();
-  if (startAtEpochMs != null) {
+  if (startAtEpochMs != null && startAtEpochMs > 0) {
     await audioHandler.pause(isPartyDriven: true);
     await audioHandler.seek(Duration(milliseconds: posMs), isPartyDriven: true);
 

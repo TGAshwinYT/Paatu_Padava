@@ -322,8 +322,10 @@ void _handlePeerReadyImpl(Map<String, dynamic> payload) {
     }
     final activeRemotePeerIds = PartySyncCoordinator._knownPeers.values
         .where((p) => !p.isSelf)
-        .map((p) => p.id);
-    final allAcked = activeRemotePeerIds.every(PartySyncCoordinator._ackedPeersForCmd.contains);
+        .map((p) => p.id)
+        .toList();
+    final allAcked = activeRemotePeerIds.isNotEmpty &&
+        activeRemotePeerIds.every(PartySyncCoordinator._ackedPeersForCmd.contains);
     if (allAcked &&
         PartySyncCoordinator._peerReadyCompleter != null &&
         !PartySyncCoordinator._peerReadyCompleter!.isCompleted) {
@@ -347,7 +349,9 @@ bool _shouldProcessEventImpl(String event, Map<String, dynamic> payload) {
   }
 
   final seq = (payload['seq'] as num?)?.toInt();
-  final hasPayload = payload['song'] != null || payload['streamUrl'] != null;
+  final hasPayload = payload['song'] != null ||
+      payload['streamUrl'] != null ||
+      payload['queue'] != null;
 
   final key = '${event}_${payload['seq']}_${payload['startAtEpochMs']}_${payload['positionMs']}_${payload['songId']}_$hasPayload';
   if (PartySyncCoordinator._processedEventKeys.contains(key)) return false;

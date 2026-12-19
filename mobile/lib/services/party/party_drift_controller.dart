@@ -40,6 +40,8 @@ void _prewarmUpcomingTracksImpl(List<dynamic>? rawQueue, {int currentIndex = 0})
 void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
   if (PartySyncCoordinator.role != PartyRole.joiner) return;
   if (PartySyncCoordinator._isSyncLoading) return;
+  if (PartySyncCoordinator._pendingScheduledPlayTimer?.isActive == true) return;
+  if (PartySyncCoordinator._pendingPrepareCmdId != null) return;
 
   final nowMs = DateTime.now().millisecondsSinceEpoch;
   if (nowMs - _lastScheduledPlayActualEpochMs < 2500) return;

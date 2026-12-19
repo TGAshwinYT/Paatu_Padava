@@ -249,6 +249,25 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
         }
       } catch (_) {}
     }
+
+    // YouTube c=IOS adaptiveFormats reject open-ended Range: bytes=0- with HTTP 403,
+    // while serving bounded 512 KB ?range=start-end chunks with HTTP 200.
+    final isIosChunkedGoogleVideo = isGoogleVideo &&
+        !streamUrl.contains('.m3u8') &&
+        !streamUrl.contains('hls_variant') &&
+        (uri?.queryParameters['c']?.toUpperCase() == 'IOS') &&
+        (int.tryParse(uri?.queryParameters['clen'] ?? '') ?? 0) > 0;
+    if (isIosChunkedGoogleVideo) {
+      try {
+        final proxiedUrl = await YouTubeChunkProxy.instance.registerStream(streamUrl);
+        return AudioSource.uri(
+          Uri.parse(proxiedUrl),
+          tag: song.toMediaItem(),
+        );
+      } catch (e) {
+        AppLogger.debug('AudioQueueHandler', 'YouTubeChunkProxy fallback to direct URI: $e');
+      }
+    }
     return AudioSource.uri(
       Uri.parse(streamUrl),
       headers: headers,

@@ -40,10 +40,69 @@ public class EarBalanceAudioProcessorTest {
         assertEquals(Math.pow(10.0, 3.0 / 20.0), withMakeup[1], 1e-5);
     }
 
-    @Test(expected = UnhandledAudioFormatException.class)
-    public void configure_rejectsUnsupportedEncoding() throws Exception {
+    @Test
+    public void configure_returnsNotSetForUnsupportedEncoding() throws Exception {
         EarBalanceAudioProcessor proc = new EarBalanceAudioProcessor();
-        proc.configure(new AudioFormat(44100, 2, C.ENCODING_PCM_8BIT));
+        AudioFormat out = proc.configure(new AudioFormat(44100, 2, C.ENCODING_PCM_8BIT));
+        assertEquals(AudioFormat.NOT_SET, out);
+    }
+
+    @Test
+    public void neutralBypass_isBitExactWithoutLimiting() throws Exception {
+        EarBalanceState.setStateForTest(0.0f, 0.0f, false, "headphones");
+        EarBalanceAudioProcessor proc = new EarBalanceAudioProcessor();
+        proc.configure(new AudioFormat(48000, 2, C.ENCODING_PCM_16BIT));
+        proc.flush();
+
+        int frames = 256;
+        ByteBuffer in = ByteBuffer.allocateDirect(frames * 4).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < frames; i++) {
+            in.putShort((short) 32767);
+            in.putShort((short) -32768);
+        }
+        in.flip();
+        proc.queueInput(in);
+        ByteBuffer out = proc.getOutput();
+        assertEquals(frames * 4, out.remaining());
+        assertEquals((short) 32767, out.getShort());
+        assertEquals((short) -32768, out.getShort());
+    }
+
+    @Test
+    public void speakerRoute_enforcesNeutralBypassNatively() {
+        EarBalanceState.setStateForTest(12.0f, 3.0f, true, "speaker");
+        EarBalanceState.Snapshot snap = EarBalanceState.getSnapshot();
+        assertTrue(snap.isNeutral);
+        assertFalse(snap.mono);
+        assertEquals(1.0f, snap.leftGain, 1e-6);
+        assertEquals(1.0f, snap.rightGain, 1e-6);
+    }
+
+    @Test
+    public void monoSource_upmixesToStereoAndAttenuatesOnlyLouderEar() throws Exception {
+        EarBalanceState.setStateForTest(6.0f, 0.0f, false, "headphones");
+        EarBalanceAudioProcessor proc = new EarBalanceAudioProcessor();
+        AudioFormat outFmt = proc.configure(new AudioFormat(48000, 1, C.ENCODING_PCM_16BIT));
+        assertEquals(2, outFmt.channelCount);
+        proc.flush();
+
+        int frames = 2000;
+        ByteBuffer in = ByteBuffer.allocateDirect(frames * 2).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < frames; i++) {
+            in.putShort((short) 16000);
+        }
+        in.flip();
+        proc.queueInput(in);
+        proc.queueEndOfStream();
+        ByteBuffer out = proc.getOutput();
+        int lastL = 0;
+        int lastR = 0;
+        while (out.remaining() >= 4) {
+            lastL = out.getShort();
+            lastR = out.getShort();
+        }
+        assertTrue("Expected right ear louder than left ear: L=" + lastL + " R=" + lastR, lastR > lastL);
+        assertTrue("Expected right ear unattenuated near 16000: R=" + lastR, Math.abs(lastR - 16000) < 100);
     }
 
     @Test

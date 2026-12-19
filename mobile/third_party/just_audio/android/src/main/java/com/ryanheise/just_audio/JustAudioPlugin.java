@@ -17,6 +17,7 @@ import io.flutter.plugin.common.MethodChannel.Result;
 public class JustAudioPlugin implements FlutterPlugin {
     private MethodChannel channel;
     private MainMethodCallHandler methodCallHandler;
+    private EngineLifecycleListener lifecycleListener;
 
     @Override
     public void onAttachedToEngine(@NonNull FlutterPluginBinding binding) {
@@ -30,23 +31,37 @@ public class JustAudioPlugin implements FlutterPlugin {
         SyncPlatformBridge.register(applicationContext, messenger);
         @SuppressWarnings("deprecation")
         FlutterEngine engine = binding.getFlutterEngine();
-        engine.addEngineLifecycleListener(new EngineLifecycleListener() {
+        lifecycleListener = new EngineLifecycleListener() {
             @Override
             public void onPreEngineRestart() {
-                methodCallHandler.dispose();
+                if (methodCallHandler != null) {
+                    methodCallHandler.dispose();
+                }
             }
 
             @Override
             public void onEngineWillDestroy() {
             }
-        });
+        };
+        engine.addEngineLifecycleListener(lifecycleListener);
     }
 
     @Override
     public void onDetachedFromEngine(@NonNull FlutterPluginBinding binding) {
-        methodCallHandler.dispose();
-        methodCallHandler = null;
-
-        channel.setMethodCallHandler(null);
+        if (lifecycleListener != null) {
+            @SuppressWarnings("deprecation")
+            FlutterEngine engine = binding.getFlutterEngine();
+            engine.removeEngineLifecycleListener(lifecycleListener);
+            lifecycleListener = null;
+        }
+        SyncPlatformBridge.unregister();
+        if (methodCallHandler != null) {
+            methodCallHandler.dispose();
+            methodCallHandler = null;
+        }
+        if (channel != null) {
+            channel.setMethodCallHandler(null);
+            channel = null;
+        }
     }
 }

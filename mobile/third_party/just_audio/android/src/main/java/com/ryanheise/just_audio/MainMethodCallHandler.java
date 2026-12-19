@@ -30,7 +30,7 @@ public class MainMethodCallHandler implements MethodCallHandler {
         case "init": {
             String id = call.argument("id");
             if (players.containsKey(id)) {
-                result.error("Platform player " + id + " already exists", null, null);
+                result.error("PLAYER_ALREADY_EXISTS", "Platform player " + id + " already exists", null);
                 break;
             }
             List<Object> rawAudioEffects = call.argument("androidAudioEffects");

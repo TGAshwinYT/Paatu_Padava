@@ -5,7 +5,7 @@ import io.flutter.plugin.common.EventChannel;
 import io.flutter.plugin.common.EventChannel.EventSink;
 
 public class BetterEventChannel implements EventSink {
-    private EventSink eventSink;
+    private volatile EventSink eventSink;
 
 	public BetterEventChannel(final BinaryMessenger messenger, final String id) {
         EventChannel eventChannel = new EventChannel(messenger, id);

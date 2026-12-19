@@ -12,7 +12,11 @@ import java.nio.ByteBuffer;
  * Processing order per stereo frame:
  *   1. Mono Downmix (if enabled): m = 0.5 * (L + R); L = m; R = m
  *   2. L/R Balance Attenuation + Symmetric Make-Up Gain (20 ms linear ramp)
- *   3. 3 ms Look-Ahead Peak Limiter (-1.0 dBFS ceiling)
+ *   3. 3 ms Look-Ahead Peak Limiter (-1.0 dBFS ceiling, O(1) monotonic deque)
+ *
+ * Mono input is up-mixed to 2-channel stereo output so favoring Right/Left
+ * correctly attenuates only the opposite ear. Unsupported formats return
+ * {@link AudioFormat#NOT_SET} instead of throwing.
  */
 public class EarBalanceAudioProcessor extends BaseAudioProcessor {
     // -1.0 dBFS = 10^(-1 / 20)
@@ -22,7 +26,7 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
     private static final float RELEASE_TIME_SECONDS = 0.050f;
 
     private int sampleRate = 44100;
-    private int channelCount = 2;
+    private int inputChannelCount = 2;
     private int encoding = C.ENCODING_INVALID;
 
     private float currentLeftGain = 1.0f;
@@ -51,18 +55,17 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
     private float releaseCoeff = 0.001f;
 
     @Override
-    protected AudioFormat onConfigure(AudioFormat inputAudioFormat)
-            throws UnhandledAudioFormatException {
+    protected AudioFormat onConfigure(AudioFormat inputAudioFormat) {
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT
                 && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
-            throw new UnhandledAudioFormatException(inputAudioFormat);
+            return AudioFormat.NOT_SET;
         }
         if (inputAudioFormat.channelCount != 1 && inputAudioFormat.channelCount != 2) {
-            throw new UnhandledAudioFormatException(inputAudioFormat);
+            return AudioFormat.NOT_SET;
         }
 
         sampleRate = inputAudioFormat.sampleRate > 0 ? inputAudioFormat.sampleRate : 44100;
-        channelCount = inputAudioFormat.channelCount;
+        inputChannelCount = inputAudioFormat.channelCount;
         encoding = inputAudioFormat.encoding;
 
         int rampFrames = Math.max(1, Math.round(sampleRate * RAMP_TIME_SECONDS));
@@ -84,15 +87,16 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         limiterGain = 1.0f;
 
         if (!gainsInitialized) {
-            float[] initial = EarBalanceState.computeChannelGains(
-                    EarBalanceState.getTargetBalanceDb(),
-                    EarBalanceState.getTargetMakeupDb());
-            currentLeftGain = initial[0];
-            currentRightGain = initial[1];
+            EarBalanceState.Snapshot snap = EarBalanceState.getSnapshot();
+            currentLeftGain = snap.leftGain;
+            currentRightGain = snap.rightGain;
             gainsInitialized = true;
         }
 
-        return inputAudioFormat;
+        // Always output stereo so mono sources can be balanced per ear.
+        return (inputChannelCount == 2)
+                ? inputAudioFormat
+                : new AudioFormat(sampleRate, 2, encoding);
     }
 
     @Override
@@ -106,38 +110,48 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         if (remaining == 0) return;
 
         int bytesPerSample = (encoding == C.ENCODING_PCM_FLOAT) ? 4 : 2;
-        int frameBytes = bytesPerSample * channelCount;
-        int inputFrames = remaining / frameBytes;
+        int inFrameBytes = bytesPerSample * inputChannelCount;
+        int outFrameBytes = bytesPerSample * 2;
+        int inputFrames = remaining / inFrameBytes;
         if (inputFrames <= 0) return;
 
-        float[] targetGains = EarBalanceState.computeChannelGains(
-                EarBalanceState.getTargetBalanceDb(),
-                EarBalanceState.getTargetMakeupDb());
-        float targetL = targetGains[0];
-        float targetR = targetGains[1];
-        boolean mono = EarBalanceState.isMonoEnabled();
+        EarBalanceState.Snapshot snap = EarBalanceState.getSnapshot();
+        float targetL = snap.leftGain;
+        float targetR = snap.rightGain;
+        boolean mono = snap.mono;
 
-        boolean isNeutral = !mono
-                && Math.abs(targetL - 1.0f) < 1e-4f
-                && Math.abs(targetR - 1.0f) < 1e-4f
+        boolean isNeutral = snap.isNeutral
                 && Math.abs(currentLeftGain - 1.0f) < 1e-4f
                 && Math.abs(currentRightGain - 1.0f) < 1e-4f;
 
         if (isNeutral && ringCount == 0) {
-            // Zero-overhead pass-through when Ear Balance & Mono are inactive
-            ByteBuffer out = replaceOutputBuffer(remaining);
-            out.put(inputBuffer);
+            if (inputChannelCount == 2) {
+                // Bit-exact zero-overhead pass-through when neutral
+                ByteBuffer out = replaceOutputBuffer(remaining);
+                out.put(inputBuffer);
+                out.flip();
+                return;
+            }
+            // Bit-exact mono -> stereo duplicate without conversion or limiting
+            ByteBuffer out = replaceOutputBuffer(inputFrames * outFrameBytes);
+            copyMonoToStereo(inputBuffer, out, inputFrames);
             out.flip();
             return;
         }
 
-        // Worst-case output bytes = remaining input + any queued ringCount (if draining to neutral)
-        ByteBuffer out = replaceOutputBuffer(remaining + ringCount * frameBytes);
+        int outCapacity = (inputChannelCount == 2)
+                ? (remaining + ringCount * outFrameBytes)
+                : ((inputFrames + ringCount) * outFrameBytes);
+        ByteBuffer out = replaceOutputBuffer(outCapacity);
 
         if (isNeutral) {
-            // Drain remaining look-ahead frames once, then pass through the rest directly
+            // Drain remaining look-ahead frames once, then pass through bit-exactly
             drainRing(out);
-            out.put(inputBuffer);
+            if (inputChannelCount == 2) {
+                out.put(inputBuffer);
+            } else {
+                copyMonoToStereo(inputBuffer, out, inputFrames);
+            }
             out.flip();
             return;
         }
@@ -147,14 +161,14 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
             float inR;
             if (encoding == C.ENCODING_PCM_FLOAT) {
                 inL = inputBuffer.getFloat();
-                inR = (channelCount == 2) ? inputBuffer.getFloat() : inL;
+                inR = (inputChannelCount == 2) ? inputBuffer.getFloat() : inL;
             } else {
                 inL = inputBuffer.getShort() / 32768.0f;
-                inR = (channelCount == 2) ? (inputBuffer.getShort() / 32768.0f) : inL;
+                inR = (inputChannelCount == 2) ? (inputBuffer.getShort() / 32768.0f) : inL;
             }
 
             // 1. Mono downmix (if enabled)
-            if (mono && channelCount == 2) {
+            if (mono && inputChannelCount == 2) {
                 float mid = 0.5f * (inL + inR);
                 inL = mid;
                 inR = mid;
@@ -192,12 +206,28 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         out.flip();
     }
 
+    private void copyMonoToStereo(ByteBuffer inputBuffer, ByteBuffer out, int inputFrames) {
+        if (encoding == C.ENCODING_PCM_FLOAT) {
+            for (int i = 0; i < inputFrames; i++) {
+                float s = inputBuffer.getFloat();
+                out.putFloat(s);
+                out.putFloat(s);
+            }
+        } else {
+            for (int i = 0; i < inputFrames; i++) {
+                short s = inputBuffer.getShort();
+                out.putShort(s);
+                out.putShort(s);
+            }
+        }
+    }
+
     @Override
     protected void onQueueEndOfStream() {
         if (ringCount <= 0) return;
         int bytesPerSample = (encoding == C.ENCODING_PCM_FLOAT) ? 4 : 2;
-        int frameBytes = bytesPerSample * channelCount;
-        ByteBuffer out = replaceOutputBuffer(ringCount * frameBytes);
+        int outFrameBytes = bytesPerSample * 2;
+        ByteBuffer out = replaceOutputBuffer(ringCount * outFrameBytes);
         drainRing(out);
         out.flip();
     }
@@ -223,11 +253,9 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         peakTail = 0;
         peakSize = 0;
         limiterGain = 1.0f;
-        float[] targetGains = EarBalanceState.computeChannelGains(
-                EarBalanceState.getTargetBalanceDb(),
-                EarBalanceState.getTargetMakeupDb());
-        currentLeftGain = targetGains[0];
-        currentRightGain = targetGains[1];
+        EarBalanceState.Snapshot snap = EarBalanceState.getSnapshot();
+        currentLeftGain = snap.leftGain;
+        currentRightGain = snap.rightGain;
     }
 
     @Override
@@ -276,11 +304,18 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         float neededGain = (lookAheadPeak > LIMITER_CEILING)
                 ? (LIMITER_CEILING / lookAheadPeak)
                 : 1.0f;
+        float delayedNeededGain = (delayedPeak > LIMITER_CEILING)
+                ? (LIMITER_CEILING / delayedPeak)
+                : 1.0f;
+
         if (neededGain < limiterGain) {
-            // Fast attack over look-ahead window
+            // Smooth attack over look-ahead window, guaranteed to catch the delayed sample's peak
             limiterGain += (neededGain - limiterGain) / Math.max(1, ringCapacity);
         } else {
             limiterGain += (neededGain - limiterGain) * releaseCoeff;
+        }
+        if (limiterGain > delayedNeededGain) {
+            limiterGain = delayedNeededGain;
         }
 
         float outL = clampSample(delayedL * limiterGain);
@@ -288,10 +323,10 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
 
         if (encoding == C.ENCODING_PCM_FLOAT) {
             out.putFloat(outL);
-            if (channelCount == 2) out.putFloat(outR);
+            out.putFloat(outR);
         } else {
             out.putShort(floatToPcm16(outL));
-            if (channelCount == 2) out.putShort(floatToPcm16(outR));
+            out.putShort(floatToPcm16(outR));
         }
     }
 

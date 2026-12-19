@@ -80,20 +80,23 @@ public class SyncPlatformBridge implements MethodCallHandler {
                     WifiManager wifiManager = (WifiManager) context.getSystemService(Context.WIFI_SERVICE);
                     if (wifiManager != null) {
                         if (multicastLock == null) {
-                            multicastLock = wifiManager.createMulticastLock("paatupadava_multicast");
-                            multicastLock.setReferenceCounted(true);
-                            multicastLock.acquire();
+                            WifiManager.MulticastLock mLock = wifiManager.createMulticastLock("paatupadava_multicast");
+                            mLock.setReferenceCounted(true);
+                            mLock.acquire();
+                            multicastLock = mLock;
                         }
                         if (wifiLock == null) {
+                            WifiManager.WifiLock wLock;
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                wifiLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "paatupadava_wifi");
+                                wLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "paatupadava_wifi");
                             } else {
                                 @SuppressWarnings("deprecation")
                                 WifiManager.WifiLock legacyLock = wifiManager.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "paatupadava_wifi");
-                                wifiLock = legacyLock;
+                                wLock = legacyLock;
                             }
-                            wifiLock.setReferenceCounted(true);
-                            wifiLock.acquire();
+                            wLock.setReferenceCounted(true);
+                            wLock.acquire();
+                            wifiLock = wLock;
                         }
                     }
                     result.success(true);
@@ -121,18 +124,30 @@ public class SyncPlatformBridge implements MethodCallHandler {
             case "getWifiBroadcastAddress": {
                 try {
                     String broadcastAddress = null;
+                    String fallbackBroadcast = null;
                     Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
                     while (interfaces != null && interfaces.hasMoreElements()) {
                         NetworkInterface iface = interfaces.nextElement();
                         if (iface.isLoopback() || !iface.isUp()) continue;
+                        String name = iface.getName() != null ? iface.getName().toLowerCase() : "";
+                        boolean isVpn = name.startsWith("tun") || name.startsWith("tap") || name.startsWith("ppp");
+                        if (isVpn) continue;
+                        boolean isWifi = name.startsWith("wlan") || name.startsWith("wifi");
                         for (InterfaceAddress addr : iface.getInterfaceAddresses()) {
                             InetAddress bcast = addr.getBroadcast();
                             if (bcast != null && bcast instanceof Inet4Address && !bcast.isLoopbackAddress()) {
-                                broadcastAddress = bcast.getHostAddress();
-                                break;
+                                if (isWifi) {
+                                    broadcastAddress = bcast.getHostAddress();
+                                    break;
+                                } else if (fallbackBroadcast == null) {
+                                    fallbackBroadcast = bcast.getHostAddress();
+                                }
                             }
                         }
                         if (broadcastAddress != null) break;
+                    }
+                    if (broadcastAddress == null) {
+                        broadcastAddress = fallbackBroadcast;
                     }
 
                     if (broadcastAddress == null) {

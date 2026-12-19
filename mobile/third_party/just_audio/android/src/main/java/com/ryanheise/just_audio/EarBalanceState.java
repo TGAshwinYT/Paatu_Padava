@@ -25,13 +25,54 @@ public final class EarBalanceState {
     public static final float MAX_BALANCE_DB = 24.0f;
     public static final float MAX_MAKEUP_DB = 3.0f;
 
+    /** Immutable snapshot read atomically by audio threads with zero allocation. */
+    public static final class Snapshot {
+        public final float leftGain;
+        public final float rightGain;
+        public final boolean mono;
+        public final boolean isNeutral;
+        public final String routeType;
+        public final float balanceDb;
+        public final float makeupDb;
+
+        Snapshot(float leftGain, float rightGain, boolean mono, String routeType, float balanceDb, float makeupDb) {
+            this.leftGain = leftGain;
+            this.rightGain = rightGain;
+            this.mono = mono;
+            this.isNeutral = !mono
+                    && Math.abs(leftGain - 1.0f) < 1e-4f
+                    && Math.abs(rightGain - 1.0f) < 1e-4f;
+            this.routeType = routeType;
+            this.balanceDb = balanceDb;
+            this.makeupDb = makeupDb;
+        }
+    }
+
+    private static final Snapshot NEUTRAL_SPEAKER_SNAPSHOT =
+            new Snapshot(1.0f, 1.0f, false, "speaker", 0.0f, 0.0f);
+
     private static volatile float targetBalanceDb = 0.0f;
     private static volatile float targetMakeupDb = 0.0f;
     private static volatile boolean monoEnabled = false;
     private static volatile String activeRouteType = "speaker";
+    private static volatile Snapshot currentSnapshot = NEUTRAL_SPEAKER_SNAPSHOT;
     private static volatile boolean initialized = false;
 
     private EarBalanceState() {}
+
+    private static Snapshot buildSnapshot(float balanceDb, float makeupDb, boolean mono, String routeType) {
+        String safeRoute = (routeType == null || routeType.isEmpty()) ? "speaker" : routeType;
+        boolean isHeadphones = "headphones".equals(safeRoute);
+        if (!isHeadphones) {
+            return NEUTRAL_SPEAKER_SNAPSHOT;
+        }
+        float[] gains = computeChannelGains(balanceDb, makeupDb);
+        return new Snapshot(gains[0], gains[1], mono, safeRoute, balanceDb, makeupDb);
+    }
+
+    public static Snapshot getSnapshot() {
+        return currentSnapshot;
+    }
 
     /**
      * Initializes state from SharedPreferences on cold start (notification / BT button / Android Auto),
@@ -53,15 +94,20 @@ public final class EarBalanceState {
                 targetMakeupDb = savedMakeup;
                 monoEnabled = savedMono;
                 activeRouteType = savedRoute;
+                currentSnapshot = buildSnapshot(savedBalance, savedMakeup, savedMono, savedRoute);
             } else {
                 targetBalanceDb = 0.0f;
                 targetMakeupDb = 0.0f;
-                monoEnabled = savedMono;
+                monoEnabled = false;
                 activeRouteType = "speaker";
+                currentSnapshot = NEUTRAL_SPEAKER_SNAPSHOT;
             }
         } catch (Throwable ignored) {
             targetBalanceDb = 0.0f;
             targetMakeupDb = 0.0f;
+            monoEnabled = false;
+            activeRouteType = "speaker";
+            currentSnapshot = NEUTRAL_SPEAKER_SNAPSHOT;
         }
     }
 
@@ -83,6 +129,7 @@ public final class EarBalanceState {
         targetMakeupDb = clampedMakeup;
         monoEnabled = mono;
         activeRouteType = safeRoute;
+        currentSnapshot = buildSnapshot(clampedBal, clampedMakeup, mono, safeRoute);
         initialized = true;
 
         if (context != null) {
@@ -101,9 +148,19 @@ public final class EarBalanceState {
 
     /** Pure in-memory setter for JVM unit tests (no Android Context required). */
     public static void setStateForTest(float balanceDb, float makeupDb, boolean mono) {
-        targetBalanceDb = clampBalanceDb(balanceDb);
-        targetMakeupDb = clampMakeupDb(makeupDb);
+        setStateForTest(balanceDb, makeupDb, mono, "headphones");
+    }
+
+    /** Pure in-memory setter with explicit route type for JVM unit tests. */
+    public static void setStateForTest(float balanceDb, float makeupDb, boolean mono, String routeType) {
+        float clampedBal = clampBalanceDb(balanceDb);
+        float clampedMakeup = clampMakeupDb(makeupDb);
+        String safeRoute = (routeType == null || routeType.isEmpty()) ? "speaker" : routeType;
+        targetBalanceDb = clampedBal;
+        targetMakeupDb = clampedMakeup;
         monoEnabled = mono;
+        activeRouteType = safeRoute;
+        currentSnapshot = buildSnapshot(clampedBal, clampedMakeup, mono, safeRoute);
         initialized = true;
     }
 
@@ -112,6 +169,7 @@ public final class EarBalanceState {
         targetMakeupDb = 0.0f;
         monoEnabled = false;
         activeRouteType = "speaker";
+        currentSnapshot = NEUTRAL_SPEAKER_SNAPSHOT;
         initialized = false;
     }
 

@@ -812,7 +812,15 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
             };
             builder.setRenderersFactory(renderersFactory);
 
-            player = builder.build();
+            try {
+                player = builder.build();
+            } catch (RuntimeException e) {
+                if (useSharedDsp) {
+                    KaraokeDsp.getInstance().releaseDsp(this);
+                    attachedKaraokeDsp = false;
+                }
+                throw e;
+            }
             // The latest ExoPlayer enables offload scheduling by default but
             // it doesn't support gapless playback below SDK level 33 or speec
             // changing. To maintain backwards compatibility within just_audio,

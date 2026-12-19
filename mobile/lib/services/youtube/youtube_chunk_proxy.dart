@@ -134,25 +134,25 @@ class YouTubeChunkProxy {
     final (start, end, isPartial) = parseRangeHeader(rangeHeader, total);
     final responseLength = (end - start) + 1;
 
-    request.response.statusCode =
-        isPartial ? HttpStatus.partialContent : HttpStatus.ok;
-    request.response.headers.set(HttpHeaders.contentTypeHeader, entry.contentType);
-    request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
-    request.response.headers.set(HttpHeaders.contentLengthHeader, responseLength);
-    if (isPartial) {
-      request.response.headers.set(
-        HttpHeaders.contentRangeHeader,
-        'bytes $start-$end/$total',
-      );
-    }
-
     if (request.method == 'HEAD') {
+      request.response.statusCode =
+          isPartial ? HttpStatus.partialContent : HttpStatus.ok;
+      request.response.headers.set(HttpHeaders.contentTypeHeader, entry.contentType);
+      request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+      request.response.headers.set(HttpHeaders.contentLengthHeader, responseLength);
+      if (isPartial) {
+        request.response.headers.set(
+          HttpHeaders.contentRangeHeader,
+          'bytes $start-$end/$total',
+        );
+      }
       await request.response.close();
       return;
     }
 
     final headers = YouTubeHeaderUtils.headersForUrl(entry.remoteUrl);
     int offset = start;
+    bool headersSent = false;
     try {
       while (offset <= end) {
         final chunkEnd = (offset + chunkSizeBytes - 1) <= end
@@ -168,7 +168,35 @@ class YouTubeChunkProxy {
             'YouTubeChunkProxy',
             'Chunk HTTP ${streamed.statusCode} for range $offset-$chunkEnd',
           );
+          try {
+            await streamed.stream.drain<void>();
+          } catch (_) {}
+          if (!headersSent) {
+            final status = (streamed.statusCode == HttpStatus.forbidden ||
+                    streamed.statusCode == HttpStatus.notFound ||
+                    streamed.statusCode == HttpStatus.gone)
+                ? streamed.statusCode
+                : HttpStatus.badGateway;
+            request.response.statusCode = status;
+            request.response.headers.set(HttpHeaders.contentLengthHeader, 0);
+          }
           break;
+        }
+        if (!headersSent) {
+          request.response.statusCode =
+              isPartial ? HttpStatus.partialContent : HttpStatus.ok;
+          request.response.headers
+              .set(HttpHeaders.contentTypeHeader, entry.contentType);
+          request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+          request.response.headers
+              .set(HttpHeaders.contentLengthHeader, responseLength);
+          if (isPartial) {
+            request.response.headers.set(
+              HttpHeaders.contentRangeHeader,
+              'bytes $start-$end/$total',
+            );
+          }
+          headersSent = true;
         }
         await for (final bytes in streamed.stream) {
           request.response.add(bytes);
@@ -178,6 +206,12 @@ class YouTubeChunkProxy {
       }
     } catch (e) {
       AppLogger.debug('YouTubeChunkProxy', 'Stream ended/aborted at $offset: $e');
+      if (!headersSent) {
+        try {
+          request.response.statusCode = HttpStatus.badGateway;
+          request.response.headers.set(HttpHeaders.contentLengthHeader, 0);
+        } catch (_) {}
+      }
     } finally {
       try {
         await request.response.close();

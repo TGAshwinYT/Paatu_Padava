@@ -36,7 +36,15 @@ This major release delivers **Stereo L/R Earbud Balance & Bluetooth Audio Harden
 * **Persistent Next-Song Preferences**:
   * New `NextSongPreferencesCard` in **Audio Quality & Streaming** settings for **Same-Language Lock**, **Next Song Mode** (`Mix`, `Composer`, `Familiar`, `Discover`), and **AI Matching Engine** (`Unified Smart Radio`, `Spotify Style`, `YT Music Style`, `Markov-Cosine`).
 
-#### 💾 Offline & Architecture Improvements
+#### 💾 Offline, Desktop & Core Engine Improvements
+* **Windows Desktop Shell & SMTC**:
+  * Adaptive 4-tier `DesktopShell` with frameless `DesktopTitleBar`, global keyboard shortcuts, SMTC hardware media keys, system tray integration, and `PaatuPadava.exe` release packaging.
+* **Rust FFI Search & Karaoke DSP (`rust_core`)**:
+  * Native `flutter_rust_bridge` 2.13 `Trigram` / `SymSpell` fuzzy search with pulli-safe Tamil text normalization and Mutex-guarded PCM16 karaoke DSP.
+* **YouTube Loopback Range Proxy & Playback Recovery**:
+  * Added a loopback 512KB chunked Range proxy for `c=IOS` HTTP 403 bypass, single-owner `PlaybackErrorRecovery`, stale stream mapping tombstoning, and verified alternate YouTube upload fallback.
+* **Headphone-Scoped Ear Balancer & PartySync Hardening**:
+  * Added per-device headphone-scoped Ear Balancer (Android `EarBalanceAudioProcessor`, iOS `AVAudioSessionPortUSBAudio` tap, desktop pan helper) and PartySync `sessionEpoch` fencing with exponential reconnect backoff.
 * **Download Deduplication & Cleanup**:
   * Deduplicates re-imported tracks and adds optional playlist download cleanup.
 * **Modular Codebase**:

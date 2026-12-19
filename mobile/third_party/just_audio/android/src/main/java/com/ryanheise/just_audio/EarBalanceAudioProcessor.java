@@ -56,6 +56,7 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
 
     @Override
     protected AudioFormat onConfigure(AudioFormat inputAudioFormat) {
+        encoding = C.ENCODING_INVALID;
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT
                 && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) {
             return AudioFormat.NOT_SET;
@@ -97,11 +98,6 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         return (inputChannelCount == 2)
                 ? inputAudioFormat
                 : new AudioFormat(sampleRate, 2, encoding);
-    }
-
-    @Override
-    public boolean isActive() {
-        return encoding == C.ENCODING_PCM_16BIT || encoding == C.ENCODING_PCM_FLOAT;
     }
 
     @Override
@@ -283,13 +279,22 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
         peakSize++;
     }
 
+    private long lastLookAheadPeakSeq = 0L;
+
     private float queryLookAheadPeak(long minValidSeq, float delayedPeak) {
         int cap = peakSeq.length;
         while (peakSize > 0 && peakSeq[peakHead] < minValidSeq) {
             peakHead = (peakHead + 1) % cap;
             peakSize--;
         }
-        float peak = (peakSize > 0) ? Math.max(delayedPeak, peakVal[peakHead]) : delayedPeak;
+        float peak;
+        if (peakSize > 0 && peakVal[peakHead] > delayedPeak) {
+            peak = peakVal[peakHead];
+            lastLookAheadPeakSeq = peakSeq[peakHead];
+        } else {
+            peak = delayedPeak;
+            lastLookAheadPeakSeq = minValidSeq;
+        }
         if (peakSize > 0 && peakSeq[peakHead] == minValidSeq) {
             peakHead = (peakHead + 1) % cap;
             peakSize--;
@@ -309,8 +314,9 @@ public class EarBalanceAudioProcessor extends BaseAudioProcessor {
                 : 1.0f;
 
         if (neededGain < limiterGain) {
-            // Smooth attack over look-ahead window, guaranteed to catch the delayed sample's peak
-            limiterGain += (neededGain - limiterGain) / Math.max(1, ringCapacity);
+            // Linear attack over remaining frames until the look-ahead peak reaches the read pointer
+            long framesUntilPeak = Math.max(1L, lastLookAheadPeakSeq - readSeq);
+            limiterGain += (neededGain - limiterGain) / framesUntilPeak;
         } else {
             limiterGain += (neededGain - limiterGain) * releaseCoeff;
         }

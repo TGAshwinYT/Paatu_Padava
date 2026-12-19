@@ -47,5 +47,32 @@ void main() {
         client.close();
       }
     });
+
+    test('GET returns upstream HTTP 403 instead of 200/206 with 0 bytes on first-chunk failure', () async {
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        req.response.statusCode = HttpStatus.forbidden;
+        await req.response.close();
+      });
+
+      try {
+        final remote =
+            'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=IOS&clen=2332383';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(remote);
+
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-');
+          final res = await req.close();
+          expect(res.statusCode, equals(HttpStatus.forbidden));
+          expect(res.contentLength, equals(0));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
   });
 }

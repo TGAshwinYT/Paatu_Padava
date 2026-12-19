@@ -7,18 +7,16 @@ sdk: docker
 pinned: false
 ---
 
-# 🎵 Paatu Padava (பாட்டு பாடவா) — v2.5.0+7
+# 🎵 Paatu Padava (பாட்டு பாடவா) — v3.0.0+8
 
 [![Flutter](https://img.shields.io/badge/Flutter-v3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Rust](https://img.shields.io/badge/Rust-FFI-DEA584?logo=rust&logoColor=black)](https://www.rust-lang.org)
 [![Android](https://img.shields.io/badge/Android-SDK_36-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.13-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-v19_TypeScript-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_Cloud_DB-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 [![Privacy: 100% Offline & Open-Source](https://img.shields.io/badge/Privacy-100%25%20Open--Source%20%7C%20No%20Tracking-blue.svg)](#-security--privacy)
 [![CI Pipeline](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/ci.yml/badge.svg)](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/ci.yml)
-[![Build Release (Android & iOS)](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/build-apk.yml/badge.svg)](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/build-apk.yml)
-[![Build iOS Test](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/build-ios-test.yml/badge.svg)](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/build-ios-test.yml)
-[![Tests: 100% Green](https://img.shields.io/badge/Tests-580%20Flutter%20%7C%2038%20Backend%20Passing-brightgreen.svg)](#-engineering-metrics)
+[![Build Release (Android, iOS & Windows)](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/build-apk.yml/badge.svg)](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/build-apk.yml)
 
 > **Your Infinite Music Universe** — Studio-quality 320kbps audio streaming, 4-Tier Bulletproof Zero-Skip Spotify Playlist Importer (bounded 5-worker active queue `Queue<int>`, 5.0s per-track ceiling, master playlist concurrency watchdog, official record label recognition & dynamic track synthesizer), Self-Healing Offline Cover Art & Dual-Retention Storage (remote CDN URL preservation in `MediaItem` extras, Hive catalog repair, 87% raster GPU memory reduction via physical pixel clamping `memCacheWidth`), Bloomee & Spotify-Inspired 4-Tier Cognitive Home Screen (persistent 2x3 Quick Access Grid with zero-disappearance guarantee, responsive Top Hits hero card with tucked controls, decades shelf headroom, artist spotlight & mood carousels), Multi-Provider Playlists in Search (JioSaavn editorial & user playlists, YouTube Music community playlists, on-the-fly "Movie - All Songs" collections, `TrackQualityFilter` stream protection), Sub-Millisecond LAN Multi-Speaker Synchronization & Party Mode Overhaul (dual-transport UDP unicast, host reference clock, hold-before-start barrier synchronization, multi-tier gentle rate drift correction), 5-Tier Cascading Spotify-Quality Cover Art Resolver (Saavn 500x500 → YouTube Music Topic 1000x1000 → iTunes 1000x1000 → Deezer 1000x1000 → ambient blur with fuzzy metadata verification), Adaptive Recommendation Engine Remediation (Unicode-aware artist normalization `[^\p{L}\p{N}\s]`, adaptive Spotify radio with rolling skip cooldown & smooth anchor shifting, expiring YouTube Music skips, 50-track history cap, completed & exposed Markov-Cosine AI Radio Mix), Zero-Overflow Responsive UI (97 layout matrix test permutations passing with zero overflows at 1.5x font scale across all compact/standard/tablet phone sizes), Clean Open-Source Privacy Hardening (zero Firebase/Google telemetry tracking, scoped storage, gitignored secrets), Multi-Language Streaming Pipeline (Tamil, Hindi, Telugu, Malayalam, Kannada, Punjabi, English), Two-Phase Synchronized Lyrics Auto-Scroll with 10-Second Idle Re-Sync, Adaptive Bitrate (ABR) streaming with buffer-stall dynamic downscale rescue, multi-format progressive fallback (320 → 160 → 96 kbps), equal-power acoustic crossfading (V_out² + V_in² ≡ 1.0), smart gapless HTTP Range pre-caching (<10ms skip latency), O(1) space-efficient Bloom Filter existence gates, O(log N) BK-Tree typo-tolerant search ("Did you mean?"), O(K) Prefix Trie keystroke autocomplete, Reversible Fisher-Yates uniform shuffle with bidirectional history stack, Spotify/Echo-Music-inspired 3-tier queue management, continuous endless autoplay, Android Auto dashboard media browsing, Supabase cloud sync, and 100% offline downloads.
 
@@ -28,16 +26,16 @@ pinned: false
 
 **Paatu Padava** is a mobile-first, high-fidelity music streaming ecosystem tailored for Indian regional and international music lovers:
 
-1. **Android Mobile App (`mobile/`)**: Native Flutter application built with Clean Architecture, background `AudioService`, gapless `ConcatenatingAudioSource`, 4-Tier Bulletproof Zero-Skip Spotify Importer (`SpotifyImportService` with active task queue, per-track timeout ceilings & master watchdog), Self-Healing Offline Cover Art & Dual-Retention Storage, Bloomee/Spotify 4-Tier Cognitive Home Screen (`RecentContainersManager`), 120Hz Zero-Jank UI (87% raster GPU memory reduction via `memCacheWidth`), Sub-Millisecond LAN Multi-Speaker Synchronization (`PartySyncCoordinator` & `PartyLanAccelerator`), 5-Tier Cascading Studio-Quality Cover Art Resolver (`CoverArtResolver`), Adaptive Recommendation Engine (Spotify Style, YouTube Music Auto-Mix, and Markov-Cosine AI Mix with Unicode-aware normalization), Zero-Overflow Responsive Layout System (validated across 97 device form factors at 1.5x font scaling), Clean Open-Source Privacy Architecture (100% Firebase-free with zero background analytics phoning home), 3-tier queue architecture modeled after Spotify and modern open-source players (Bloomee, Echo-Music), Adaptive Bitrate Streaming (ABR) with zero-loading buffer stall rescue, multi-language search filtering (Tamil, Hindi, Telugu, English, Malayalam, Kannada, Punjabi), synchronized lyrics auto-scroll with 10-second idle timeline re-sync, dual-language Indic romanization, remote InnerTube client rotation, endless autoplay refill, Android Auto media hierarchy, real-time collaborative playlists, native Android AudioSession EQ, bidirectional Supabase playlist synchronization, direct LRCLIB synced lyrics with auto-stretching, Audius decentralized streaming, 3-state smart shuffle with feedback learning, modern glassmorphic sleep timer, and advanced offline downloads.
-2. **Backend Service (`backend-data-hf/`)**: FastAPI + Python 3.13 service providing 320kbps DES media decryption, Stage D streaming proxy, multi-language search normalization, item-item collaborative filtering recommendation graphs, secure Spotify OAuth token proxy, asynchronous SQLAlchemy with Greenlet connection pooling (`pool_size=20`, `max_overflow=10`), and sub-5ms prefix trie autocomplete.
-3. **React Web App (`frontend-react/`)**: React 19 + TypeScript modern web application featuring an audiophile 10-band equalizer, responsive player interface, fluid visualizer, and cross-platform playback.
-4. **AI MCP Server (`mcp_server.py`)**: Model Context Protocol interface enabling AI assistants (Claude Desktop, Gemini CLI, Antigravity IDE) to search tracks, fetch recommendations, and construct smart shuffle queues.
+1. **Flutter Client (`mobile/` — Android, iOS & Windows Desktop)**: Native Flutter application built with Clean Architecture, adaptive 4-tier `DesktopShell` with SMTC hardware media keys, background `AudioService`, gapless `ConcatenatingAudioSource`, headphone-scoped Ear Balancer (`EarBalanceAudioProcessor` / `AVAudioSessionPortUSBAudio`), YouTube loopback 512KB Range proxy (`c=IOS` 403 bypass) & single-owner `PlaybackErrorRecovery`, 4-Tier Bulletproof Zero-Skip Spotify Importer (`SpotifyImportService` with active task queue, per-track timeout ceilings & master watchdog), Self-Healing Offline Cover Art & Dual-Retention Storage, Bloomee/Spotify 4-Tier Cognitive Home Screen (`RecentContainersManager`), 120Hz Zero-Jank UI (87% raster GPU memory reduction via `memCacheWidth`), Sub-Millisecond LAN/Cloud Multi-Speaker Synchronization (`PartySyncCoordinator` with `sessionEpoch` fencing & `PartyLanAccelerator`), 5-Tier Cascading Studio-Quality Cover Art Resolver (`CoverArtResolver`), Adaptive Recommendation Engine (Spotify Style, YouTube Music Auto-Mix, and Markov-Cosine AI Mix with Unicode-aware normalization), Zero-Overflow Responsive Layout System, Clean Open-Source Privacy Architecture (100% Firebase-free with zero background analytics phoning home), 3-tier queue architecture, Adaptive Bitrate Streaming (ABR), multi-language search filtering (Tamil, Hindi, Telugu, English, Malayalam, Kannada, Punjabi), synchronized lyrics auto-scroll, dual-language Indic romanization, remote InnerTube client rotation, endless autoplay refill, Android Auto media hierarchy, real-time collaborative playlists, bidirectional Supabase playlist synchronization, direct LRCLIB synced lyrics, Audius decentralized streaming, 3-state smart shuffle, modern glassmorphic sleep timer, and offline downloads.
+2. **Backend Service (`backend-data-hf/`)**: FastAPI + Python 3.13 service providing 320kbps DES media decryption, Stage D streaming proxy, multi-language search normalization, item-item collaborative filtering recommendation graphs, secure Spotify OAuth token proxy, asynchronous SQLAlchemy with Greenlet connection pooling (`pool_size=20`, `max_overflow=10`), Upstash Redis caching, and sub-5ms prefix trie autocomplete.
+3. **Rust Native Core (`rust_core/`)**: `flutter_rust_bridge` 2.13 FFI library (`rust_core.dll` / `.so` / XCFramework) delivering high-speed `Trigram` & `SymSpell` fuzzy search, pulli-safe Tamil text normalization, and Mutex-guarded PCM16 karaoke DSP.
+4. **AI MCP Server (`tools/mcp/mcp_server.py`)**: Model Context Protocol interface enabling AI assistants (Claude Desktop, Gemini CLI, Antigravity IDE) to search tracks, fetch recommendations, and construct smart shuffle queues.
 
 ---
 
 ## 🏛️ System Architecture
 
-![Paatu Padava System Architecture](images/system_architecture.svg)
+![Paatu Padava System Architecture](images/system_architecture.jpg)
 
 ![120 Hz Audio, Stream Resolution and DSA Pipeline](images/audio_dsa_pipeline.svg)
 
@@ -81,7 +79,7 @@ pinned: false
 * **Designed a cognitive 4-tier home screen architecture** featuring a persistent 2x3 Quick Access Grid (`RecentContainersManager`) with smart fallback seeds (Liked Songs, History, Downloads, Mixes) guaranteeing zero blank screen flashes even on clean installs or cache clearance.
 * **Built a self-healing offline cover art and dual-retention storage system**, preserving authentic remote CDN URLs in `MediaItem` extras and local catalog databases, preventing temporary local paths from breaking cover art resolution across app reinstalls.
 * **Achieved zero visual overflows (`RenderFlex overflowed`) across 97 automated layout test permutations**, verifying responsiveness across compact (320x568), standard (360x640), and tablet (768x1024) viewports at 1.5x large accessibility font scaling.
-* **Enforced strict Clean Architecture and architectural budget guards**, maintaining zero analyzer errors/warnings across 580 automated tests, strict UI-data layer decoupling (0 API imports in UI widgets), and bounded memory budgets ($\le 64\text{MB}$ in-memory cache).
+* **Enforced strict Clean Architecture and architectural budget guards**, maintaining zero analyzer errors/warnings across automated test suites, strict UI-data layer decoupling (0 API imports in UI widgets), and bounded memory budgets ($\le 64\text{MB}$ in-memory cache).
 
 ### 🔒 Security, Cloud & Backend Systems Engineering
 * **Hardened backend authentication with Argon2id password hashing and RFC 7518 HS256 JWT tokens** (`argon2-cffi`, `PyJWT`), replacing deprecated cryptographic libraries (`passlib`, `python-jose`) with Python 3.13-compliant constant-time verification.
@@ -90,7 +88,7 @@ pinned: false
 
 ---
 
-## ✨ Key Features & Capabilities (v2.5.0+7)
+## ✨ Key Features & Capabilities (v3.0.0+8)
 
 ### 📥 4-Tier Bulletproof Zero-Skip Spotify Import Engine & Concurrency Watchdog
 - **Active Task Queue Concurrency Architecture (`Queue<int>`)**: Replaced uncoordinated worker thread while-loops with a centralized, thread-safe active task queue. Spawns a pool of 5 bounded concurrent workers that continuously dequeue item indices until the queue is completely exhausted, eliminating worker starvation (*"Last Worker Standing"* bug where remaining songs crawled sequentially).
@@ -500,10 +498,8 @@ Paatu Padava incorporates high-performance custom data structures and algorithms
 | **Search Latency (p95)** | **< 300 ms** | Parallel `Future.wait` aggregation + language match re-ranking |
 | **Collaborative Sync Latency** | **< 100 ms** | Supabase Realtime WebSocket subscription channels |
 | **Backend Database Pool** | **20 Conns + 10 Overflow** | SQLAlchemy async pool (`pool_size=20`, `max_overflow=10`, `pool_recycle=1800`) |
-| **Flutter Test Suite** | **580 / 580 Tests Passing (100%)** | Unit, widget, queue resilience, ABR, DSA, cover art, party sync, layout matrix (97 tests), playlists discovery, Spotify zero-skip import & anti-hang, offline cover preservation, and lyrics tests across 46 suites |
-| **Backend Test Suite** | **38 / 38 Tests Passing (100%)** | API contracts, recommender graphs, security audits, trie autocomplete, and multilingual search pipeline tests |
-| **Web Client Suite** | **0 Errors (2199 Modules)** | React 19 + TypeScript production build verification via Vite & TSC |
-| **Total Test Suite** | **618 / 618 Tests Passing (100%)** | End-to-end automated verification across mobile and backend |
+| **Flutter Test Suite** | **124 Test Suites** | Unit, widget, queue resilience, ABR, DSA, cover art, party sync, layout matrix, playlists discovery, Spotify zero-skip import & anti-hang, offline cover preservation, YouTube loopback proxy, Ear Balancer, and lyrics tests |
+| **Backend Test Suite** | **9 Test Suites** | API contracts, recommender graphs, security audits, trie autocomplete, and multilingual search pipeline tests |
 | **Static Analysis** | **0 Errors, 0 Warnings** | Strictly enforced via `flutter analyze --no-fatal-infos` |
 
 ---
@@ -722,8 +718,8 @@ flutter pub get
 # Run static analysis (0 errors, 0 warnings)
 flutter analyze --no-fatal-infos
 
-# Execute complete test suite (580 tests across 46 suites)
-flutter test --exclude-tags golden
+# Execute complete test suite
+flutter test --no-pub --exclude-tags golden
 
 # Run app on connected Android device/emulator
 flutter run
@@ -755,34 +751,13 @@ python -m uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 #### Run Backend Test Suite:
 ```bash
-# Run backend test suite (38 tests across 4 suites)
-pytest -v
+# Run backend test suite
+python -m unittest discover -s tests
 ```
 
 ---
 
-### 3. Web Client (React 19 + TypeScript)
-
-#### Prerequisites:
-- Node.js 18+ & npm
-
-#### Setup & Run:
-```bash
-cd frontend-react
-
-# Install dependencies
-npm install
-
-# Run Vite development server
-npm run dev
-
-# Run type check and production build
-npm run build
-```
-
----
-
-### 4. Model Context Protocol (MCP) Server Setup
+### 3. Model Context Protocol (MCP) Server Setup
 
 To connect Paatu Padava to Claude Desktop, Gemini CLI, or Antigravity IDE, add this configuration to your `claude_desktop_config.json` or `mcp_config.json`:
 
@@ -791,7 +766,7 @@ To connect Paatu Padava to Claude Desktop, Gemini CLI, or Antigravity IDE, add t
   "mcpServers": {
     "paatu-padava": {
       "command": "python",
-      "args": ["path/to/Paatu_Padava/mcp_server.py"]
+      "args": ["path/to/Paatu_Padava/tools/mcp/mcp_server.py"]
     }
   }
 }
@@ -803,7 +778,7 @@ To connect Paatu Padava to Claude Desktop, Gemini CLI, or Antigravity IDE, add t
 
 ```
 Paatu_Padava/
-├── mobile/                           # Native Flutter Android Application (v2.5.0+7)
+├── mobile/                           # Unified Flutter Client (Android, iOS & Windows Desktop, v3.0.0+8)
 │   ├── lib/
 │   │   ├── core/                     # AppConfig (centralized backend URL, versioning)
 │   │   │   └── dsa/                  # High-Performance DSA: BkTree (Levenshtein), BloomFilter (Kirsch-Mitzenmacher),
@@ -854,31 +829,29 @@ Paatu_Padava/
 │   │   └── main.dart                 # App Entrypoint, AudioService Init, Fatal Error Recovery
 │   ├── assets/
 │   │   └── innertube_clients.json    # Bundled fallback InnerTube client configurations
-│   ├── test/                         # 580 Comprehensive Tests across 46 Suites:
-│   │   │                             # (ui_layout_matrix_test.dart - 97 configurations, party_sync_test.dart,
-│   │   │                             # spotify_zero_skip_and_cover_test.dart, code_budget_guard_test.dart, etc.)
+│   ├── test/                         # 124 Automated Test Suites:
+│   │                                 # (ui_layout_matrix_test.dart, party_sync_test.dart,
+│   │                                 # spotify_zero_skip_and_cover_test.dart, code_budget_guard_test.dart, etc.)
 │   ├── android/                      # Android Gradle project (Java 17, SDK 36, Automotive XML)
-│   └── pubspec.yaml                  # Flutter package definition (v2.5.0+7)
+│   ├── windows/                      # Windows CMake runner & rust_core.dll packaging
+│   └── pubspec.yaml                  # Flutter package definition (v3.0.0+8)
+├── rust_core/                        # Shared Rust DSP & Search Core (FRB 2.13, Trigram/SymSpell, Karaoke DSP)
 ├── backend-data-hf/                  # FastAPI Python 3.13 Data Service
 │   ├── routers/                      # Music, Search, Recommender, Auth, History, Playlists
 │   ├── services/                     # DES Decryption, Stream Resolver, Music Graph, Trie Autocomplete, Spotify Proxy
-│   ├── tests/                        # 38 Backend, Security, Recommender & Pipeline Tests (4 Suites)
+│   ├── tests/                        # 9 Backend, Security, Recommender & Pipeline Test Suites
 │   ├── connection.py                 # SQLAlchemy async pool (pool_size=20, max_overflow=10, pool_recycle=1800)
 │   ├── requirements.txt              # FastAPI, SQLAlchemy[asyncio], Greenlet, Requests, Cryptography, Pytest
 │   └── .env                          # Server Secrets (SPOTIFY_CLIENT_ID, SPOTIFY_CLIENT_SECRET, SUPABASE_JWT_SECRET)
-├── frontend-react/                   # React 19 + TypeScript Audiophile Web Application
-│   ├── src/                          # Player, Equalizer (10-Band), Visualizer, Search, State Management
-│   ├── package.json                  # React 19, TypeScript, Vite, TailwindCSS
-│   └── vite.config.ts                # Fast development & optimized production build config
 ├── innertube_clients.json            # Dynamic remote InnerTube client configurations
-├── plans/                            # Architecture specs, migration scripts, summaries
-│   ├── TEMPLATE.md                   # Feature engineering design template
-│   └── cover-art-resolver.md         # Cover Art Resolver specification
 ├── .github/workflows/
-│   ├── ci.yml                        # Full-stack automated CI workflow (Flutter, Backend, React)
-│   ├── mobile-integration.yml        # Mobile integration and layout matrix test pipeline
-│   └── build-apk.yml                 # Automated Release APK CI/CD pipeline
-├── mcp_server.py                     # AI Model Context Protocol Server
+│   ├── ci.yml                        # Full-stack automated CI workflow (Flutter, Rust, Backend)
+│   ├── build-apk.yml                 # Automated Release CI/CD pipeline (Android, iOS & Windows)
+│   ├── security-audit.yml            # Security & dependency audit workflow
+│   └── sync.yml                      # Hugging Face Spaces sync workflow
+├── tools/
+│   └── mcp/
+│       └── mcp_server.py             # AI Model Context Protocol Server
 └── README.md                         # Project documentation
 ```
 

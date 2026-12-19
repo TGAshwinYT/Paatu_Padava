@@ -125,7 +125,10 @@ extension QueueListenersExt on AudioQueueHandler {
       _playbackEventSub = playerFacade.playbackEventStream.listen(
         (_) {},
         onError: (Object e, StackTrace st) async {
-          AppLogger.recordError(e, st, context: 'AudioQueueHandler.playbackEventStream');
+          final isAbort = e.toString().toLowerCase().contains('abort');
+          if (!isRecovering && !isAbort) {
+            AppLogger.recordError(e, st, context: 'AudioQueueHandler.playbackEventStream');
+          }
           await handlePlaybackError(e, st, context: 'playbackEventStream');
         },
       );

@@ -24,16 +24,19 @@ public class BetterEventChannel implements EventSink {
 
     @Override
     public void success(Object event) {
-        if (eventSink != null) eventSink.success(event);
+        final EventSink sink = eventSink;
+        if (sink != null) sink.success(event);
     }
 
     @Override
     public void error(String errorCode, String errorMessage, Object errorDetails) {
-        if (eventSink != null) eventSink.error(errorCode, errorMessage, errorDetails);
+        final EventSink sink = eventSink;
+        if (sink != null) sink.error(errorCode, errorMessage, errorDetails);
     }
 
     @Override
     public void endOfStream() {
-        if (eventSink != null) eventSink.endOfStream();
+        final EventSink sink = eventSink;
+        if (sink != null) sink.endOfStream();
     }
 }

@@ -173,6 +173,7 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
           AppLogger.log('AudioQueueHandler', 'Recovery attempt $attempt/3 for "${current.title}"');
           current.streamUrl = null;
           String? freshUrl;
+          String? usedAltId;
           try {
             freshUrl = await streamResolver.resolve(
               current,
@@ -207,6 +208,7 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                 );
                 if (altUrl != null && altUrl.isNotEmpty && altUrl != failingUrl) {
                   freshUrl = altUrl;
+                  usedAltId = altId;
                 }
               }
             } catch (e) {
@@ -259,6 +261,13 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                 AppLogger.log('ExoPlayerDiagnostic', 'Fallback play attempt $attempt/3 failed for "${current.title}": $recDiag');
               }
             }
+            // Invalidate the failing URL so the next retry attempt does not reuse it.
+            streamResolver.invalidate(current.id);
+            YouTubeClient.invalidateStream(ytId, failedUrl: freshUrl);
+            if (usedAltId != null) {
+              YouTubeClient.invalidateStream(usedAltId, failedUrl: freshUrl);
+            }
+            current.streamUrl = null;
           }
         }
       }

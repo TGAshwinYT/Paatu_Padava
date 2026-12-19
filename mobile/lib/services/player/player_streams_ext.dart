@@ -67,10 +67,9 @@ extension PlayerStreamsExt on PaatuAudioHandler {
         final trackLabel = currentSong != null
             ? '${currentSong!.title} (${currentSong!.id}, ${currentSong!.source})'
             : 'none';
-        AppLogger.recordError(
-          e,
-          stack,
-          context: 'AudioPlayer.playbackEventStream [$trackLabel]',
+        AppLogger.debug(
+          'AudioPlayer.playbackEventStream [$trackLabel]',
+          '$e',
         );
       },
     );

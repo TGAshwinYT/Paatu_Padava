@@ -210,6 +210,7 @@ class AudioQueueHandler {
     );
   }
   bool _isRecovering = false;
+  bool get isRecovering => _isRecovering;
   bool _hasTriggered25PctRecs = false;
   bool _hasAttemptedStandbyPreload = false;
   bool _hasSentPartyLookahead = false;

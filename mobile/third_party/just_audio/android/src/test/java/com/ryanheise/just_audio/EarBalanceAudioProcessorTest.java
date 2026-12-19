@@ -221,4 +221,16 @@ public class EarBalanceAudioProcessorTest {
         proc.queueEndOfStream();
         assertEquals(0, proc.getOutput().remaining());
     }
+
+    @Test
+    public void reconfigureToUnsupportedFormat_becomesInactive() throws Exception {
+        EarBalanceAudioProcessor proc = new EarBalanceAudioProcessor();
+        AudioFormat stereo = proc.configure(new AudioFormat(48000, 2, C.ENCODING_PCM_16BIT));
+        assertEquals(2, stereo.channelCount);
+        assertTrue(proc.isActive());
+
+        AudioFormat sixChannel = proc.configure(new AudioFormat(48000, 6, C.ENCODING_PCM_16BIT));
+        assertEquals(AudioFormat.NOT_SET, sixChannel);
+        assertFalse(proc.isActive());
+    }
 }

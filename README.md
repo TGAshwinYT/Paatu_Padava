@@ -7,13 +7,12 @@ sdk: docker
 pinned: false
 ---
 
-# 🎵 Paatu Padava (பாட்டு பாடவா) — v3.0.0
+# 🎵 Paatu Padava (பாட்டு பாடவா) — v3.0.0+8
 
 [![CI Pipeline](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/ci.yml/badge.svg)](https://github.com/TGAshwinYT/Paatu_Padava/actions/workflows/ci.yml)
 [![Flutter](https://img.shields.io/badge/Flutter-v3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Rust](https://img.shields.io/badge/Rust-FFI_%26_WASM-DEA584?logo=rust&logoColor=black)](https://www.rust-lang.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-Python_3.13-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![React](https://img.shields.io/badge/React-v19_TypeScript-61DAFB?logo=react&logoColor=black)](https://react.dev)
 [![Supabase](https://img.shields.io/badge/Supabase-Auth_%26_Cloud_DB-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com)
 
 **Paatu Padava** is a cross-platform, regional-first music streaming ecosystem (Tamil, Hindi, Telugu, Malayalam, Kannada, Punjabi, and English) featuring 320 kbps audio resolution, a Windows Desktop & Mobile Flutter client, offline-first caching, LAN multi-speaker PartySync, and collaborative filtering recommendations.
@@ -26,9 +25,8 @@ pinned: false
 
 | Workspace | Stack | Role |
 |---|---|---|
-| **`mobile/`** | Flutter (`Android`, `iOS`, `Windows Desktop`), `just_audio_media_kit`, Hive, SQLite FFI | Cross-platform player with adaptive 4-tier `DesktopShell`, SMTC hardware media keys, system tray, gapless playback, LAN PartySync, and offline downloads |
-| **`rust_core/`** | Rust (`flutter_rust_bridge` 2.13, `wasm-pack`) | High-speed `Trigram` / `SymSpell` search, pulli-safe Tamil text normalization, and Mutex-guarded PCM16 karaoke DSP (`rust_core.dll` / `.so` / `.wasm`) |
-| **`frontend-react/`** | React 19, TypeScript, Vite, Tailwind CSS, PWA | Responsive web player with 10-band Web Audio EQ, offline app-shell caching, and lazy-loaded routes |
+| **`mobile/`** | Flutter (`Android`, `iOS`, `Windows Desktop`), `just_audio_media_kit`, Hive, SQLite FFI | Cross-platform player with adaptive 4-tier `DesktopShell`, SMTC hardware media keys, headphone-scoped Ear Balancer, gapless playback, LAN/Cloud PartySync, YouTube loopback Range proxy, and offline downloads |
+| **`rust_core/`** | Rust (`flutter_rust_bridge` 2.13, `wasm-pack`) | High-speed `Trigram` / `SymSpell` search, pulli-safe Tamil text normalization, and Mutex-guarded PCM16 karaoke DSP (`rust_core.dll` / `.so`) |
 | **`backend-data-hf/`** | FastAPI, Python 3.13, SQLAlchemy, Upstash Redis | Stream resolution & decryption, multi-provider search orchestration, JWT/JWKS auth, and collaborative recommendations |
 | **`tools/mcp/mcp_server.py`** | Model Context Protocol (MCP) | Local AI tooling bridge for search, smart shuffle, and recommendations |
 
@@ -48,12 +46,10 @@ Organized following standard product-engineering monorepo and layered Clean Arch
 
 ```text
 Paatu_Paaduva/
-├── .github/                      # CI/CD workflows (Android, iOS, Windows Desktop, Rust, Backend, Web)
+├── .github/                      # CI/CD workflows (Android, iOS, Windows Desktop, Rust, Backend, Security)
 ├── backend-data-hf/              # FastAPI + Python 3.13 API, DES decryption & recommendation engine
-├── docs/                         # Architecture documentation & visual diagrams (docs/images/*.svg)
-├── frontend-react/               # React 19 + TypeScript PWA web client
-├── plans/                        # RFCs, feature specs & migration scripts
-├── rust_core/                    # Shared Rust DSP & search core (FFI DLL/.so + WebAssembly)
+├── docs/                         # Architecture documentation & visual diagrams (docs/images/*.svg, *.jpg)
+├── rust_core/                    # Shared Rust DSP & search core (FFI DLL/.so/XCFramework)
 ├── scripts/                      # Developer launch & automation scripts (start_server.bat)
 ├── tools/                        # AI & developer tooling (tools/mcp/mcp_server.py)
 ├── mobile/                       # Unified Flutter client (Android, iOS & Windows Desktop)
@@ -109,18 +105,6 @@ Run backend tests:
 ```bash
 cd backend-data-hf
 python -m unittest discover -s tests
-```
-
-### 3. Web App (`frontend-react/`)
-```bash
-cd frontend-react
-npm ci
-npm run dev
-```
-Run tests, lint, and production build:
-```bash
-cd frontend-react
-npm test && npm run lint && npm run build
 ```
 
 ---

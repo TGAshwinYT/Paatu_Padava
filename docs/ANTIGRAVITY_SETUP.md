@@ -46,8 +46,6 @@ flutter test --tags golden                    # later runs compare against them
 ## 7. Emulator smoke test (optional)
 Complete onboarding once on the emulator, then:
 `cd mobile && flutter test integration_test/app_smoke_test.dart -d <emulator-id>`
-Manual CI version: `.github/workflows/mobile-integration.yml` (untested template).
 
-## 8. Next refactors (biggest payoff)
-`search_screen.dart` (1,110 lines), `settings_screen.dart` (1,099), `home_screen.dart` (956),
-`full_player_screen.dart` (872): split each into feature widgets under `lib/ui/widgets/<feature>/`, one per session.
+## 8. Screen modularization & code budget
+Keep screen files under the project line-count budget (see `.agent/rules/file-size-limits.md` and `test/code_budget_guard_test.dart`) by splitting new/growing UI into feature widgets under `lib/ui/widgets/<feature>/`.

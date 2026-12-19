@@ -54,7 +54,7 @@ public class JustAudioPlugin implements FlutterPlugin {
             engine.removeEngineLifecycleListener(lifecycleListener);
             lifecycleListener = null;
         }
-        SyncPlatformBridge.unregister();
+        SyncPlatformBridge.unregister(binding.getBinaryMessenger());
         if (methodCallHandler != null) {
             methodCallHandler.dispose();
             methodCallHandler = null;

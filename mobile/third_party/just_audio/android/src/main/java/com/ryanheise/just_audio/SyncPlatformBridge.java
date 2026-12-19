@@ -20,6 +20,7 @@ public class SyncPlatformBridge implements MethodCallHandler {
     private static final String CHANNEL_NAME = "com.tamilgaming.paatupadava/sync";
     private static SyncPlatformBridge instance;
     private MethodChannel channel;
+    private BinaryMessenger activeMessenger;
     private final Context context;
 
     private WifiManager.MulticastLock multicastLock;
@@ -27,6 +28,7 @@ public class SyncPlatformBridge implements MethodCallHandler {
 
     private SyncPlatformBridge(Context context, BinaryMessenger messenger) {
         this.context = context.getApplicationContext();
+        this.activeMessenger = messenger;
         this.channel = new MethodChannel(messenger, CHANNEL_NAME);
         this.channel.setMethodCallHandler(this);
     }
@@ -39,12 +41,13 @@ public class SyncPlatformBridge implements MethodCallHandler {
         }
     }
 
-    public static synchronized void unregister() {
-        if (instance != null) {
+    public static synchronized void unregister(BinaryMessenger messenger) {
+        if (instance != null && instance.activeMessenger == messenger) {
             if (instance.channel != null) {
                 instance.channel.setMethodCallHandler(null);
                 instance.channel = null;
             }
+            instance.activeMessenger = null;
             instance.releaseLocksSafely();
         }
     }
@@ -68,6 +71,7 @@ public class SyncPlatformBridge implements MethodCallHandler {
         if (this.channel != null) {
             this.channel.setMethodCallHandler(null);
         }
+        this.activeMessenger = messenger;
         this.channel = new MethodChannel(messenger, CHANNEL_NAME);
         this.channel.setMethodCallHandler(this);
     }

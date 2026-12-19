@@ -80,9 +80,12 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
         AppLogger.log('AudioQueueHandler', '[$context] Stale error: session token changed during diagnosis, aborting recovery');
         return;
       }
-      AppLogger.log('ExoPlayerDiagnostic', '[$context] Real Error for "${current.title}" (${current.id}) [${current.source}]: $diagnostic');
-
       final failingUrl = current.streamUrl;
+      final failingUri = failingUrl != null ? Uri.tryParse(failingUrl) : null;
+      final failingMeta = failingUri != null
+          ? 'host=${failingUri.host} c=${failingUri.queryParameters['c'] ?? '-'} expire=${failingUri.queryParameters['expire'] ?? '-'}'
+          : 'host=none';
+      AppLogger.log('ExoPlayerDiagnostic', '[$context] Real Error for "${current.title}" (${current.id}) [${current.source}] ($failingMeta): $diagnostic');
       final isSaavnCdn = current.source == 'saavn' ||
           current.source == 'jiosaavn' ||
           (failingUrl != null && failingUrl.contains('saavncdn.com'));
@@ -170,7 +173,8 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
             AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve threw for "${current.title}": $e');
           }
           if (freshUrl == null || freshUrl.isEmpty || freshUrl == failingUrl) {
-            AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve failed/unchanged; trying cross-source fallback for "${current.title}"');
+            AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve failed/unchanged; clearing stale mapping and trying cross-source fallback for "${current.title}"');
+            StreamCacheStore.deleteResolvedMapping(current.id);
             freshUrl = await streamResolver.resolve(
               current,
               forceSaavnFallback: !isSaavnCdn,

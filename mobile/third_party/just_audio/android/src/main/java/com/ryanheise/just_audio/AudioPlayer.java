@@ -378,9 +378,21 @@ public class AudioPlayer implements MethodCallHandler, Player.Listener, Metadata
         if (error instanceof ExoPlaybackException) {
             final ExoPlaybackException exoError = (ExoPlaybackException)error;
             switch (exoError.type) {
-            case ExoPlaybackException.TYPE_SOURCE:
-                Log.e(TAG, "TYPE_SOURCE: " + exoError.getSourceException().getMessage());
+            case ExoPlaybackException.TYPE_SOURCE: {
+                Throwable srcErr = exoError.getSourceException();
+                Throwable cause = srcErr != null ? srcErr.getCause() : null;
+                String httpInfo = "";
+                if (srcErr instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                    int code = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) srcErr).responseCode;
+                    httpInfo = " httpStatus=" + code;
+                } else if (cause instanceof androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) {
+                    int code = ((androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException) cause).responseCode;
+                    httpInfo = " httpStatus=" + code;
+                }
+                Log.e(TAG, "TYPE_SOURCE:" + httpInfo + " msg=" + (srcErr != null ? srcErr.getMessage() : "null")
+                        + " cause=" + (cause != null ? (cause.getClass().getSimpleName() + ": " + cause.getMessage()) : "none"));
                 break;
+            }
 
             case ExoPlaybackException.TYPE_RENDERER:
                 Log.e(TAG, "TYPE_RENDERER: " + exoError.getRendererException().getMessage());

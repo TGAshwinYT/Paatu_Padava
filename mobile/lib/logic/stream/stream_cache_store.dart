@@ -88,6 +88,21 @@ class StreamCacheStore {
     }
   }
 
+  static void deleteResolvedMapping(String songId) {
+    try {
+      final box = _syncMappingBox;
+      if (box != null && box.isOpen) {
+        unawaited(
+          box.delete(songId).catchError((Object e, StackTrace st) {
+            AppLogger.recordError(e, st, context: 'StreamCacheStore.deleteResolvedMapping($songId)');
+          }),
+        );
+      }
+    } catch (e, stack) {
+      AppLogger.recordError(e, stack, context: 'StreamCacheStore.deleteResolvedMapping($songId)');
+    }
+  }
+
   static void _setTrace(String songId, String trace) {
     if (_streamTraces.length >= _maxTraces && !_streamTraces.containsKey(songId)) {
       _streamTraces.remove(_streamTraces.keys.first);

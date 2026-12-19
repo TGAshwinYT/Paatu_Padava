@@ -23,6 +23,7 @@ import '../services/audio/player_handler.dart';
 import '../services/audio/active_player_facade.dart';
 import '../services/player/desktop_audio_adapter.dart';
 import '../services/platform/app_logger.dart';
+import 'stream/stream_cache_store.dart';
 import '../services/storage/catalog_database.dart';
 import '../services/platform/battery_optimization_service.dart';
 import '../services/audio/queue_cooldown_manager.dart';

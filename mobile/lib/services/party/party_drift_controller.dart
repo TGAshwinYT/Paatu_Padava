@@ -104,6 +104,9 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
   );
 
   if (action.isHardSeek && action.seekTargetMs != null) {
+    if (audioHandler.queueHandler.crossfadeEngine.isCrossfading) {
+      return;
+    }
     if (nowMs - PartySyncCoordinator._lastHardSeekEpochMs < 8000) {
       final speed = action.driftMs > 0 ? 0.96 : 1.04;
       _applySmoothedSpeed(speed);

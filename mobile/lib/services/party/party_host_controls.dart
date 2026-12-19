@@ -88,13 +88,14 @@ Future<void> _notifyHostPlayImpl(
     'isPlaying': true,
   };
 
+  final playSeq = playPayload['seq'];
   PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
     event: 'sync_play',
     payload: playPayload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_play', playPayload);
   Future.delayed(const Duration(milliseconds: 30), () {
-    if (PartySyncCoordinator.isHost) {
+    if (PartySyncCoordinator.isHost && PartySyncCoordinator._currentHostSeq == playSeq) {
       PartyLanAccelerator.sendSyncEvent('sync_play', playPayload);
     }
   });

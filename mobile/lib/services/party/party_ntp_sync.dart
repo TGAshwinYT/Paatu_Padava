@@ -17,16 +17,21 @@ void _handleNtpPongImpl(
 
   if (t0 != null && t1 != null && t2 != null) {
     final sample = NtpSample(t0: t0, t1: t1, t2: t2, t3: t3, isLan: isLan);
-    if (isLan) {
-      PartySyncCoordinator._ntpSamples.removeWhere((s) => !s.isLan);
-    }
     PartySyncCoordinator._ntpSamples.add(sample);
-    while (PartySyncCoordinator._ntpSamples.length > 16) {
-      PartySyncCoordinator._ntpSamples.removeAt(0);
+    // Keep up to 12 LAN and 8 WAN samples independently without wiping WAN history.
+    final sameTypeCount = PartySyncCoordinator._ntpSamples.where((s) => s.isLan == isLan).length;
+    final maxForType = isLan ? 12 : 8;
+    if (sameTypeCount > maxForType) {
+      final oldestIdx = PartySyncCoordinator._ntpSamples.indexWhere((s) => s.isLan == isLan);
+      if (oldestIdx != -1) {
+        PartySyncCoordinator._ntpSamples.removeAt(oldestIdx);
+      }
     }
 
+    final lanSamples = PartySyncCoordinator._ntpSamples.where((s) => s.isLan).toList();
+    final samplesForOffset = lanSamples.isNotEmpty ? lanSamples : PartySyncCoordinator._ntpSamples;
     final offset = NtpCalculator.calculateOffset(
-      PartySyncCoordinator._ntpSamples,
+      samplesForOffset,
       previousOffset: PartySyncCoordinator.clockOffsetMsNotifier.value,
     );
     PartySyncCoordinator.clockOffsetMsNotifier.value = offset;

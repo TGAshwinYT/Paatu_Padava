@@ -1,7 +1,6 @@
 import '../services/audio/smart_gapless_precacher.dart';
 import 'dart:async';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import '../domain/models/song.dart';
 import '../domain/models/track_entity.dart';
 import '../domain/models/app_error.dart';
@@ -402,8 +401,8 @@ class DefaultStreamResolver implements StreamResolver {
   }
 
   /// Searches for a verified alternate YouTube upload when [failedVideoId] is
+  /// Searches for a verified alternate YouTube upload when the primary video ID is
   /// age-gated, region-locked, or otherwise unplayable.
-  @visibleForTesting
   Future<String?> findAlternateYouTubeVideoId(
     Song song, {
     required String failedVideoId,

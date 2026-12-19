@@ -43,6 +43,8 @@ Future<void> _handleRemotePrepareNextImpl(Map<String, dynamic> payload) async {
 
 Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
   PartySyncCoordinator._cancelPendingScheduledOperations();
+  final myPrepareSeq = ++PartySyncCoordinator._localPrepareSeq;
+  final prepareStartMs = DateTime.now().millisecondsSinceEpoch;
   try {
     final songData = payload['song'] as Map<dynamic, dynamic>?;
     final songId = payload['songId']?.toString();
@@ -103,6 +105,11 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
       }
     }
 
+    if (myPrepareSeq != PartySyncCoordinator._localPrepareSeq) {
+      AppLogger.debug('PartySyncCoordinator', 'Prepare superseded during stream load; dropping stale ACK.');
+      return;
+    }
+
     await audioHandler.pause(isPartyDriven: true);
     if (positionMs > 0) {
       await audioHandler.seek(Duration(milliseconds: positionMs), isPartyDriven: true);
@@ -113,10 +120,19 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
     final ackPayload = {
       'peerId': PartySyncCoordinator._clientId,
       'cmdId': payload['cmdId'],
+      'epoch': payload['epoch'],
       'songId': songId ?? song?.id,
       'hasLocalFile': hasLocalFile,
       'token': PartySyncCoordinator._sessionSecret,
     };
+    if (!PartySyncCoordinator._firstBarrierLogged && PartySyncCoordinator._joinStartEpochMs > 0) {
+      PartySyncCoordinator._firstBarrierLogged = true;
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      AppLogger.log(
+        'PartySyncTelemetry',
+        'streamResolveMs=${nowMs - prepareStartMs} firstBarrierMs=${nowMs - PartySyncCoordinator._joinStartEpochMs} localFile=$hasLocalFile',
+      );
+    }
     PartyLanAccelerator.sendDirect('peer_ready', ackPayload);
     PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
       event: 'peer_ready',
@@ -131,6 +147,7 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
 
 Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
   PartySyncCoordinator._cancelPendingScheduledOperations();
+  final myPlaySeq = ++PartySyncCoordinator._localPrepareSeq;
 
   try {
     final songData = payload['song'] as Map<dynamic, dynamic>?;
@@ -182,6 +199,11 @@ Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
       } finally {
         PartySyncCoordinator._isSyncLoading = false;
       }
+    }
+
+    if (myPlaySeq != PartySyncCoordinator._localPrepareSeq) {
+      AppLogger.debug('PartySyncCoordinator', 'Play superseded during stream load; aborting stale play.');
+      return;
     }
 
     await audioHandler.pause(isPartyDriven: true);

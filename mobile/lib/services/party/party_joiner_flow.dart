@@ -32,6 +32,12 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
   PartySyncCoordinator.measuredRttMsNotifier.value = 0;
   PartySyncCoordinator.currentDriftMsNotifier.value = 0;
   PartySyncCoordinator._lastProcessedSeq = 0;
+  PartySyncCoordinator._sessionEpoch++;
+  PartySyncCoordinator._localPrepareSeq++;
+  PartySyncCoordinator._joinStartEpochMs = DateTime.now().millisecondsSinceEpoch;
+  PartySyncCoordinator._reconnectAttempts = 0;
+  PartySyncCoordinator._ntpLockLogged = false;
+  PartySyncCoordinator._firstBarrierLogged = false;
   PartySyncCoordinator.syncStatusDescription.value = client != null
       ? 'Connecting to $cleanCode...'
       : 'Searching for $cleanCode on Wi-Fi...';
@@ -171,6 +177,7 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
       if (status == RealtimeSubscribeStatus.subscribed) {
         PartySyncCoordinator._reconnectTimer?.cancel();
         PartySyncCoordinator._reconnectTimer = null;
+        PartySyncCoordinator._reconnectAttempts = 0;
         channel.sendBroadcastMessage(
           event: 'peer_join',
           payload: {
@@ -198,7 +205,15 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
         }
         if (PartySyncCoordinator.role == PartyRole.joiner &&
             PartySyncCoordinator._reconnectTimer == null) {
-          PartySyncCoordinator._reconnectTimer = Timer(const Duration(seconds: 3), () {
+          final attempt = PartySyncCoordinator._reconnectAttempts++;
+          final baseMs = (1500 * (1 << attempt.clamp(0, 4))).clamp(1500, 20000);
+          final jitterMs = (DateTime.now().microsecondsSinceEpoch % 500);
+          final delayMs = baseMs + jitterMs;
+          AppLogger.debug(
+            'PartySyncTelemetry',
+            'joiner reconnect scheduled in ${delayMs}ms (attempt=${attempt + 1})',
+          );
+          PartySyncCoordinator._reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
             PartySyncCoordinator._reconnectTimer = null;
             if (PartySyncCoordinator.role == PartyRole.joiner &&
                 PartySyncCoordinator._partyChannel != null) {

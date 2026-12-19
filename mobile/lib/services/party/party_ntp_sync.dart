@@ -39,6 +39,15 @@ void _handleNtpPongImpl(
       PartySyncCoordinator.measuredRttMsNotifier.value = sample.rtt;
     }
 
+    if (!PartySyncCoordinator._ntpLockLogged && PartySyncCoordinator._joinStartEpochMs > 0) {
+      PartySyncCoordinator._ntpLockLogged = true;
+      final ntpLockMs = t3 - PartySyncCoordinator._joinStartEpochMs;
+      AppLogger.log(
+        'PartySyncTelemetry',
+        'ntpLockMs=$ntpLockMs rttMs=${sample.rtt} isLan=$isLan offsetMs=$offset',
+      );
+    }
+
     if (!isRolling) {
       PartySyncCoordinator.syncStatusDescription.value =
           'In Sync (RTT: ${sample.rtt}ms, Offset: ${offset}ms)';

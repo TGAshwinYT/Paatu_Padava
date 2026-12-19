@@ -126,6 +126,12 @@ class PartySyncCoordinator {
   static String _sessionSecret = '';
   static int _currentHostSeq = 0;
   static int _lastProcessedSeq = 0;
+  static int _sessionEpoch = 0;
+  static int _localPrepareSeq = 0;
+  static int _joinStartEpochMs = 0;
+  static int _reconnectAttempts = 0;
+  static bool _ntpLockLogged = false;
+  static bool _firstBarrierLogged = false;
   static final List<NtpSample> _ntpSamples = [];
   static final Set<String> _processedEventKeys = {};
   static final Set<String> _processedCmdIds = {};

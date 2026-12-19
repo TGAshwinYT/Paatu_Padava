@@ -315,6 +315,14 @@ void _handlePeerReadyImpl(Map<String, dynamic> payload) {
     }
     return;
   }
+  final incomingEpoch = (payload['epoch'] as num?)?.toInt();
+  if (incomingEpoch != null && incomingEpoch != PartySyncCoordinator._sessionEpoch) {
+    AppLogger.debug(
+      'PartySyncCoordinator',
+      'Ignoring stale-epoch peer_ready ACK (received: $incomingEpoch, active: ${PartySyncCoordinator._sessionEpoch})',
+    );
+    return;
+  }
   if (PartySyncCoordinator._pendingPrepareCmdId != null &&
       cmdId == PartySyncCoordinator._pendingPrepareCmdId) {
     if (peerId != null && peerId.isNotEmpty) {

@@ -15,6 +15,7 @@ Future<void> _notifyHostPlayImpl(
   final cmdId = PartySyncCoordinator._uuid.v4();
   PartySyncCoordinator._pendingPrepareCmdId = cmdId;
   PartySyncCoordinator._ackedPeersForCmd.clear();
+  final epoch = ++PartySyncCoordinator._sessionEpoch;
   final seq = ++PartySyncCoordinator._currentHostSeq;
 
   final directUrl = song.streamUrl ??
@@ -23,6 +24,7 @@ Future<void> _notifyHostPlayImpl(
 
   final preparePayload = {
     'cmdId': cmdId,
+    'epoch': epoch,
     'seq': seq,
     'token': PartySyncCoordinator._sessionSecret,
     'song': song.toMap(),
@@ -75,6 +77,7 @@ Future<void> _notifyHostPlayImpl(
   final playPayload = {
     'cmdId': PartySyncCoordinator._uuid.v4(),
     'prepareCmdId': cmdId,
+    'epoch': epoch,
     'seq': ++PartySyncCoordinator._currentHostSeq,
     'token': PartySyncCoordinator._sessionSecret,
     'song': song.toMap(),

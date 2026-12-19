@@ -74,5 +74,156 @@ void main() {
         await upstream.close(force: true);
       }
     });
+
+    test('wrapIfNeeded wraps adaptive googlevideo URLs for all clients and skips HLS/non-googlevideo', () async {
+      const hls = 'https://manifest.googlevideo.com/api/manifest/hls_variant/foo.m3u8';
+      const saavn = 'https://aac.saavncdn.com/123/song_320.mp4';
+      const vr = 'https://rr1---sn.googlevideo.com/videoplayback?itag=140&c=ANDROID_VR&clen=1000';
+      const web = 'https://rr1---sn.googlevideo.com/videoplayback?itag=251&c=WEB_REMIX&clen=1000';
+
+      expect(await YouTubeChunkProxy.wrapIfNeeded(hls), equals(hls));
+      expect(await YouTubeChunkProxy.wrapIfNeeded(saavn), equals(saavn));
+      expect(await YouTubeChunkProxy.wrapIfNeeded(vr), startsWith('http://127.0.0.1:'));
+      expect(await YouTubeChunkProxy.wrapIfNeeded(web), startsWith('http://127.0.0.1:'));
+    });
+
+    test('c=ANDROID uses Range header instead of range query param', () {
+      const androidUrl = 'https://rr1---sn.googlevideo.com/videoplayback?itag=140&c=ANDROID&clen=1000';
+      final uri = YouTubeChunkProxy.buildChunkUri(androidUrl, 0, 1023);
+      final headers = YouTubeChunkProxy.buildChunkHeaders(androidUrl, 0, 1023);
+
+      expect(uri.queryParameters.containsKey('range'), isFalse);
+      expect(headers[HttpHeaders.rangeHeader], equals('bytes=0-1023'));
+    });
+
+    test('GET retries once on transient 500 and serves full payload', () async {
+      int hits = 0;
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        hits++;
+        if (hits == 1) {
+          req.response.statusCode = HttpStatus.internalServerError;
+          await req.response.close();
+          return;
+        }
+        req.response.statusCode = HttpStatus.ok;
+        req.response.add([1, 2, 3, 4, 5]);
+        await req.response.close();
+      });
+
+      try {
+        final remote = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=ANDROID_VR&clen=5';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(remote);
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          final res = await req.close();
+          final body = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+          expect(res.statusCode, equals(HttpStatus.ok));
+          expect(body, equals([1, 2, 3, 4, 5]));
+          expect(hits, equals(2));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
+
+    test('GET refreshes URL on 403 when itag and clen match', () async {
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        if (req.uri.queryParameters['token'] == 'fresh') {
+          req.response.statusCode = HttpStatus.ok;
+          req.response.add([9, 8, 7]);
+        } else {
+          req.response.statusCode = HttpStatus.forbidden;
+        }
+        await req.response.close();
+      });
+
+      try {
+        final stale = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=IOS&clen=3&token=old';
+        final fresh = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=IOS&clen=3&token=fresh';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(
+          stale,
+          onRefreshUrl: () async => fresh,
+        );
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          final res = await req.close();
+          final body = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+          expect(res.statusCode, equals(HttpStatus.ok));
+          expect(body, equals([9, 8, 7]));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
+
+    test('GET rejects 403 refresh when itag or clen mismatches', () async {
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        req.response.statusCode = HttpStatus.forbidden;
+        await req.response.close();
+      });
+
+      try {
+        final stale = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=IOS&clen=3';
+        final mismatched = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=251&c=IOS&clen=999';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(
+          stale,
+          onRefreshUrl: () async => mismatched,
+        );
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          final res = await req.close();
+          expect(res.statusCode, equals(HttpStatus.forbidden));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
+
+    test('GET resolves missing clen via Content-Range probe', () async {
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        final range = req.uri.queryParameters['range'];
+        if (range == '0-1') {
+          req.response.statusCode = HttpStatus.partialContent;
+          req.response.headers.set(HttpHeaders.contentRangeHeader, 'bytes 0-1/4');
+          req.response.add([0, 0]);
+        } else {
+          req.response.statusCode = HttpStatus.partialContent;
+          req.response.headers.set(HttpHeaders.contentRangeHeader, 'bytes 0-3/4');
+          req.response.add([10, 20, 30, 40]);
+        }
+        await req.response.close();
+      });
+
+      try {
+        final noClen = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=ANDROID_VR';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(noClen);
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-');
+          final res = await req.close();
+          final body = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+          expect(res.statusCode, equals(HttpStatus.partialContent));
+          expect(body, equals([10, 20, 30, 40]));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
   });
 }

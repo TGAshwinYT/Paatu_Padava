@@ -37,8 +37,15 @@ Future<bool> _probeStreamUrlImpl(String url) async {
     final host = uri.host.toLowerCase();
     final isGoogleVideo = host.contains('googlevideo.com');
     final isHls = url.contains('.m3u8') || url.contains('hls_variant');
+    final clen = int.tryParse(uri.queryParameters['clen'] ?? '') ?? 0;
+    final useChunkProbe =
+        isGoogleVideo && !isHls && (clen > 0 || YouTubeChunkProxy.usesHeaderRange(url));
+    final Uri probeUri =
+        useChunkProbe ? YouTubeChunkProxy.buildChunkUri(url, 0, 1023) : uri;
     final Map<String, String> headers;
-    if (isGoogleVideo) {
+    if (useChunkProbe) {
+      headers = YouTubeChunkProxy.buildChunkHeaders(url, 0, 1023);
+    } else if (isGoogleVideo) {
       final ua = YouTubeClient.userAgentForUrl(url);
       headers = isHls
           ? {'User-Agent': ua, 'Accept': '*/*'}
@@ -48,7 +55,7 @@ Future<bool> _probeStreamUrlImpl(String url) async {
     }
     final client = http.Client();
     try {
-      final req = http.Request('GET', uri)..headers.addAll(headers);
+      final req = http.Request('GET', probeUri)..headers.addAll(headers);
       final streamed = await client.send(req).timeout(const Duration(seconds: 3));
       final isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
       if (!isValid) {
@@ -298,7 +305,8 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
           final url = candidate.url.toString();
           if (failedSet.contains(url)) continue;
           if (await _probeStreamUrlImpl(url)) {
-            AppLogger.log('YouTubeClient', 'YouTubeExplode stream verified for $cleanId (itag ${candidate.tag})');
+            final cTag = Uri.tryParse(url)?.queryParameters['c'] ?? '-';
+            AppLogger.log('YouTubeClient', 'YouTubeExplode stream verified for $cleanId (c=$cTag, itag=${candidate.tag})');
             verifiedUrls.add(url);
             if (verifiedUrls.length >= 3) break;
           }

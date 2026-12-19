@@ -15,17 +15,16 @@ extension PlayerPlaybackExt on PaatuAudioHandler {
       }
 
       if (url != null && url.isNotEmpty) {
-        final uri = Uri.tryParse(url);
-        final host = uri?.host.toLowerCase() ?? '';
-        final isGoogleVideo = host.contains('googlevideo.com');
-
-        final Map<String, String>? headers = isGoogleVideo
-            ? YouTubeClient.headersForUrl(url)
-            : null;
         song.streamUrl = url;
+        final playableUrl = await YouTubeChunkProxy.wrapIfNeeded(url);
+        final isProxied = playableUrl != url;
+        final uri = Uri.tryParse(playableUrl);
+        final isGoogleVideo = uri?.host.toLowerCase().contains('googlevideo.com') ?? false;
+        final Map<String, String>? headers =
+            (!isProxied && isGoogleVideo) ? YouTubeClient.headersForUrl(playableUrl) : null;
         try {
           final source = AudioSource.uri(
-            Uri.parse(url),
+            Uri.parse(playableUrl),
             headers: headers,
             tag: track.toMediaItem(),
           );

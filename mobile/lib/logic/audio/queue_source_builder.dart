@@ -250,28 +250,27 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
       } catch (_) {}
     }
 
-    // YouTube c=IOS adaptiveFormats reject open-ended Range: bytes=0- with HTTP 403,
-    // while serving bounded 512 KB ?range=start-end chunks with HTTP 200.
-    final isIosChunkedGoogleVideo = isGoogleVideo &&
-        !streamUrl.contains('.m3u8') &&
-        !streamUrl.contains('hls_variant') &&
-        (uri?.queryParameters['c']?.toUpperCase() == 'IOS') &&
-        (int.tryParse(uri?.queryParameters['clen'] ?? '') ?? 0) > 0;
-    if (isIosChunkedGoogleVideo) {
-      try {
-        final proxiedUrl = await YouTubeChunkProxy.instance.registerStream(streamUrl);
-        return AudioSource.uri(
-          Uri.parse(proxiedUrl),
-          tag: song.toMediaItem(),
-        );
-      } catch (e) {
-        AppLogger.debug('AudioQueueHandler', 'YouTubeChunkProxy fallback to direct URI: $e');
-      }
-    }
+    final playableUrl = await YouTubeChunkProxy.wrapIfNeeded(
+      streamUrl,
+      onRefreshUrl: () => _refreshYouTubeUrlForProxy(song, streamUrl!),
+    );
+    final isProxied = playableUrl != streamUrl;
     return AudioSource.uri(
-      Uri.parse(streamUrl),
-      headers: headers,
+      Uri.parse(playableUrl),
+      headers: isProxied ? null : headers,
       tag: song.toMediaItem(),
+    );
+  }
+
+  Future<String?> _refreshYouTubeUrlForProxy(Song song, String failedUrl) async {
+    final ytId = YouTubeClient.extractVideoId(song.id) ??
+        (song.id.length == 11 ? song.id : null);
+    if (ytId == null || ytId.isEmpty) return null;
+    YouTubeClient.invalidateStream(ytId, failedUrl: failedUrl);
+    return YouTubeClient.getStreamUrl(
+      ytId,
+      title: song.title,
+      artist: song.artist,
     );
   }
 

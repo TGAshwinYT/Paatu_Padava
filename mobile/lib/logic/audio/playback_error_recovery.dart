@@ -167,7 +167,11 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
 
         if (token != _sessionToken || _isDisposed) return;
 
-        // STEP 2B: Same-provider fresh re-resolution first (up to 3 attempts), then cross-source fallback
+        // STEP 2B: Same-provider fresh re-resolution (with client rotation for YouTube), then cross-source fallback
+        final failedClientTag =
+            failingUri?.host.toLowerCase().contains('googlevideo.com') == true
+                ? failingUri?.queryParameters['c']?.toUpperCase()
+                : null;
         for (int attempt = 1; attempt <= 3; attempt++) {
           if (token != _sessionToken || _isDisposed) return;
           AppLogger.log('AudioQueueHandler', 'Recovery attempt $attempt/3 for "${current.title}"');
@@ -179,6 +183,16 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
               current,
               forceYouTubeFallback: !isSaavnCdn,
             );
+            if (!isSaavnCdn &&
+                freshUrl != null &&
+                shouldRejectSameClientRetry(failingUrl, freshUrl)) {
+              AppLogger.log(
+                'AudioQueueHandler',
+                'YouTube retry returned same failing client c=$failedClientTag; invalidating and rotating',
+              );
+              YouTubeClient.invalidateStream(ytId, failedUrl: freshUrl);
+              freshUrl = null;
+            }
           } catch (e) {
             AppLogger.log('AudioQueueHandler', 'Same-provider re-resolve threw for "${current.title}": $e');
           }
@@ -336,5 +350,24 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
     } finally {
       _isRecovering = false;
     }
+  }
+
+  /// Returns true when [candidateUrl] is identical to [failingUrl] or shares the
+  /// same `googlevideo.com` client tag (`c=`), preventing a retry loop on the same broken client.
+  static bool shouldRejectSameClientRetry(String? failingUrl, String? candidateUrl) {
+    if (failingUrl == null || candidateUrl == null || candidateUrl.isEmpty) {
+      return false;
+    }
+    if (candidateUrl == failingUrl) return true;
+    final failUri = Uri.tryParse(failingUrl);
+    final candUri = Uri.tryParse(candidateUrl);
+    if (failUri == null || candUri == null) return false;
+    if (!failUri.host.toLowerCase().contains('googlevideo.com') ||
+        !candUri.host.toLowerCase().contains('googlevideo.com')) {
+      return false;
+    }
+    final failC = failUri.queryParameters['c']?.toUpperCase() ?? '';
+    final candC = candUri.queryParameters['c']?.toUpperCase() ?? '';
+    return failC.isNotEmpty && failC == candC;
   }
 }

@@ -27,6 +27,7 @@ import 'equalizer_service.dart';
 import '../player/desktop_audio_adapter.dart';
 import 'radio_engine.dart';
 import '../network/saavn_client.dart';
+import '../youtube/youtube_chunk_proxy.dart';
 import '../youtube_client.dart';
 import '../storage/favorites_manager.dart';
 import '../storage/download_manager.dart';
@@ -94,38 +95,6 @@ final ValueNotifier<Song?> _fallbackNullSongNotifier = ValueNotifier<Song?>(null
 /// Returns a static null notifier if the audio pipeline has not initialized yet (e.g. in tests or early startup).
 ValueNotifier<Song?> get activeSongNotifier =>
     _audioHandlerInstance?.currentSongNotifier ?? _fallbackNullSongNotifier;
-
-// ignore: experimental_member_use
-class YouTubeByteStreamSource extends StreamAudioSource {
-  final String videoId;
-
-  YouTubeByteStreamSource(this.videoId, {super.tag});
-
-  @override
-  // ignore: experimental_member_use
-  Future<StreamAudioResponse> request([int? start, int? end]) async {
-    final streamInfo = await YouTubeClient.getBestAudioStreamInfo(videoId);
-    if (streamInfo == null) {
-      throw Exception('Failed to get audio stream info for $videoId');
-    }
-
-    final totalBytes = streamInfo.size.totalBytes;
-    final effectiveStart = start ?? 0;
-    final effectiveEnd = (end != null && end < totalBytes) ? end : totalBytes;
-
-    final stream = YouTubeClient.getAudioByteStream(videoId, start: effectiveStart, end: effectiveEnd);
-
-    // ignore: experimental_member_use
-    return StreamAudioResponse(
-      rangeRequestsSupported: true,
-      sourceLength: totalBytes,
-      contentLength: effectiveEnd - effectiveStart,
-      offset: effectiveStart,
-      stream: stream,
-      contentType: streamInfo.codec.mimeType,
-    );
-  }
-}
 
 /// App-lifetime audio background service handler coordinating playback,
 /// queue mutations, notification actions, and lock screen media session.
@@ -574,12 +543,15 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
 
   @override
   Future<void> playFromUri(Uri uri, [Map<String, dynamic>? extras]) async {
-    final isGoogleVideo = uri.host.toLowerCase().contains('googlevideo.com');
-    final Map<String, String>? headers = isGoogleVideo
-        ? YouTubeClient.headersForUrl(uri.toString())
-        : null;
+    final rawUrl = uri.toString();
+    final playableUrl = await YouTubeChunkProxy.wrapIfNeeded(rawUrl);
+    final isProxied = playableUrl != rawUrl;
+    final playableUri = Uri.parse(playableUrl);
+    final isGoogleVideo = playableUri.host.toLowerCase().contains('googlevideo.com');
+    final Map<String, String>? headers =
+        (!isProxied && isGoogleVideo) ? YouTubeClient.headersForUrl(playableUrl) : null;
     try {
-      final source = AudioSource.uri(uri, headers: headers);
+      final source = AudioSource.uri(playableUri, headers: headers);
       await _player.setAudioSource(source);
       if (_player.duration != null && _player.duration!.inMilliseconds > 0) {
         if (mediaItem.value != null) {

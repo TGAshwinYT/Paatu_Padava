@@ -10,6 +10,7 @@ import 'platform/app_logger.dart';
 import 'platform/artist_sanitizer.dart';
 import 'network/dynamic_scraper_config_service.dart';
 import 'network/innertube_config_service.dart';
+import 'youtube/youtube_chunk_proxy.dart';
 import 'youtube/youtube_header_utils.dart';
 import 'youtube/youtube_playlist_client.dart';
 import 'youtube/youtube_radio_client.dart';
@@ -256,34 +257,6 @@ class YouTubeClient {
     }
 
     return false;
-  }
-
-  /// Exposes a bounded byte stream for chunked streaming via YoutubeExplode or HTTP Range
-  static Stream<List<int>> getAudioByteStream(String videoId, {int? start, int? end}) async* {
-    final cleanId = extractVideoId(videoId) ?? videoId.trim();
-    final info = await getBestAudioStreamInfo(cleanId);
-    if (info == null) {
-      throw Exception('No audio stream info found for $cleanId');
-    }
-
-    final totalBytes = info.size.totalBytes;
-    final reqStart = start ?? 0;
-    final reqEnd = (end != null && end < totalBytes) ? end : totalBytes;
-
-    final client = http.Client();
-    try {
-      final request = http.Request('GET', Uri.parse(info.url.toString()));
-      request.headers.addAll({
-        'User-Agent': androidUserAgent,
-        'Range': 'bytes=$reqStart-${reqEnd > 0 ? reqEnd - 1 : ""}',
-        'Accept': '*/*',
-        'Connection': 'keep-alive',
-      });
-      final response = await client.send(request).timeout(const Duration(seconds: 20));
-      yield* response.stream;
-    } finally {
-      client.close();
-    }
   }
 
   static String cleanTitle(String title) => YouTubeTitleCleaner.cleanTitle(title);

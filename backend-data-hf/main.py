@@ -120,7 +120,15 @@ from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 from limiter_config import limiter, get_client_ip, rate_limit_exceeded_handler
 
-from connection import check_redis_connection, check_db_connection, engine, AsyncSessionLocal, get_redis, get_db
+from connection import (
+    check_redis_connection,
+    check_db_connection,
+    close_shared_redis,
+    engine,
+    AsyncSessionLocal,
+    get_redis,
+    get_db,
+)
 from auth_utils import get_current_user, get_current_user_optional
 
 logger = logging.getLogger(__name__)
@@ -162,12 +170,18 @@ async def populate_artist_trie():
 
     try:
         async with AsyncSessionLocal() as session:
-            lh_res = await session.execute(text("SELECT DISTINCT artist FROM listening_history WHERE artist IS NOT NULL LIMIT 500"))
-            for a in lh_res.scalars().all():
-                if a and len(a.strip()) > 1:
-                    artist_trie.insert(a.strip())
-            liked_res = await session.execute(text("SELECT DISTINCT artist FROM liked_songs WHERE artist IS NOT NULL LIMIT 500"))
-            for a in liked_res.scalars().all():
+            artist_res = await session.execute(
+                text(
+                    "SELECT artist FROM ("
+                    "  SELECT DISTINCT artist FROM listening_history WHERE artist IS NOT NULL LIMIT 500"
+                    ") lh "
+                    "UNION "
+                    "SELECT artist FROM ("
+                    "  SELECT DISTINCT artist FROM liked_songs WHERE artist IS NOT NULL LIMIT 500"
+                    ") ls"
+                )
+            )
+            for a in artist_res.scalars().all():
                 if a and len(a.strip()) > 1:
                     artist_trie.insert(a.strip())
         logger.info("[TRIE] Artist autocomplete trie populated (%d curated + DB entries).", len(_CURATED_ARTISTS))
@@ -176,8 +190,12 @@ async def populate_artist_trie():
     finally:
         app.state.trie_ready = True
 
-# Ensure tables are created (Simple approach for development)
+# Ensure tables are created (Simple approach for development; gate ALTER TABLE with RUN_AUTO_MIGRATIONS)
 async def create_tables():
+    run_migrations = os.getenv("RUN_AUTO_MIGRATIONS", "true").lower() in ("true", "1", "yes")
+    if not run_migrations:
+        logger.info("[INIT] Skipping auto-migrations (RUN_AUTO_MIGRATIONS=false).")
+        return
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
         try:
@@ -269,18 +287,47 @@ async def recommender_background_worker():
     """
     Background worker that runs an initial build of the PersonalRecommender
     (with fast exponential retry backoff on cold-DB failures) and then
-    periodically rebuilds every 20 minutes (1200 seconds).
+    periodically rebuilds every 20 minutes (1200 seconds) only when data changed.
     """
     await asyncio.sleep(2)  # Give DB connections a moment to settle
     retry_delay = 10
+    last_fingerprint = None
     while True:
         try:
-            logger.info("[RECOMMENDER] Rebuilding personal recommender model in background...")
             async with AsyncSessionLocal() as session:
+                if getattr(app.state, "recommender_ready", False):
+                    fp_res = await session.execute(
+                        text(
+                            "SELECT "
+                            "(SELECT COUNT(*) FROM listening_history), "
+                            "(SELECT COUNT(*) FROM liked_songs)"
+                        )
+                    )
+                    row = fp_res.first()
+                    current_fp = (int(row[0] or 0), int(row[1] or 0)) if row else None
+                    if current_fp is not None and current_fp == last_fingerprint:
+                        logger.debug("[RECOMMENDER] No new plays/likes; skipping rebuild.")
+                        await asyncio.sleep(1200)
+                        continue
+                logger.info("[RECOMMENDER] Rebuilding personal recommender model in background...")
                 await personal_recommender.rebuild(session)
+                if getattr(app.state, "recommender_ready", False):
+                    last_fingerprint = current_fp
+                else:
+                    fp_res = await session.execute(
+                        text(
+                            "SELECT "
+                            "(SELECT COUNT(*) FROM listening_history), "
+                            "(SELECT COUNT(*) FROM liked_songs)"
+                        )
+                    )
+                    row = fp_res.first()
+                    last_fingerprint = (int(row[0] or 0), int(row[1] or 0)) if row else None
             app.state.recommender_ready = True
             retry_delay = 1200
             await asyncio.sleep(1200)
+        except asyncio.CancelledError:
+            raise
         except Exception as e:
             logger.warning("[RECOMMENDER] Background rebuild error (retrying in %ds): %s", retry_delay, e)
             await asyncio.sleep(retry_delay)
@@ -312,7 +359,7 @@ async def lifespan(app: FastAPI):
         target_host = "aws-1-ap-south-1.pooler.supabase.com"
 
     try:
-        socket.gethostbyname(target_host)
+        await asyncio.to_thread(socket.gethostbyname, target_host)
         logger.info("[DNS] %s resolved successfully.", target_host)
     except socket.gaierror:
         logger.error("[CRITICAL] DNS Resolution failed for %s.", target_host)
@@ -332,15 +379,22 @@ async def lifespan(app: FastAPI):
     await check_redis_connection()
     
     # 2. Redis Cache Initialization (fastapi-cache2)
+    cache_redis = None
     redis_url = os.getenv("REDIS_URL", "")
     if redis_url:
         logger.info("[INIT] Testing Redis Cache URL: %s", redis_url.split("@")[-1])
         try:
-            redis = aioredis.from_url(redis_url, socket_connect_timeout=2)
-            await redis.ping()
-            FastAPICache.init(RedisBackend(redis), prefix="paatu-cache")
+            cache_redis = aioredis.from_url(redis_url, socket_connect_timeout=2)
+            await cache_redis.ping()
+            FastAPICache.init(RedisBackend(cache_redis), prefix="paatu-cache")
             logger.info("[SUCCESS] FastAPICache initialized with Redis.")
         except Exception as e:
+            if cache_redis is not None:
+                try:
+                    await cache_redis.aclose()
+                except Exception:
+                    pass
+                cache_redis = None
             logger.warning("[WARNING] Redis connection test failed (%s), falling back to InMemoryBackend.", e)
             from fastapi_cache.backends.inmemory import InMemoryBackend
             FastAPICache.init(InMemoryBackend(), prefix="paatu-cache")
@@ -349,18 +403,25 @@ async def lifespan(app: FastAPI):
         FastAPICache.init(InMemoryBackend(), prefix="paatu-cache")
         logger.info("[INIT] FastAPICache initialized with InMemoryBackend (REDIS_URL not configured).")
     
-    # 3. Supplement Autocomplete Trie from DB (Backgrounded; curated artists already seeded)
-    asyncio.create_task(populate_artist_trie())
-    
-    # 4. Populate Recommendation Graph (Backgrounded)
-    asyncio.create_task(load_initial_graph_data())
-
-    # 5. Populate Personal Recommender (Backgrounded periodic loop)
-    asyncio.create_task(recommender_background_worker())
+    # 3-5. Track background tasks for clean cancellation on shutdown
+    bg_tasks = [
+        asyncio.create_task(populate_artist_trie()),
+        asyncio.create_task(load_initial_graph_data()),
+        asyncio.create_task(recommender_background_worker()),
+    ]
     
     yield
     # Shutdown logic
     logger.info("[INIT] Shutting down Paatu Padava Backend...")
+    for task in bg_tasks:
+        task.cancel()
+    await asyncio.gather(*bg_tasks, return_exceptions=True)
+    if cache_redis is not None:
+        try:
+            await cache_redis.aclose()
+        except Exception:
+            pass
+    await close_shared_redis()
     await close_shared_http_client()
 
 _is_prod = os.getenv("ENV", os.getenv("ENVIRONMENT", "")).lower() == "production"
@@ -473,10 +534,17 @@ async def health_check():
     return {"status": "ok", "message": "Backend is awake!"}
 
 
+_READY_CACHE: dict = {"ts": 0.0, "status": 503, "payload": None}
+
+
 @app.get("/api/ready")
 @limiter.limit("12/minute")
 async def readiness_check(request: Request):
-    """Rate-limited readiness probe verifying PostgreSQL and Redis connectivity."""
+    """Rate-limited readiness probe with a 10s cache to reduce DB/Redis load."""
+    import time
+    now = time.monotonic()
+    if _READY_CACHE["payload"] is not None and (now - _READY_CACHE["ts"]) < 10.0:
+        return JSONResponse(status_code=_READY_CACHE["status"], content=_READY_CACHE["payload"])
     db_ok = await check_db_connection()
     redis_ok = await check_redis_connection()
     payload = {
@@ -486,7 +554,11 @@ async def readiness_check(request: Request):
         "trie_ready": bool(getattr(request.app.state, "trie_ready", False)),
         "recommender_ready": bool(getattr(request.app.state, "recommender_ready", False)),
     }
-    return JSONResponse(status_code=200 if db_ok else 503, content=payload)
+    status_code = 200 if db_ok else 503
+    _READY_CACHE["ts"] = now
+    _READY_CACHE["status"] = status_code
+    _READY_CACHE["payload"] = payload
+    return JSONResponse(status_code=status_code, content=payload)
 
 @app.get("/api/search/autocomplete")
 @limiter.limit("100/minute")

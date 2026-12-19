@@ -44,23 +44,37 @@ class DummyRedis:
         pass
 
 
+_shared_redis: UpstashRedis | None = None
+
+
+def get_shared_redis_client():
+    """Returns a reusable process-wide UpstashRedis client, or DummyRedis if unconfigured."""
+    global _shared_redis
+    if not REDIS_REST_URL or not REDIS_REST_TOKEN:
+        return DummyRedis()
+    if _shared_redis is None:
+        _shared_redis = UpstashRedis(url=REDIS_REST_URL, token=REDIS_REST_TOKEN)
+    return _shared_redis
+
+
+async def close_shared_redis():
+    """Closes the shared UpstashRedis client on application shutdown."""
+    global _shared_redis
+    client = _shared_redis
+    _shared_redis = None
+    if client is not None:
+        try:
+            await client.close()
+        except Exception:
+            pass
+
+
 async def get_redis():
     """
-    Connect to Upstash Redis using REST (HTTPS) to bypass port 6379 blocks.
+    Yields the reusable Upstash Redis REST client (keeps HTTPS connections pooled).
     Falls back gracefully to DummyRedis if credentials are missing.
     """
-    if not REDIS_REST_URL or not REDIS_REST_TOKEN:
-        yield DummyRedis()
-        return
-    
-    # Initialize the Upstash HTTP client
-    redis_client = UpstashRedis(url=REDIS_REST_URL, token=REDIS_REST_TOKEN)
-    
-    try:
-        yield redis_client
-    finally:
-        # upstash-redis uses 'close' for async cleanup
-        await redis_client.close()
+    yield get_shared_redis_client()
 
 async def check_redis_connection():
     """Verify Redis connectivity"""

@@ -31,7 +31,7 @@ def get_client_ip(request: Request) -> str:
             hop_count = len(ips)
             if hop_count not in _logged_xff_hop_counts and len(_logged_xff_hop_counts) < 16:
                 _logged_xff_hop_counts.add(hop_count)
-                logger.info("X-Forwarded-For hops: %d", hop_count)  # TEMP: remove after verifying TRUSTED_PROXY_COUNT
+                logger.debug("X-Forwarded-For hops: %d", hop_count)
             try:
                 proxy_count = max(1, int(os.getenv("TRUSTED_PROXY_COUNT", "1")))
             except ValueError:

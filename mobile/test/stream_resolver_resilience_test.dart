@@ -3,11 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
+import 'package:paatu_padava_mobile/logic/stream/stream_cache_store.dart';
 import 'package:paatu_padava_mobile/logic/stream_resolver.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
 import 'package:paatu_padava_mobile/domain/models/app_error.dart';
 import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
+import 'package:paatu_padava_mobile/services/youtube_client.dart';
 
 class MockAudioPlayer extends Fake implements AudioPlayer {
   final StreamController<int?> _currentIndexController = StreamController<int?>.broadcast();
@@ -329,6 +331,21 @@ void main() {
       expect(fakeResolver.isExpired('yt_idx0_err'), isTrue);
       expect(queueHandler.currentSong?.streamUrl, equals('https://aac.saavncdn.com/recovered/track_160.mp4'));
       expect(queueHandler.errorNotifier.value, isNull);
+    });
+
+    test('10. deleteResolvedMapping and invalidateStream(failedUrl) handle uncached failures safely', () {
+      expect(
+        () => StreamCacheStore.deleteResolvedMapping('nonexistent_mapping_id'),
+        returnsNormally,
+      );
+      expect(
+        () => YouTubeClient.invalidateStream(
+          'e3J4obdALQw',
+          failedUrl: 'https://rr1---sn-bad.googlevideo.com/videoplayback?itag=140&c=IOS',
+        ),
+        returnsNormally,
+      );
+      DefaultStreamResolver.clearCache();
     });
   });
 }

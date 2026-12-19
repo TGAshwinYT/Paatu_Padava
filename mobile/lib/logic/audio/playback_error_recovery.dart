@@ -90,8 +90,9 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
           current.source == 'jiosaavn' ||
           (failingUrl != null && failingUrl.contains('saavncdn.com'));
 
-      // Invalidate resolver cache, YouTubeClient's 3h stream cache, and any corrupt temp cache file
+      // Invalidate resolver cache, stale mapping (sync tombstone), YouTubeClient cache, and temp file
       streamResolver.invalidate(current.id);
+      StreamCacheStore.deleteResolvedMapping(current.id);
       final ytId = YouTubeClient.extractVideoId(current.id) ?? current.id;
       YouTubeClient.invalidateStream(ytId, failedUrl: failingUrl);
       if (!DownloadManager.isDownloaded(current.id)) {
@@ -188,6 +189,29 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
               forceSaavnFallback: !isSaavnCdn,
               forceYouTubeFallback: isSaavnCdn,
             );
+          }
+          if ((freshUrl == null || freshUrl.isEmpty || freshUrl == failingUrl) &&
+              !isSaavnCdn &&
+              ytId.length == 11 &&
+              streamResolver is DefaultStreamResolver) {
+            try {
+              final altId = await (streamResolver as DefaultStreamResolver)
+                  .findAlternateYouTubeVideoId(current, failedVideoId: ytId);
+              if (altId != null && altId.isNotEmpty) {
+                AppLogger.log('AudioQueueHandler',
+                    'Trying verified alternate YouTube upload $altId for "${current.title}" (display metadata preserved)');
+                final altUrl = await YouTubeClient.getStreamUrl(
+                  altId,
+                  title: current.title,
+                  artist: current.artist,
+                );
+                if (altUrl != null && altUrl.isNotEmpty && altUrl != failingUrl) {
+                  freshUrl = altUrl;
+                }
+              }
+            } catch (e) {
+              AppLogger.debug('AudioQueueHandler', 'Alternate YouTube upload lookup notice: $e');
+            }
           }
           if (token != _sessionToken || _isDisposed) return;
           if (freshUrl != null && freshUrl.isNotEmpty) {

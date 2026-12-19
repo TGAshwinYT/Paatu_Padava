@@ -141,7 +141,11 @@ extension QueueLoaderExt on AudioQueueHandler {
 
       final List<AudioSource> sources = [];
       final activeSrc = (activeSong.streamUrl != null && activeSong.streamUrl!.isNotEmpty)
-          ? await _buildAudioSource(activeSong, allowNetworkResolve: true)
+          ? await _buildAudioSource(
+              activeSong,
+              allowNetworkResolve: true,
+              bypassLocalCache: _hasRetriedCurrentTrack,
+            )
           : null;
 
       if (activeSrc != null) {
@@ -252,14 +256,20 @@ extension QueueLoaderExt on AudioQueueHandler {
         if ((errStr.contains('Connection aborted') || errStr.contains('403')) &&
             token == _sessionToken) {
           DefaultStreamResolver.recordTrace(activeSong.id, 'setAudioSource failed ($errStr) -> invalidating & re-resolving');
+          final failedUrl = activeSong.streamUrl;
           activeSong.streamUrl = null;
           streamResolver.invalidate(activeSong.id);
+          StreamCacheStore.deleteResolvedMapping(activeSong.id);
           DefaultStreamResolver.invalidateStream(activeSong.id);
-          YouTubeClient.invalidateStream(activeSong.id);
+          YouTubeClient.invalidateStream(activeSong.id, failedUrl: failedUrl);
           await Future.delayed(const Duration(milliseconds: 250));
           if (token == _sessionToken) {
             try {
-              final freshSrc = await _buildAudioSource(activeSong, allowNetworkResolve: true);
+              final freshSrc = await _buildAudioSource(
+                activeSong,
+                allowNetworkResolve: true,
+                bypassLocalCache: true,
+              );
               if (freshSrc != null && token == _sessionToken) {
                 _playlistSource = ConcatenatingAudioSource(
                   children: [freshSrc],

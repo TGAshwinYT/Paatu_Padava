@@ -345,6 +345,8 @@ void main() {
         ),
         returnsNormally,
       );
+      StreamCacheStore.deleteResolvedMapping('e3J4obdALQw');
+      expect(StreamCacheStore.getResolvedMapping('e3J4obdALQw'), isNull);
       DefaultStreamResolver.clearCache();
     });
   });

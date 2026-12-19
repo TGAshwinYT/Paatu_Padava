@@ -24,6 +24,7 @@ class StreamCacheStore {
   static final LruCache<String, StreamCacheEntry> _streamCache =
       LruCache<String, StreamCacheEntry>(capacity: 250, defaultTtl: cacheTtl);
   static final Set<String> _invalidatedSongIds = {};
+  static final Set<String> _deletedMappingIds = {};
   static final Map<String, Future<String?>> inFlightResolutions = {};
   static const int _maxTraces = 250;
   static final Map<String, String> _streamTraces = <String, String>{};
@@ -61,6 +62,7 @@ class StreamCacheStore {
   }
 
   static String? getResolvedMapping(String songId) {
+    if (_deletedMappingIds.contains(songId)) return null;
     try {
       final box = _syncMappingBox;
       if (box != null && box.isOpen) {
@@ -74,6 +76,7 @@ class StreamCacheStore {
   }
 
   static void saveResolvedMapping(String songId, String mapping) {
+    _deletedMappingIds.remove(songId);
     try {
       final box = _syncMappingBox;
       if (box != null && box.isOpen) {
@@ -89,6 +92,7 @@ class StreamCacheStore {
   }
 
   static void deleteResolvedMapping(String songId) {
+    _deletedMappingIds.add(songId);
     try {
       final box = _syncMappingBox;
       if (box != null && box.isOpen) {

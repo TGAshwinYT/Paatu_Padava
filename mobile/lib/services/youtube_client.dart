@@ -485,15 +485,17 @@ class YouTubeClient {
   // In-memory stream cache with 3-hour TTL (Spotify & YouTube Music CDN rotation model)
   static final Map<String, _CachedAudioStream> _streamCache = {};
 
-  /// Invalidates cached stream URL for a given video ID (called when playback fails or 403 Forbidden is returned)
-  static void invalidateStream(String videoId) {
+  /// Invalidates cached stream URL and blacklists [failedUrl] if provided.
+  static void invalidateStream(String videoId, {String? failedUrl}) {
     final cleanId = extractVideoId(videoId) ?? videoId.trim();
-    if (cleanId.isNotEmpty) {
-      final removed = _streamCache.remove(cleanId);
-      if (removed != null) {
-        _recordFailedCandidateUrlImpl(cleanId, removed.url);
-        AppLogger.log('YouTubeClient', 'Invalidated stream cache for $cleanId');
-      }
+    if (cleanId.isEmpty) return;
+    if (failedUrl != null && failedUrl.isNotEmpty) {
+      _recordFailedCandidateUrlImpl(cleanId, failedUrl);
+    }
+    final removed = _streamCache.remove(cleanId);
+    if (removed != null) {
+      _recordFailedCandidateUrlImpl(cleanId, removed.url);
+      AppLogger.log('YouTubeClient', 'Invalidated stream cache for $cleanId');
     }
   }
 

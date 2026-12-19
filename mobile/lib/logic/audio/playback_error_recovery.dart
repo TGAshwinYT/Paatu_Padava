@@ -90,7 +90,7 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
       // Invalidate both resolver cache and YouTubeClient's 3h stream cache
       streamResolver.invalidate(current.id);
       final ytId = YouTubeClient.extractVideoId(current.id) ?? current.id;
-      YouTubeClient.invalidateStream(ytId);
+      YouTubeClient.invalidateStream(ytId, failedUrl: failingUrl);
       if (!isSaavnCdn && failingUrl != null) {
         final failedClient = Uri.tryParse(failingUrl)?.queryParameters['c'];
         if (failedClient != null && failedClient.isNotEmpty) {

@@ -139,7 +139,15 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                 if (token != _sessionToken || _isDisposed) return;
                 await _ensureAudioSessionActive();
                 if (token != _sessionToken || _isDisposed) return;
-                player.play().catchError((e, st) => AppLogger.recordError(e, st, context: 'saavn bitrate fallback play'));
+                // Do not await player.play(): just_audio's play() Future completes on pause/completion.
+                unawaited(player.play().catchError((Object e, StackTrace st) {
+                  AppLogger.recordError(e, st, context: 'saavn bitrate fallback play');
+                  if (token == _sessionToken && !_isDisposed) {
+                    final playErr = ErrorHandler.resolve(e, stackTrace: st, context: 'Playback error on ${current.title}');
+                    errorNotifier.value = playErr;
+                    onError?.call(playErr);
+                  }
+                }));
                 if (token != _sessionToken || _isDisposed) return;
                 final targetNorm = getEffectiveVolumeForSong(current);
                 await player.setVolume(targetNorm);
@@ -205,7 +213,15 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                 if (token != _sessionToken || _isDisposed) return;
                 await _ensureAudioSessionActive();
                 if (token != _sessionToken || _isDisposed) return;
-                player.play().catchError((e, st) => AppLogger.recordError(e, st, context: 'fallback recovery play'));
+                // Do not await player.play(): just_audio's play() Future completes on pause/completion.
+                unawaited(player.play().catchError((Object e, StackTrace st) {
+                  AppLogger.recordError(e, st, context: 'fallback recovery play');
+                  if (token == _sessionToken && !_isDisposed) {
+                    final playErr = ErrorHandler.resolve(e, stackTrace: st, context: 'Playback error on ${current.title}');
+                    errorNotifier.value = playErr;
+                    onError?.call(playErr);
+                  }
+                }));
                 if (token != _sessionToken || _isDisposed) return;
                 final targetNorm = getEffectiveVolumeForSong(current);
                 await player.setVolume(targetNorm);

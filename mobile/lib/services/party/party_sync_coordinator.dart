@@ -118,6 +118,7 @@ class PartySyncCoordinator {
   static Timer? _ntpHandshakeTimer;
   static Timer? _rollingNtpTimer;
   static Timer? _pendingScheduledPlayTimer;
+  static Timer? _pendingPlayResendTimer;
   static Timer? _pendingSeekTimer;
   static Timer? _reconnectTimer;
 
@@ -191,9 +192,15 @@ class PartySyncCoordinator {
   static bool _shouldProcessEvent(String event, Map<String, dynamic> payload) =>
       _shouldProcessEventImpl(event, payload);
 
+  @visibleForTesting
+  static bool shouldProcessEventForTest(String event, Map<String, dynamic> payload) =>
+      _shouldProcessEvent(event, payload);
+
   static void _cancelPendingScheduledOperations() {
     _pendingScheduledPlayTimer?.cancel();
     _pendingScheduledPlayTimer = null;
+    _pendingPlayResendTimer?.cancel();
+    _pendingPlayResendTimer = null;
     _pendingSeekTimer?.cancel();
     _pendingSeekTimer = null;
     if (_peerReadyCompleter != null && !_peerReadyCompleter!.isCompleted) {
@@ -420,7 +427,7 @@ class PartySyncCoordinator {
         _prewarmUpcomingTracks(rawQueue, currentIndex: targetIndex);
       }
     } catch (e) {
-      debugPrint('[PartySyncCoordinator] handleRemoteQueue error: $e');
+      AppLogger.debug('PartySyncCoordinator', 'handleRemoteQueue error: $e');
     }
   }
 

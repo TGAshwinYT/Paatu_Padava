@@ -167,7 +167,7 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
     );
 
     channel.subscribe((status, [error]) {
-      debugPrint('[PartySyncCoordinator] Joiner channel status: $status');
+      AppLogger.debug('PartySyncCoordinator', 'Joiner channel status: $status');
       if (status == RealtimeSubscribeStatus.subscribed) {
         PartySyncCoordinator._reconnectTimer?.cancel();
         PartySyncCoordinator._reconnectTimer = null;

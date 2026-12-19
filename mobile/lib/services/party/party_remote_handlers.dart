@@ -37,7 +37,7 @@ Future<void> _handleRemotePrepareNextImpl(Map<String, dynamic> payload) async {
       payload: ackPayload,
     );
   } catch (e) {
-    debugPrint('[PartySyncCoordinator] handleRemotePrepareNext error: $e');
+    AppLogger.debug('PartySyncCoordinator', 'handleRemotePrepareNext error: $e');
   }
 }
 
@@ -125,7 +125,7 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
     PartySyncCoordinator.syncStatusDescription.value =
         hasLocalFile ? 'Ready (local file)' : 'Ready (waiting for host)';
   } catch (e) {
-    debugPrint('[PartySyncCoordinator] handleRemotePrepare error: $e');
+    AppLogger.debug('PartySyncCoordinator', 'handleRemotePrepare error: $e');
   }
 }
 
@@ -237,7 +237,7 @@ Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
       PartySyncCoordinator.syncStatusDescription.value = 'In Sync';
     }
   } catch (e) {
-    debugPrint('[PartySyncCoordinator] handleRemotePlay error: $e');
+    AppLogger.debug('PartySyncCoordinator', 'handleRemotePlay error: $e');
   }
 }
 

@@ -157,7 +157,7 @@ Future<String?> _startPartyImpl({String? pin}) async {
     );
 
     channel.subscribe((status, [error]) {
-      debugPrint('[PartySyncCoordinator] Host channel status: $status');
+      AppLogger.debug('PartySyncCoordinator', 'Host channel status: $status');
       if (status == RealtimeSubscribeStatus.closed || status == RealtimeSubscribeStatus.timedOut) {
         if (isAudioHandlerInitialized) {
           try {

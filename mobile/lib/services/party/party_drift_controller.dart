@@ -33,7 +33,7 @@ void _prewarmUpcomingTracksImpl(List<dynamic>? rawQueue, {int currentIndex = 0})
       DefaultStreamResolver.prewarmSongs(upcoming);
     }
   } catch (e) {
-    debugPrint('[PartySyncCoordinator] prewarmUpcomingTracks error: $e');
+    AppLogger.debug('PartySyncCoordinator', 'prewarmUpcomingTracks error: $e');
   }
 }
 
@@ -117,7 +117,7 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
     }
     PartySyncCoordinator._lastHardSeekEpochMs = nowMs;
 
-    debugPrint('[PartySyncCoordinator] Macro-drift hard seek of ${drift}ms to ${action.seekTargetMs}ms');
+    AppLogger.debug('PartySyncCoordinator', 'Macro-drift hard seek of ${drift}ms to ${action.seekTargetMs}ms');
     final priorVolume = audioHandler.player.volume;
     audioHandler.player.setVolume(0.0).then((_) async {
       try {

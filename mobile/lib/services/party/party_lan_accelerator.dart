@@ -43,6 +43,9 @@ class PartyLanAccelerator {
   /// Whether direct local Wi-Fi peer transport is actively receiving events
   static final ValueNotifier<bool> isLanActiveNotifier = ValueNotifier<bool>(false);
 
+  /// Last UDP bind failure message (null when LAN socket bound cleanly).
+  static final ValueNotifier<String?> lanBindErrorNotifier = ValueNotifier<String?>(null);
+
   // Callbacks hooked into PartySyncCoordinator
   static void Function(Map<String, dynamic> payload, InternetAddress senderAddress, int senderPort)? onNtpPingReceived;
   static void Function(Map<String, dynamic> payload)? onNtpPongReceived;
@@ -151,6 +154,7 @@ class PartyLanAccelerator {
     } catch (e) {
       AppLogger.log('PartyLanAccelerator', 'Host start notice (cellular or firewall): $e');
       isLanActiveNotifier.value = false;
+      lanBindErrorNotifier.value = 'LAN unavailable (cloud sync active)';
     }
   }
 
@@ -216,6 +220,7 @@ class PartyLanAccelerator {
     } catch (e) {
       AppLogger.log('PartyLanAccelerator', 'Joiner start notice: $e');
       isLanActiveNotifier.value = false;
+      lanBindErrorNotifier.value = 'LAN unavailable (cloud sync active)';
     }
   }
 
@@ -399,6 +404,7 @@ class PartyLanAccelerator {
     _lastLanActivityEpochMs = 0;
     _registeredJoiners.clear();
     isLanActiveNotifier.value = false;
+    lanBindErrorNotifier.value = null;
 
     if (_socket != null) {
       try {

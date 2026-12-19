@@ -169,6 +169,7 @@ public class SyncPlatformBridge implements MethodCallHandler {
 
                     result.success(broadcastAddress);
                 } catch (Exception e) {
+                    android.util.Log.w("SyncPlatformBridge", "getWifiBroadcastAddress failed: " + e.getMessage());
                     result.success(null);
                 }
                 break;

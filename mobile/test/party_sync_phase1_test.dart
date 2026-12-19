@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:paatu_padava_mobile/logic/party_sync_engine.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/party/party_lan_accelerator.dart';
 import 'package:paatu_padava_mobile/services/party/party_sync_coordinator.dart';
 import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 import 'package:paatu_padava_mobile/ui/widgets/party_mode_sheet.dart';
@@ -134,6 +135,31 @@ void main() {
       expect(find.text('Start Party as Host'), findsOneWidget);
       expect(find.text('Join Party'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+
+    test('sync_queue with queue payload is accepted on matching seq and lanBindErrorNotifier resets on stop', () async {
+      // Seed seq = 10 with an initial event
+      expect(
+        PartySyncCoordinator.shouldProcessEventForTest('sync_heartbeat', {'seq': 10}),
+        isTrue,
+      );
+      // Duplicate heartbeat without payload on seq 10 is dropped
+      expect(
+        PartySyncCoordinator.shouldProcessEventForTest('sync_heartbeat', {'seq': 10}),
+        isFalse,
+      );
+      // sync_queue carrying queue list on seq 10 is accepted (not dropped as !hasPayload)
+      expect(
+        PartySyncCoordinator.shouldProcessEventForTest(
+          'sync_queue',
+          {'seq': 10, 'queue': [{'id': 'q1', 'title': 'Song 1', 'artist': 'Artist'}]},
+        ),
+        isTrue,
+      );
+
+      PartyLanAccelerator.lanBindErrorNotifier.value = 'LAN unavailable (cloud sync active)';
+      await PartyLanAccelerator.stop();
+      expect(PartyLanAccelerator.lanBindErrorNotifier.value, isNull);
     });
   });
 }

@@ -94,7 +94,9 @@ Future<void> _notifyHostPlayImpl(
     payload: playPayload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_play', playPayload);
-  Future.delayed(const Duration(milliseconds: 30), () {
+  PartySyncCoordinator._pendingPlayResendTimer?.cancel();
+  PartySyncCoordinator._pendingPlayResendTimer = Timer(const Duration(milliseconds: 30), () {
+    PartySyncCoordinator._pendingPlayResendTimer = null;
     if (PartySyncCoordinator.isHost && PartySyncCoordinator._currentHostSeq == playSeq) {
       PartyLanAccelerator.sendSyncEvent('sync_play', playPayload);
     }

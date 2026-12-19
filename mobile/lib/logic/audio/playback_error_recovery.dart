@@ -87,10 +87,21 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
           current.source == 'jiosaavn' ||
           (failingUrl != null && failingUrl.contains('saavncdn.com'));
 
-      // Invalidate both resolver cache and YouTubeClient's 3h stream cache
+      // Invalidate resolver cache, YouTubeClient's 3h stream cache, and any corrupt temp cache file
       streamResolver.invalidate(current.id);
       final ytId = YouTubeClient.extractVideoId(current.id) ?? current.id;
       YouTubeClient.invalidateStream(ytId, failedUrl: failingUrl);
+      if (!DownloadManager.isDownloaded(current.id)) {
+        try {
+          final tempDir = await getTemporaryDirectory();
+          final sanitizedId = current.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+          final corruptCache = File('${tempDir.path}/audio_$sanitizedId.mp4');
+          if (corruptCache.existsSync()) {
+            await corruptCache.delete();
+            AppLogger.log('AudioQueueHandler', 'Deleted potentially corrupt temp cache file for "${current.title}"');
+          }
+        } catch (_) {}
+      }
       if (!isSaavnCdn && failingUrl != null) {
         final failedClient = Uri.tryParse(failingUrl)?.queryParameters['c'];
         if (failedClient != null && failedClient.isNotEmpty) {
@@ -173,7 +184,12 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
             current.source = resolvedSource;
             _updateTrackStreamUrl(current.id, freshUrl, source: resolvedSource);
 
-            final freshSource = await _buildAudioSource(current, allowNetworkResolve: false, preserveBitrate: true);
+            final freshSource = await _buildAudioSource(
+              current,
+              allowNetworkResolve: false,
+              preserveBitrate: true,
+              bypassLocalCache: true,
+            );
             if (token != _sessionToken || _isDisposed) return;
             if (freshSource != null) {
               try {

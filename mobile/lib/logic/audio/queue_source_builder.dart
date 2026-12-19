@@ -180,6 +180,7 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
     Song song, {
     bool allowNetworkResolve = true,
     bool preserveBitrate = false,
+    bool bypassLocalCache = false,
   }) async {
     if (song.localFilePath != null && File(song.localFilePath!).existsSync()) {
       final enriched = song.copyWith(isDownloaded: true, source: 'offline');
@@ -198,7 +199,9 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
         return AudioSource.file(localAudio, tag: enriched.toMediaItem());
       }
     }
-    if (!SmartCacheService.instance.isDownloading(song.id)) {
+    if (!bypassLocalCache &&
+        !_hasRetriedCurrentTrack &&
+        !SmartCacheService.instance.isDownloading(song.id)) {
       final smartCacheFile = SmartCacheService.instance.getCachedAudioFile(song.id);
       if (smartCacheFile != null && smartCacheFile.existsSync()) {
         return AudioSource.file(smartCacheFile.path, tag: song.toMediaItem());
@@ -236,25 +239,21 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
         : null;
     song.streamUrl = streamUrl;
 
-    try {
-      final tempDir = await getTemporaryDirectory();
-      final sanitizedId = song.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-      final cacheFile = File('${tempDir.path}/audio_$sanitizedId.mp4');
-      if (cacheFile.existsSync() && cacheFile.lengthSync() > 100000) {
-        return AudioSource.file(cacheFile.path, tag: song.toMediaItem());
-      }
-      return AudioSource.uri(
-        Uri.parse(streamUrl),
-        headers: headers,
-        tag: song.toMediaItem(),
-      );
-    } catch (_) {
-      return AudioSource.uri(
-        Uri.parse(streamUrl),
-        headers: headers,
-        tag: song.toMediaItem(),
-      );
+    if (!bypassLocalCache && !_hasRetriedCurrentTrack) {
+      try {
+        final tempDir = await getTemporaryDirectory();
+        final sanitizedId = song.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+        final cacheFile = File('${tempDir.path}/audio_$sanitizedId.mp4');
+        if (cacheFile.existsSync() && cacheFile.lengthSync() > 100000) {
+          return AudioSource.file(cacheFile.path, tag: song.toMediaItem());
+        }
+      } catch (_) {}
     }
+    return AudioSource.uri(
+      Uri.parse(streamUrl),
+      headers: headers,
+      tag: song.toMediaItem(),
+    );
   }
 
   Future<String?> _resolveStreamUrl(Song song) async {

@@ -121,6 +121,9 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
+      - name: Configure Gradle Maven Central Mirror
+        uses: ./.github/actions/configure-gradle-mirror
+
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:

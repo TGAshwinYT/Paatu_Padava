@@ -1,0 +1,50 @@
+name: 'Configure Gradle Maven Central Mirror'
+description: 'Writes a Gradle init script so root and included builds (e.g. flutter_tools/gradle) use Google Maven Central mirror before plugins.gradle.org/repo.maven.apache.org to avoid HTTP 429.'
+runs:
+  using: 'composite'
+  steps:
+    - name: Write Gradle Maven Central mirror init script
+      shell: bash
+      run: |
+        mkdir -p ~/.gradle/init.d
+        cat <<'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+        def mirrorUrl = "https://maven-central.storage-download.googleapis.com/maven2/"
+
+        def rewriteExisting = { repos ->
+            if (repos == null) return
+            repos.withType(MavenArtifactRepository).configureEach { repo ->
+                def u = repo.url?.toString()
+                if (u != null && (u.contains("repo.maven.apache.org") || u.contains("repo1.maven.org"))) {
+                    repo.url = java.net.URI.create(mirrorUrl)
+                }
+            }
+        }
+
+        def prependMirror = { repos, boolean onlyIfNonEmpty ->
+            if (repos == null) return
+            rewriteExisting(repos)
+            if (onlyIfNonEmpty && repos.isEmpty()) return
+            if (repos.findByName("GoogleMavenCentralMirror") == null) {
+                def mirror = repos.maven {
+                    name = "GoogleMavenCentralMirror"
+                    url = java.net.URI.create(mirrorUrl)
+                }
+                repos.remove(mirror)
+                repos.add(0, mirror)
+            }
+        }
+
+        gradle.settingsEvaluated { settings ->
+            prependMirror(settings.pluginManagement.repositories, false)
+            prependMirror(settings.dependencyResolutionManagement.repositories, true)
+        }
+
+        gradle.allprojects { project ->
+            rewriteExisting(project.buildscript.repositories)
+            rewriteExisting(project.repositories)
+            project.afterEvaluate { p ->
+                prependMirror(p.buildscript.repositories, false)
+                prependMirror(p.repositories, true)
+            }
+        }
+        EOF

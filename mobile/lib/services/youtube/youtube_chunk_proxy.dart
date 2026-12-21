@@ -256,22 +256,14 @@ class YouTubeChunkProxy {
               if (!entry.refreshUsed && entry.onRefreshUrl != null) {
                 entry.refreshUsed = true;
                 final refreshed = await entry.onRefreshUrl!.call();
-                final allowStreamSwitch = !headersSent && offset == 0;
-                final refreshedUri = refreshed != null ? Uri.tryParse(refreshed) : null;
-                final isChunkable = refreshedUri != null &&
-                    refreshedUri.scheme.startsWith('http') &&
-                    !refreshed!.contains('.m3u8');
+                final allowSwitch = !headersSent && offset == 0;
                 if (refreshed != null &&
-                    isChunkable &&
-                    (allowStreamSwitch || _isValidRefresh(entry, refreshed))) {
-                  if (allowStreamSwitch) {
+                    _isChunkableHttpUrlImpl(refreshed) &&
+                    (allowSwitch || _isValidRefresh(entry, refreshed))) {
+                  if (allowSwitch) {
                     entry.applyUrl(refreshed);
-                    if (entry.contentLength <= 0) {
-                      await _resolveMissingContentLength(entry);
-                    }
-                    if (entry.contentLength <= 0) {
-                      break;
-                    }
+                    if (entry.contentLength <= 0) await _resolveMissingContentLength(entry);
+                    if (entry.contentLength <= 0) break;
                     total = entry.contentLength;
                     (start, end, isPartial) = parseRangeHeader(rangeHeader, total);
                     responseLength = (end - start) + 1;

@@ -131,6 +131,12 @@ typedef _PrefetchResult = ({
   StackTrace? stackTrace,
 });
 
+bool _isChunkableHttpUrlImpl(String? url) {
+  if (url == null || url.isEmpty || url.contains('.m3u8')) return false;
+  final uri = Uri.tryParse(url);
+  return uri != null && uri.scheme.startsWith('http');
+}
+
 Future<void> _drainQuietlyImpl(Future<_PrefetchResult>? pending) async {
   if (pending == null) return;
   try {

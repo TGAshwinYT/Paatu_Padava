@@ -22,7 +22,8 @@ class CatalogSchema {
         name TEXT NOT NULL,
         role TEXT,
         image_url TEXT,
-        is_verified INTEGER DEFAULT 1
+        is_verified INTEGER DEFAULT 1,
+        language TEXT
       );
     ''');
 

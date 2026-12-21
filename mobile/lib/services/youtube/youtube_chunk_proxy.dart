@@ -119,25 +119,10 @@ class YouTubeChunkProxy {
     String remoteUrl, {
     Future<String?> Function()? onRefreshUrl,
   }) async {
-    final uri = Uri.tryParse(remoteUrl);
-    final clen = int.tryParse(uri?.queryParameters['clen'] ?? '') ?? 0;
-    final itag = uri?.queryParameters['itag'] ?? '';
-    final mimeRaw = uri?.queryParameters['mime'] ?? '';
-    final contentType = mimeRaw.isNotEmpty
-        ? Uri.decodeComponent(mimeRaw)
-        : (remoteUrl.contains('itag=251') ||
-                remoteUrl.contains('itag=250') ||
-                remoteUrl.contains('itag=249')
-            ? 'audio/webm'
-            : 'audio/mp4');
-
     final server = await _ensureStarted();
     final key = '${_nextId++}';
-    _entries[key] = _ProxiedStreamEntry(
-      remoteUrl: remoteUrl,
-      contentLength: clen,
-      contentType: contentType,
-      itag: itag,
+    _entries[key] = _ProxiedStreamEntry.fromUrl(
+      remoteUrl,
       initialPrefix: _probePrefixes[remoteUrl],
       onRefreshUrl: onRefreshUrl,
     );
@@ -199,10 +184,10 @@ class YouTubeChunkProxy {
       return;
     }
 
-    final total = entry.contentLength;
+    var total = entry.contentLength;
     final rangeHeader = request.headers.value(HttpHeaders.rangeHeader);
-    final (start, end, isPartial) = parseRangeHeader(rangeHeader, total);
-    final responseLength = (end - start) + 1;
+    var (start, end, isPartial) = parseRangeHeader(rangeHeader, total);
+    var responseLength = (end - start) + 1;
 
     if (request.method == 'HEAD') {
       _writeProxyResponseHeadersImpl(
@@ -229,7 +214,7 @@ class YouTubeChunkProxy {
       }
 
       while (offset <= end && !clientDisconnected) {
-        final chunkEnd = _chunkEndForImpl(offset, start, end);
+        var chunkEnd = _chunkEndForImpl(offset, start, end);
         bool chunkDone = false;
         bool retriedChunk = false;
         int lastStatus = HttpStatus.badGateway;
@@ -271,8 +256,32 @@ class YouTubeChunkProxy {
               if (!entry.refreshUsed && entry.onRefreshUrl != null) {
                 entry.refreshUsed = true;
                 final refreshed = await entry.onRefreshUrl!.call();
-                if (refreshed != null && _isValidRefresh(entry, refreshed)) {
-                  entry.remoteUrl = refreshed;
+                final allowStreamSwitch = !headersSent && offset == 0;
+                final refreshedUri = refreshed != null ? Uri.tryParse(refreshed) : null;
+                final isChunkable = refreshedUri != null &&
+                    refreshedUri.scheme.startsWith('http') &&
+                    !refreshed!.contains('.m3u8');
+                if (refreshed != null &&
+                    isChunkable &&
+                    (allowStreamSwitch || _isValidRefresh(entry, refreshed))) {
+                  if (allowStreamSwitch) {
+                    entry.applyUrl(refreshed);
+                    if (entry.contentLength <= 0) {
+                      await _resolveMissingContentLength(entry);
+                    }
+                    if (entry.contentLength <= 0) {
+                      break;
+                    }
+                    total = entry.contentLength;
+                    (start, end, isPartial) = parseRangeHeader(rangeHeader, total);
+                    responseLength = (end - start) + 1;
+                    offset = start;
+                    chunkEnd = _chunkEndForImpl(offset, start, end);
+                    chunkDone = false;
+                    retriedChunk = false;
+                  } else {
+                    entry.remoteUrl = refreshed;
+                  }
                   AppLogger.log('YouTubeChunkProxy', 'refresh used for itag=${entry.itag}');
                   continue;
                 }

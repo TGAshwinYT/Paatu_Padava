@@ -3,9 +3,9 @@ part of 'youtube_chunk_proxy.dart';
 class _ProxiedStreamEntry {
   String remoteUrl;
   int contentLength;
-  final String contentType;
+  String contentType;
   final Future<String?> Function()? onRefreshUrl;
-  final String itag;
+  String itag;
   final Uint8List? initialPrefix;
   bool refreshUsed = false;
   bool loggedStart = false;
@@ -19,6 +19,38 @@ class _ProxiedStreamEntry {
     this.initialPrefix,
     this.onRefreshUrl,
   });
+
+  factory _ProxiedStreamEntry.fromUrl(
+    String remoteUrl, {
+    Uint8List? initialPrefix,
+    Future<String?> Function()? onRefreshUrl,
+  }) {
+    final entry = _ProxiedStreamEntry(
+      remoteUrl: remoteUrl,
+      contentLength: 0,
+      contentType: 'audio/mp4',
+      itag: '',
+      initialPrefix: initialPrefix,
+      onRefreshUrl: onRefreshUrl,
+    );
+    entry.applyUrl(remoteUrl);
+    return entry;
+  }
+
+  void applyUrl(String url) {
+    remoteUrl = url;
+    final uri = Uri.tryParse(url);
+    contentLength = int.tryParse(uri?.queryParameters['clen'] ?? '') ?? 0;
+    itag = uri?.queryParameters['itag'] ?? '';
+    final mimeRaw = uri?.queryParameters['mime'] ?? '';
+    contentType = mimeRaw.isNotEmpty
+        ? Uri.decodeComponent(mimeRaw)
+        : (url.contains('itag=251') ||
+                url.contains('itag=250') ||
+                url.contains('itag=249')
+            ? 'audio/webm'
+            : 'audio/mp4');
+  }
 }
 
 int? _parseContentRangeTotalImpl(String? contentRange) {

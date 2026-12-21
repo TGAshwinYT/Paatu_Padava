@@ -89,15 +89,19 @@ class CatalogDatabase {
       final dbPath = await getDatabasesPath();
       _db = await openDatabase(
         '$dbPath/$_dbName',
-        version: 2,
+        version: 3,
         onCreate: (db, version) async {
           await CatalogSchema.createTables(db);
           await _seedDatabase(db);
         },
         onUpgrade: (db, oldVersion, newVersion) async {
-          if (oldVersion < 2) {
+          if (oldVersion < 3) {
             try {
-              await db.execute('ALTER TABLE artists ADD COLUMN language TEXT');
+              final cols = await db.rawQuery('PRAGMA table_info(artists)');
+              final hasLanguage = cols.any((row) => row['name'] == 'language');
+              if (!hasLanguage) {
+                await db.execute('ALTER TABLE artists ADD COLUMN language TEXT');
+              }
             } catch (_) {}
           }
           await CatalogSchema.createTables(db);

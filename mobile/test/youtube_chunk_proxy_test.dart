@@ -192,6 +192,41 @@ void main() {
       }
     });
 
+    test('GET allows itag/clen switch on initial 403 before headers are sent', () async {
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        if (req.uri.queryParameters['itag'] == '251') {
+          req.response.statusCode = HttpStatus.ok;
+          req.response.add([11, 22, 33, 44, 55]);
+        } else {
+          req.response.statusCode = HttpStatus.forbidden;
+        }
+        await req.response.close();
+      });
+
+      try {
+        final stale = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=IOS&clen=3';
+        final switched = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=251&c=ANDROID_VR&clen=5';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(
+          stale,
+          onRefreshUrl: () async => switched,
+        );
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          final res = await req.close();
+          final body = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+          expect(res.statusCode, equals(HttpStatus.ok));
+          expect(res.headers.value(HttpHeaders.contentTypeHeader), equals('audio/webm'));
+          expect(body, equals([11, 22, 33, 44, 55]));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
+
     test('GET resolves missing clen via Content-Range probe', () async {
       final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       upstream.listen((req) async {

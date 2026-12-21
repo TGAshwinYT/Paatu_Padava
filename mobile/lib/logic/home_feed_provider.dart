@@ -542,6 +542,7 @@ class HomeFeedProvider extends ChangeNotifier {
   /// Background revalidation of fresh Home Feed sections
   Future<void> _revalidateFeed(String lang) async {
     try {
+      await DefaultStreamResolver.waitForIdleResolution();
       // Parallel fetch for flagship editorial showcase, top 10 ranked chart, feeling mixes, and quick picks
       final extraFutures = Future.wait([
         SongRepository.getFlagshipShowcase(

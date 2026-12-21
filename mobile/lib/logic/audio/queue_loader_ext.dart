@@ -72,7 +72,7 @@ extension QueueLoaderExt on AudioQueueHandler {
     isPartyDrivenLoad = isPartyDriven;
 
     try {
-      AppLogger.log('AudioQueueHandler', 'loadQueue: ${orderedTracks.length} tracks (rotated from initialIndex=$initialIndex), autoPlay=$autoPlay');
+      AppLogger.log('AudioQueueHandler', 'loadQueue: ${orderedTracks.length} tracks (preserving order, initialIndex=$initialIndex), autoPlay=$autoPlay');
 
       try {
         await _crossfadeEngine.cancelCrossfade(snapActiveToFull: false);

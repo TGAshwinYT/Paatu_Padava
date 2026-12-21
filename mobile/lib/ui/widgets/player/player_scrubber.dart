@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio/just_audio.dart';
 import '../../../domain/models/song.dart';
 import '../../../services/audio/player_handler.dart';
 import '../../../services/storage/smart_cache_service.dart';
@@ -32,6 +33,23 @@ class PlayerScrubber extends StatefulWidget {
     return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
   }
 
+  /// Resolves the scrubber's total duration without leaking the previous song's
+  /// `player.duration` before the new track's `MediaItem` is loaded.
+  static Duration resolveTotalDuration({
+    required Song song,
+    required Duration? playerDuration,
+    required String? activeMediaId,
+    required ProcessingState processingState,
+  }) {
+    if (playerDuration != null &&
+        playerDuration > Duration.zero &&
+        activeMediaId == song.id &&
+        processingState != ProcessingState.idle) {
+      return playerDuration;
+    }
+    return Duration(seconds: song.duration);
+  }
+
   @override
   State<PlayerScrubber> createState() => _PlayerScrubberState();
 }
@@ -46,9 +64,15 @@ class _PlayerScrubberState extends State<PlayerScrubber> {
       child: StreamBuilder<Duration>(
         stream: audioHandler.throttledPositionStream,
         builder: (context, snapshot) {
-          final position = snapshot.data ?? Duration.zero;
-          final totalDuration =
-              audioHandler.player.duration ?? Duration(seconds: widget.song.duration);
+          final activeMediaId = audioHandler.mediaItem.value?.id;
+          final isSameTrack = activeMediaId == null || activeMediaId == widget.song.id;
+          final position = isSameTrack ? (snapshot.data ?? Duration.zero) : Duration.zero;
+          final totalDuration = PlayerScrubber.resolveTotalDuration(
+            song: widget.song,
+            playerDuration: audioHandler.player.duration,
+            activeMediaId: activeMediaId,
+            processingState: audioHandler.player.processingState,
+          );
           final posMs = position.inMilliseconds.toDouble();
           final totalMs = totalDuration.inMilliseconds.toDouble();
           final maxVal = (totalMs > posMs && totalMs > 0) ? totalMs : (posMs + 1);

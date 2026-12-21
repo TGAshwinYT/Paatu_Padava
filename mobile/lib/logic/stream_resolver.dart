@@ -56,9 +56,25 @@ class DefaultStreamResolver implements StreamResolver {
     SaavnClient? saavnClient,
   })  : _youtubeClient = youtubeClient ?? sharedYoutubeClient;
 
-  static const Duration _overallTimeout = Duration(seconds: 15);
+  static const Duration _overallTimeout = Duration(seconds: 16);
   static const Duration _stageTimeout = Duration(seconds: 3);
   static const Duration cacheTtl = StreamCacheStore.cacheTtl;
+
+  static int _activeResolutionCount = 0;
+  static Completer<void>? _idleCompleter;
+
+  static bool get isResolving => _activeResolutionCount > 0;
+
+  /// Defers non-urgent background home-feed work until active song resolution finishes
+  /// (bounded by [maxWait] so home feed hydration never stalls).
+  static Future<void> waitForIdleResolution({Duration maxWait = const Duration(milliseconds: 800)}) async {
+    if (_activeResolutionCount <= 0) return;
+    _idleCompleter ??= Completer<void>();
+    await Future.any<void>([
+      _idleCompleter!.future,
+      Future<void>.delayed(maxWait),
+    ]);
+  }
 
   static Future<bool> init() => StreamCacheStore.init();
 
@@ -180,6 +196,7 @@ class DefaultStreamResolver implements StreamResolver {
           final targetId = savedMapping.substring(colonIdx + 1);
           if (src == 'saavn') {
             try {
+              final sw = Stopwatch()..start();
               final directSong = await SaavnClient.getSongDetails(targetId).timeout(_stageTimeout, onTimeout: () => null);
               if (directSong != null && directSong.streamUrl != null && directSong.streamUrl!.contains('saavncdn.com')) {
                 if (!verifyMatch(directSong, song)) {
@@ -187,6 +204,7 @@ class DefaultStreamResolver implements StreamResolver {
                   StreamCacheStore.deleteResolvedMapping(song.id);
                 } else {
                   AppLogger.log('StreamResolver', 'using saved mapping saavn:$targetId for "${song.title}"');
+                  AppLogger.log('StreamResolver', 'resolved via saved mapping saavn:$targetId in ${sw.elapsedMilliseconds}ms for "${song.title}"');
                   song.source = 'saavn';
                   song.streamUrl = directSong.streamUrl;
                   cacheStream(song.id, directSong.streamUrl!, source: 'saavn');
@@ -198,11 +216,13 @@ class DefaultStreamResolver implements StreamResolver {
     }
           } else if (src == 'youtube') {
             try {
+              final sw = Stopwatch()..start();
               final ytUrl = await _youtubeClient
                   .getStreamUrl(targetId, title: song.title, artist: song.artist)
                   .timeout(const Duration(seconds: 10), onTimeout: () => null);
               if (ytUrl != null && ytUrl.isNotEmpty) {
                 AppLogger.log('StreamResolver', 'using saved mapping youtube:$targetId for "${song.title}"');
+                AppLogger.log('StreamResolver', 'resolved via saved mapping youtube:$targetId in ${sw.elapsedMilliseconds}ms for "${song.title}"');
                 song.source = 'youtube';
                 song.streamUrl = ytUrl;
                 cacheStream(song.id, ytUrl, source: 'youtube');
@@ -222,7 +242,7 @@ class DefaultStreamResolver implements StreamResolver {
       if (cached != null && cached.isNotEmpty) {
         AppLogger.log(
           'StreamResolver',
-          'Stream cache HIT for "${song.title}" [id=${song.id}] (TTL valid)',
+          'resolved via stream cache (${song.source}) in 0ms for "${song.title}" [id=${song.id}]',
         );
         song.streamUrl = cached;
         return cached;
@@ -231,13 +251,14 @@ class DefaultStreamResolver implements StreamResolver {
       // If an identical request is already in-flight, share it instead of firing duplicate network requests
       final inFlight = StreamCacheStore.inFlightResolutions[song.id];
       if (inFlight != null) {
-        AppLogger.log(
-          'StreamResolver',
-          'Sharing in-flight stream resolution for "${song.title}" [id=${song.id}]',
-        );
+        final sw = Stopwatch()..start();
         final sharedUrl = await inFlight;
         if (sharedUrl != null && sharedUrl.isNotEmpty) {
           song.streamUrl = sharedUrl;
+          AppLogger.log(
+            'StreamResolver',
+            'resolved via in-flight shared resolution (${song.source}) in ${sw.elapsedMilliseconds}ms for "${song.title}"',
+          );
         }
         return sharedUrl;
       }
@@ -246,7 +267,9 @@ class DefaultStreamResolver implements StreamResolver {
     final capturedGen = StreamCacheStore.captureGeneration(song.id);
 
     final future = () async {
+      _activeResolutionCount++;
       final sw = Stopwatch()..start();
+      final deadline = DateTime.now().add(_overallTimeout);
       AppLogger.log(
         'StreamResolver',
         'Resolving fresh stream for: "${song.title}" (${song.artist}) [source=${song.source}, id=${song.id}, forceSaavn=$forceSaavnFallback, forceYouTube=$forceYouTubeFallback]',
@@ -257,6 +280,7 @@ class DefaultStreamResolver implements StreamResolver {
           song,
           forceSaavnFallback: forceSaavnFallback,
           forceYouTubeFallback: forceYouTubeFallback,
+          deadline: deadline,
         ).timeout(_overallTimeout);
         sw.stop();
         if (url != null && url.isNotEmpty) {
@@ -272,22 +296,29 @@ class DefaultStreamResolver implements StreamResolver {
             expectedSongGen: capturedGen.$2,
           );
           song.streamUrl = url;
-          AppLogger.log('StreamResolver', 'Resolved and cached stream for "${song.title}" in ${sw.elapsedMilliseconds}ms');
+          final host = Uri.tryParse(url)?.host ?? 'unknown';
+          AppLogger.log('StreamResolver', 'resolved via ${song.source} ($host) in ${sw.elapsedMilliseconds}ms for "${song.title}"');
         } else {
           _lastResolutionError = AppError.songUnavailable(song.title);
-          AppLogger.log('StreamResolver', 'Stream resolution returned empty for "${song.title}" after ${sw.elapsedMilliseconds}ms');
+          AppLogger.log('StreamResolver', 'failed because all providers returned empty after ${sw.elapsedMilliseconds}ms for "${song.title}"');
         }
         return url;
       } on TimeoutException {
         sw.stop();
         _lastResolutionError = AppError.timeout(debugDetails: 'Stream resolution timed out for "${song.title}"');
-        AppLogger.log('StreamResolver', 'Stream resolution timed out for "${song.title}" after ${sw.elapsedMilliseconds}ms');
+        AppLogger.log('StreamResolver', 'failed because overall timeout (${_overallTimeout.inSeconds}s) after ${sw.elapsedMilliseconds}ms for "${song.title}"');
         return null;
       } catch (e, stack) {
         sw.stop();
         _lastResolutionError = ErrorHandler.resolve(e, stackTrace: stack, context: 'StreamResolver.resolveStreamUrl for "${song.title}"');
         AppLogger.recordError(e, stack, context: 'StreamResolver.resolveStreamUrl for "${song.title}" (${sw.elapsedMilliseconds}ms)');
         return null;
+      } finally {
+        _activeResolutionCount = (_activeResolutionCount - 1).clamp(0, 999);
+        if (_activeResolutionCount == 0 && _idleCompleter != null && !_idleCompleter!.isCompleted) {
+          _idleCompleter!.complete();
+          _idleCompleter = null;
+        }
       }
     }();
 
@@ -440,40 +471,60 @@ class DefaultStreamResolver implements StreamResolver {
     return null;
   }
 
-  Future<String?> _resolveViaYouTube(Song song, {String? targetVideoId}) async {
+  Future<String?> _resolveViaYouTube(Song song, {String? targetVideoId, DateTime? deadline}) async {
+    Duration budgetRemaining(Duration maxCap) {
+      if (deadline == null) return maxCap;
+      final rem = deadline.difference(DateTime.now());
+      if (rem <= Duration.zero) return Duration.zero;
+      return rem < maxCap ? rem : maxCap;
+    }
+
     try {
       AppLogger.log('StreamResolver', 'Stage C direct YouTube stream for: ${song.id}');
       String? ytVideoId = targetVideoId ?? ((song.source == 'youtube' && song.id.length == 11) ? song.id : null);
-      ytVideoId ??= await YouTubeClient.resolveVideoIdForSong(song).timeout(const Duration(seconds: 4), onTimeout: () => null);
+      if (ytVideoId == null) {
+        final searchBudget = budgetRemaining(const Duration(seconds: 4));
+        if (searchBudget > const Duration(milliseconds: 500)) {
+          ytVideoId = await YouTubeClient.resolveVideoIdForSong(song)
+              .timeout(searchBudget, onTimeout: () => null);
+        }
+      }
       if (ytVideoId != null && ytVideoId.isNotEmpty) {
         String? resolvedId;
         String? ytUrl;
         if (!YouTubeClient.isKnownUnplayable(ytVideoId)) {
-          ytUrl = await _youtubeClient
-              .getStreamUrl(ytVideoId, title: song.title, artist: song.artist)
-              .timeout(const Duration(seconds: 18), onTimeout: () => null);
-          if (ytUrl != null && ytUrl.isNotEmpty) {
-            resolvedId = ytVideoId;
+          final primaryBudget = budgetRemaining(const Duration(seconds: 9));
+          if (primaryBudget > const Duration(milliseconds: 500)) {
+            ytUrl = await _youtubeClient
+                .getStreamUrl(ytVideoId, title: song.title, artist: song.artist, timeout: primaryBudget)
+                .timeout(primaryBudget, onTimeout: () => null);
+            if (ytUrl != null && ytUrl.isNotEmpty) {
+              resolvedId = ytVideoId;
+            }
           }
         } else {
           AppLogger.log('StreamResolver',
               'Stage C skipped primary $ytVideoId — known unplayable (${YouTubeClient.unplayableReason(ytVideoId)}).');
         }
 
-        if (ytUrl == null || ytUrl.isEmpty) {
+        final altBudget = budgetRemaining(const Duration(seconds: 5));
+        if ((ytUrl == null || ytUrl.isEmpty) && altBudget > const Duration(seconds: 2)) {
           final altId = await findAlternateYouTubeVideoId(
             song,
             failedVideoId: ytVideoId,
-          );
+          ).timeout(const Duration(seconds: 3), onTimeout: () => null);
           if (altId != null) {
-            AppLogger.log('StreamResolver',
-                'Stage C trying verified alternate upload $altId for "${song.title}"');
-            final altUrl = await _youtubeClient
-                .getStreamUrl(altId, title: song.title, artist: song.artist)
-                .timeout(const Duration(seconds: 10), onTimeout: () => null);
-            if (altUrl != null && altUrl.isNotEmpty) {
-              ytUrl = altUrl;
-              resolvedId = altId;
+            final altStreamBudget = budgetRemaining(const Duration(seconds: 5));
+            if (altStreamBudget > const Duration(milliseconds: 500)) {
+              AppLogger.log('StreamResolver',
+                  'Stage C trying verified alternate upload $altId for "${song.title}"');
+              final altUrl = await _youtubeClient
+                  .getStreamUrl(altId, title: song.title, artist: song.artist, timeout: altStreamBudget)
+                  .timeout(altStreamBudget, onTimeout: () => null);
+              if (altUrl != null && altUrl.isNotEmpty) {
+                ytUrl = altUrl;
+                resolvedId = altId;
+              }
             }
           }
         }
@@ -495,6 +546,7 @@ class DefaultStreamResolver implements StreamResolver {
     Song song, {
     bool forceSaavnFallback = false,
     bool forceYouTubeFallback = false,
+    DateTime? deadline,
   }) async {
     if (song.source == 'audius') {
       return song.streamUrl;
@@ -522,7 +574,7 @@ class DefaultStreamResolver implements StreamResolver {
             ? 'Bypassing Saavn search: forceYouTubeFallback is true for "${song.title}". Direct YouTube extraction prioritized.'
             : 'Bypassing Saavn Stage A/B search: "${song.title}" is a long-form compilation (${song.duration}s). Direct YouTube extraction prioritized.',
       );
-      final ytUrl = await _resolveViaYouTube(song);
+      final ytUrl = await _resolveViaYouTube(song, deadline: deadline);
       if (ytUrl != null && ytUrl.isNotEmpty) {
         return ytUrl;
       }
@@ -556,7 +608,7 @@ class DefaultStreamResolver implements StreamResolver {
 
       void launchYouTube() {
         if (ytFuture != null || completer.isCompleted) return;
-        ytFuture = _resolveViaYouTube(song).then((res) async {
+        ytFuture = _resolveViaYouTube(song, deadline: deadline).then((res) async {
           ytDone = true;
           ytResult = res;
           if (res != null && res.isNotEmpty && !saavnDone) {
@@ -641,10 +693,12 @@ class DefaultStreamResolver implements StreamResolver {
           _stageTimeout,
         ).timeout(_stageTimeout, onTimeout: () => null);
         if (proxyUrl != null && proxyUrl.isNotEmpty) {
+          AppLogger.log('StreamResolver', 'Stage D backend stream proxy succeeded for: ${song.id}');
           song.streamUrl = proxyUrl;
           cacheStream(song.id, proxyUrl, source: 'backend');
           return proxyUrl;
         }
+        AppLogger.log('StreamResolver', 'Stage D backend stream proxy returned empty for: ${song.id}');
       } catch (e) {
         AppLogger.log('StreamResolver', 'Stage D proxy notice: $e');
       }

@@ -1,92 +1,24 @@
 part of '../youtube_client.dart';
 
 final http.Client _innertubeHttpClient = http.Client();
-final Map<String, List<String>> _verifiedCandidateUrls = {};
-final Map<String, Set<String>> _failedCandidateUrls = {};
 
-void _recordFailedCandidateUrlImpl(String cleanId, String url) {
-  if (cleanId.isEmpty || url.isEmpty) return;
-  if (_failedCandidateUrls.length >= 100 && !_failedCandidateUrls.containsKey(cleanId)) {
-    _failedCandidateUrls.remove(_failedCandidateUrls.keys.first);
-  }
-  _failedCandidateUrls.putIfAbsent(cleanId, () => <String>{}).add(url);
-}
-
-void _clearCandidateUrlCachesImpl() {
-  _verifiedCandidateUrls.clear();
-  _failedCandidateUrls.clear();
-}
-
-String? _nextVerifiedCandidateUrlImpl(String cleanId) {
-  final list = _verifiedCandidateUrls[cleanId];
-  if (list == null || list.isEmpty) return null;
-  final failed = _failedCandidateUrls[cleanId] ?? const <String>{};
-  for (final url in list) {
-    if (!failed.contains(url) && !YouTubeClient.isLinkExpired(url)) {
-      return url;
-    }
-  }
-  _verifiedCandidateUrls.remove(cleanId);
-  return null;
-}
-
-Future<bool> _probeStreamUrlImpl(String url) async {
-  if (url.isEmpty) return false;
-  try {
-    final uri = Uri.parse(url);
-    final host = uri.host.toLowerCase();
-    final isGoogleVideo = host.contains('googlevideo.com');
-    final isHls = url.contains('.m3u8') || url.contains('hls_variant');
-    final clen = int.tryParse(uri.queryParameters['clen'] ?? '') ?? 0;
-    final useChunkProbe =
-        isGoogleVideo && !isHls && (clen > 0 || YouTubeChunkProxy.usesHeaderRange(url));
-    const int probeBytes = 65536;
-    final Uri probeUri = useChunkProbe
-        ? YouTubeChunkProxy.buildChunkUri(url, 0, probeBytes - 1)
-        : uri;
-    final Map<String, String> headers;
-    if (useChunkProbe) {
-      headers = YouTubeChunkProxy.buildChunkHeaders(url, 0, probeBytes - 1);
-    } else if (isGoogleVideo) {
-      final ua = YouTubeClient.userAgentForUrl(url);
-      headers = isHls
-          ? {'User-Agent': ua, 'Accept': '*/*'}
-          : {'Range': 'bytes=0-1024', 'User-Agent': ua, 'Accept': '*/*'};
-    } else {
-      headers = {'Range': 'bytes=0-1024', 'Accept': '*/*'};
-    }
-    final client = http.Client();
-    try {
-      final req = http.Request('GET', probeUri)..headers.addAll(headers);
-      final streamed = await client.send(req).timeout(const Duration(seconds: 5));
-      final isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
-      if (isValid && useChunkProbe) {
-        final collected = <int>[];
-        await for (final chunk in streamed.stream.timeout(const Duration(seconds: 5))) {
-          if (collected.length < probeBytes) {
-            final remaining = probeBytes - collected.length;
-            collected.addAll(chunk.length <= remaining ? chunk : chunk.sublist(0, remaining));
-          }
-          if (collected.length >= probeBytes) break;
-        }
-        if (collected.isNotEmpty) {
-          YouTubeChunkProxy.cacheProbePrefix(url, Uint8List.fromList(collected));
-        }
-      } else if (!isValid) {
-        AppLogger.log('YouTubeClient', 'Stream probe rejected URL: HTTP ${streamed.statusCode} for $url');
-      }
-      return isValid;
-    } finally {
-      client.close();
-    }
-  } catch (e) {
-    AppLogger.log('YouTubeClient', 'Stream probe network/timeout error: $e');
-    return false;
-  }
-}
-
-Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
+Future<String?> _resolveDirectInnertubeStreamImpl(
+  String cleanId, {
+  Duration timeout = const Duration(seconds: 7),
+}) async {
   final allConfigs = InnerTubeConfigService.healthyClientConfigs;
+  final configuredNames = InnerTubeConfigService.clientConfigs
+      .map((c) => c['name']?.toString() ?? '')
+      .where((n) => n.isNotEmpty)
+      .toList();
+  final healthyNames = allConfigs
+      .map((c) => c['name']?.toString() ?? '')
+      .where((n) => n.isNotEmpty)
+      .toSet();
+  final skipped = configuredNames.where((n) => !healthyNames.contains(n)).toList();
+  if (skipped.isNotEmpty) {
+    AppLogger.log('YouTubeClient', 'InnerTube skipped demoted/unhealthy clients for $cleanId: ${skipped.join(', ')}');
+  }
   if (allConfigs.isEmpty) return null;
 
   bool isPrimaryClient(Map<String, dynamic> c) {
@@ -96,32 +28,46 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
 
   final primaryConfigs = allConfigs.where(isPrimaryClient).toList();
   final secondaryConfigs = allConfigs.where((c) => !isPrimaryClient(c)).toList();
+  AppLogger.log(
+    'YouTubeClient',
+    'InnerTube race for $cleanId: primary=[${primaryConfigs.map((c) => c['name']).join(', ')}] secondary=[${secondaryConfigs.map((c) => c['name']).join(', ')}] (budget=${timeout.inMilliseconds}ms)',
+  );
 
   return await _raceInnertubeConfigs(
     cleanId,
     primaryConfigs: primaryConfigs,
     secondaryConfigs: secondaryConfigs,
-  ).timeout(const Duration(seconds: 12), onTimeout: () => null);
+    timeout: timeout,
+  ).timeout(timeout, onTimeout: () => null);
 }
 
 Future<String?> _raceInnertubeConfigs(
   String cleanId, {
   required List<Map<String, dynamic>> primaryConfigs,
   required List<Map<String, dynamic>> secondaryConfigs,
+  required Duration timeout,
 }) async {
   final total = primaryConfigs.length + secondaryConfigs.length;
   if (total == 0) return null;
 
   final completer = Completer<String?>();
+  final raceDeadline = DateTime.now().add(timeout);
+  final deadlineTimer = Timer(timeout, () {
+    if (!completer.isCompleted) {
+      completer.complete(null);
+    }
+  });
   int remaining = total;
   int removedOrPrivateVotes = 0;
 
   void launchConfig(Map<String, dynamic> config, {Duration delay = Duration.zero}) {
     () async {
+      final clientName = config['name']?.toString() ?? 'unknown';
+      final sw = Stopwatch()..start();
       try {
         if (delay > Duration.zero) {
           await Future<void>.delayed(delay);
-          if (completer.isCompleted) return null;
+          if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) return null;
         }
         final uri = Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
         final payload = jsonEncode({
@@ -132,6 +78,10 @@ Future<String?> _raceInnertubeConfigs(
         final response = await _innertubeHttpClient
             .post(uri, headers: Map<String, String>.from(config['headers']), body: payload)
             .timeout(const Duration(seconds: 8));
+
+        if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) {
+          return null;
+        }
 
         if (response.statusCode == 403 ||
             response.statusCode == 429 ||
@@ -215,20 +165,21 @@ Future<String?> _raceInnertubeConfigs(
         }
 
         for (final candidate in candidateUrls.take(2)) {
+          if (completer.isCompleted) return null;
           if (await _probeStreamUrlImpl(candidate)) {
-            AppLogger.log('YouTubeClient', 'InnerTube ${config['name']} direct stream verified for $cleanId');
+            AppLogger.log('YouTubeClient', 'InnerTube $clientName verified for $cleanId in ${sw.elapsedMilliseconds}ms');
             return candidate;
           }
         }
 
         final hlsUrl = streamingData['hlsManifestUrl']?.toString();
         if (hlsUrl != null && hlsUrl.isNotEmpty && await _probeStreamUrlImpl(hlsUrl)) {
-          AppLogger.log('YouTubeClient', 'Method A: Returned verified HLS .m3u8 URL from ${config['name']} for $cleanId');
+          AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS verified for $cleanId in ${sw.elapsedMilliseconds}ms');
           return hlsUrl;
         }
       }
       } catch (e) {
-        AppLogger.log('YouTubeClient', 'InnerTube ${config['name']} direct resolution notice for $cleanId: $e');
+        AppLogger.log('YouTubeClient', 'InnerTube $clientName notice for $cleanId (${sw.elapsedMilliseconds}ms): $e');
       }
       return null;
     }().then((url) {
@@ -254,14 +205,16 @@ Future<String?> _raceInnertubeConfigs(
   }
 
   try {
-    return await completer.future.timeout(const Duration(seconds: 12), onTimeout: () => null);
+    return await completer.future.timeout(timeout, onTimeout: () => null);
   } catch (e) {
     AppLogger.debug('YoutubeClient', 'Handled exception: $e');
     return null;
+  } finally {
+    deadlineTimer.cancel();
   }
 }
 
-Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
+Future<String?> _resolveAndVerifyStreamImpl(String cleanId, {Duration? timeout}) async {
   if (YouTubeClient.isKnownUnplayable(cleanId)) {
     AppLogger.log('YouTubeClient',
         'Skipping stream resolution for $cleanId — permanently unplayable (${YouTubeClient.unplayableReason(cleanId)}).');
@@ -275,18 +228,33 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
   }
 
   final failedSet = _failedCandidateUrls[cleanId] ?? const <String>{};
+  final deadline = DateTime.now().add(timeout ?? const Duration(seconds: 12));
+  Duration remainingBudget() {
+    final rem = deadline.difference(DateTime.now());
+    return rem.isNegative ? Duration.zero : rem;
+  }
 
   try {
-    final directUrl = await _resolveDirectInnertubeStreamImpl(cleanId)
-        .timeout(const Duration(seconds: 7), onTimeout: () => null);
-    if (directUrl != null && directUrl.isNotEmpty && !failedSet.contains(directUrl)) {
-      return directUrl;
+    final rem = remainingBudget();
+    if (rem > const Duration(milliseconds: 500)) {
+      final raceBudget = rem < const Duration(seconds: 7) ? rem : const Duration(seconds: 7);
+      final directUrl = await _resolveDirectInnertubeStreamImpl(cleanId, timeout: raceBudget)
+          .timeout(raceBudget, onTimeout: () => null);
+      if (directUrl != null && directUrl.isNotEmpty && !failedSet.contains(directUrl)) {
+        return directUrl;
+      }
     }
   } catch (e) {
     AppLogger.debug('YoutubeClient', 'Handled exception: $e');
   }
 
   for (int attempt = 1; attempt <= 2; attempt++) {
+    final rem = remainingBudget();
+    if (rem <= const Duration(milliseconds: 1500)) {
+      AppLogger.log('YouTubeClient', 'Skipping YouTubeExplode attempt $attempt for $cleanId — budget exhausted (${rem.inMilliseconds}ms left)');
+      break;
+    }
+    final manifestTimeout = rem < const Duration(seconds: 6) ? rem : const Duration(seconds: 6);
     try {
       final manifest = await YouTubeClient._yt.videos.streamsClient
           .getManifest(
@@ -297,7 +265,7 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId) async {
               YoutubeApiClient.tv,
             ],
           )
-          .timeout(const Duration(seconds: 8));
+          .timeout(manifestTimeout);
 
       final audioStreams = manifest.audioOnly;
       if (audioStreams.isNotEmpty) {

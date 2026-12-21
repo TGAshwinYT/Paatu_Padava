@@ -21,6 +21,7 @@ import 'youtube/youtube_title_cleaner.dart';
 import '../logic/track_quality_filter.dart';
 import '../data/repositories/song_repository.dart';
 
+part 'youtube/youtube_stream_probe.dart';
 part 'youtube/youtube_stream_resolver.dart';
 
 class YouTubeClient {
@@ -297,7 +298,9 @@ class YouTubeClient {
   static Future<List<TrackEntity>> searchMusicTracks(String query, {int limit = 15}) =>
       YouTubeSearchParser.searchMusicTracks(query, limit: limit);
 
-  /// Primary multi-tier client-side YouTube search:
+  static final Map<String, Future<List<TrackEntity>>> _inFlightSearchTracks = {};
+
+  /// Primary multi-tier client-side YouTube search (with in-flight deduplication):
   /// 1. Primary: YouTube Music WEB_REMIX endpoint (clean studio releases, zero non-music video junk)
   /// 2. Fallback: Standard YouTube WEB client context (for UGC, rare mashups, and live fan covers)
   /// 3. Fallback: YouTubeExplode scraper
@@ -305,6 +308,25 @@ class YouTubeClient {
   static Future<List<TrackEntity>> searchTracks(String query, {int limit = 15}) async {
     final clean = query.trim();
     if (clean.isEmpty) return [];
+
+    final dedupKey = '${clean.toLowerCase()}::$limit';
+    final existing = _inFlightSearchTracks[dedupKey];
+    if (existing != null) {
+      return existing;
+    }
+
+    final future = _executeSearchTracks(clean, limit: limit);
+    _inFlightSearchTracks[dedupKey] = future;
+    try {
+      return await future;
+    } finally {
+      if (identical(_inFlightSearchTracks[dedupKey], future)) {
+        _inFlightSearchTracks.remove(dedupKey);
+      }
+    }
+  }
+
+  static Future<List<TrackEntity>> _executeSearchTracks(String clean, {int limit = 15}) async {
 
     // Tier 1: YouTube Music WEB_REMIX search (Pure music tracks with clean metadata)
     final musicTracks = await searchMusicTracks(clean, limit: limit);
@@ -384,8 +406,7 @@ class YouTubeClient {
     }
 
     // FALLBACK GUARANTEE: If the YouTube HTTP request fails or parses 0 items,
-    // automatically query SaavnClient.search(query) and map the results with source: 'youtube'
-    // so the "YT Music" search chip NEVER shows "No results found" for valid queries like "Anirudh".
+    // automatically query SaavnClient.search(query) and keep real source: 'saavn'.
     try {
       final saavnMatches = await SaavnClient.search(clean, limit: limit);
       if (saavnMatches.isNotEmpty) {
@@ -399,7 +420,7 @@ class YouTubeClient {
           coverUrl: s.coverUrl,
           streamUrl: s.streamUrl ?? '',
           duration: s.duration,
-          source: 'youtube',
+          source: 'saavn',
         )).toList();
       }
     } catch (fallbackErr) {
@@ -485,13 +506,13 @@ class YouTubeClient {
   /// and not 403-blocked by Google CDN. Returns true ONLY on HTTP 200 or 206.
   static Future<bool> probeStreamUrl(String url) => _probeStreamUrlImpl(url);
 
-  static Future<String?> _resolveAndVerifyStream(String cleanId) =>
-      _resolveAndVerifyStreamImpl(cleanId);
-
   /// Primary stream resolver for YouTube tracks.
   /// Queries InnerTube (ANDROID_VR & IOS) and YouTubeExplode, verifying via live HTTP probe.
+  static Future<String?> _resolveAndVerifyStream(String cleanId, {Duration? timeout}) =>
+      _resolveAndVerifyStreamImpl(cleanId, timeout: timeout);
+
   /// Returns null if all candidates fail or return 403 so StreamResolver triggers Smart Replace.
-  static Future<String?> getStreamUrl(String videoId, {String? title, String? artist}) async {
+  static Future<String?> getStreamUrl(String videoId, {String? title, String? artist, Duration? timeout}) async {
     final cleanId = extractVideoId(videoId) ?? videoId.trim();
     if (cleanId.isEmpty) return null;
 
@@ -503,7 +524,7 @@ class YouTubeClient {
       _streamCache.remove(cleanId);
     }
 
-    final verifiedUrl = await _resolveAndVerifyStream(cleanId);
+    final verifiedUrl = await _resolveAndVerifyStream(cleanId, timeout: timeout);
     if (verifiedUrl != null && verifiedUrl.isNotEmpty) {
       _streamCache[cleanId] = _CachedAudioStream(verifiedUrl, DateTime.now().add(const Duration(hours: 3)));
       return verifiedUrl;
@@ -513,8 +534,8 @@ class YouTubeClient {
   }
 
   /// Backward-compatible alias for [getStreamUrl]
-  static Future<String?> getAudioStreamUrl(String videoId, {String? title, String? artist}) =>
-      getStreamUrl(videoId, title: title, artist: artist);
+  static Future<String?> getAudioStreamUrl(String videoId, {String? title, String? artist, Duration? timeout}) =>
+      getStreamUrl(videoId, title: title, artist: artist, timeout: timeout);
 
 
   /// Fetches native timed subtitles/closed captions from a YouTube video if available.
@@ -573,8 +594,10 @@ class YouTubeClient {
 class YoutubeClient {
   Future<List<Song>> search(String query, {int limit = 15}) => YouTubeClient.search(query, limit: limit);
   Future<List<TrackEntity>> searchTracks(String query, {int limit = 15}) => YouTubeClient.searchTracks(query, limit: limit);
-  Future<String?> getStreamUrl(String videoId, {String? title, String? artist}) => YouTubeClient.getStreamUrl(videoId, title: title, artist: artist);
-  Future<String?> getAudioStreamUrl(String videoId, {String? title, String? artist}) => YouTubeClient.getAudioStreamUrl(videoId, title: title, artist: artist);
+  Future<String?> getStreamUrl(String videoId, {String? title, String? artist, Duration? timeout}) =>
+      YouTubeClient.getStreamUrl(videoId, title: title, artist: artist, timeout: timeout);
+  Future<String?> getAudioStreamUrl(String videoId, {String? title, String? artist, Duration? timeout}) =>
+      YouTubeClient.getAudioStreamUrl(videoId, title: title, artist: artist, timeout: timeout);
 }
 
 class _CachedAudioStream {

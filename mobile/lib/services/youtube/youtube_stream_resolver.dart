@@ -175,12 +175,6 @@ Future<String?> _raceInnertubeConfigs(
         final streamingData = data['streamingData'] as Map<String, dynamic>?;
         if (streamingData == null) return null;
 
-        final hlsUrl = streamingData['hlsManifestUrl']?.toString();
-        if (hlsUrl != null && hlsUrl.isNotEmpty && await _probeStreamUrlImpl(hlsUrl)) {
-          AppLogger.log('YouTubeClient', 'Method A: Returned verified HLS .m3u8 URL from ${config['name']} for $cleanId');
-          return hlsUrl;
-        }
-
         final formats = (streamingData['adaptiveFormats'] as List<dynamic>?) ?? [];
         final audioFormats = formats.where((f) {
           final mime = f['mimeType']?.toString().toLowerCase() ?? '';
@@ -222,6 +216,12 @@ Future<String?> _raceInnertubeConfigs(
             AppLogger.log('YouTubeClient', 'InnerTube ${config['name']} direct stream verified for $cleanId');
             return candidate;
           }
+        }
+
+        final hlsUrl = streamingData['hlsManifestUrl']?.toString();
+        if (hlsUrl != null && hlsUrl.isNotEmpty && await _probeStreamUrlImpl(hlsUrl)) {
+          AppLogger.log('YouTubeClient', 'Method A: Returned verified HLS .m3u8 URL from ${config['name']} for $cleanId');
+          return hlsUrl;
         }
       }
       } catch (e) {

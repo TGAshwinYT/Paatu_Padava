@@ -85,7 +85,7 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
       final failingMeta = failingUri != null
           ? 'host=${failingUri.host} c=${failingUri.queryParameters['c'] ?? '-'} expire=${failingUri.queryParameters['expire'] ?? '-'}'
           : 'host=none';
-      AppLogger.log('ExoPlayerDiagnostic', '[$context] Real Error for "${current.title}" (${current.id}) [${current.source}] ($failingMeta): $diagnostic');
+      AppLogger.log('ExoPlayerDiagnostic', '[$context] Real Error for "${current.title}" (${current.id}) [${current.source}] ($failingMeta): $diagnostic', level: LogLevel.warn);
       final isSaavnCdn = current.source == 'saavn' ||
           current.source == 'jiosaavn' ||
           (failingUrl != null && failingUrl.contains('saavncdn.com'));
@@ -272,7 +272,7 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                 return;
               } catch (recoveryErr, recoveryStack) {
                 final recDiag = await AudioQueueHandler.diagnosePlaybackError(current, recoveryErr, recoveryStack);
-                AppLogger.log('ExoPlayerDiagnostic', 'Fallback play attempt $attempt/3 failed for "${current.title}": $recDiag');
+                AppLogger.log('ExoPlayerDiagnostic', 'Fallback play attempt $attempt/3 failed for "${current.title}": $recDiag', level: LogLevel.warn);
               }
             }
             // Invalidate the failing URL so the next retry attempt does not reuse it.

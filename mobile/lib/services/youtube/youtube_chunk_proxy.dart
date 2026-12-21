@@ -269,6 +269,7 @@ class YouTubeChunkProxy {
               AppLogger.log(
                 'YouTubeChunkProxy',
                 'refresh rejected (itag/clen mismatch) for itag=${entry.itag}',
+                level: LogLevel.warn,
               );
               break;
             }
@@ -276,7 +277,8 @@ class YouTubeChunkProxy {
             if (lastStatus != HttpStatus.ok && lastStatus != HttpStatus.partialContent) {
               AppLogger.log(
                 'YouTubeChunkProxy',
-                'Chunk HTTP $lastStatus for range $offset-$chunkEnd',
+                'Chunk HTTP $lastStatus for range $offset-$chunkEnd (c=${Uri.tryParse(entry.remoteUrl)?.queryParameters['c'] ?? '-'})',
+                level: LogLevel.warn,
               );
               try {
                 await streamed.stream.drain<void>();

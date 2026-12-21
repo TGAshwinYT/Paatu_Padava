@@ -58,11 +58,11 @@ Future<bool> _probeStreamUrlImpl(String url) async {
     final client = http.Client();
     try {
       final req = http.Request('GET', probeUri)..headers.addAll(headers);
-      final streamed = await client.send(req).timeout(const Duration(seconds: 3));
+      final streamed = await client.send(req).timeout(const Duration(seconds: 5));
       final isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
       if (isValid && useChunkProbe) {
         final collected = <int>[];
-        await for (final chunk in streamed.stream) {
+        await for (final chunk in streamed.stream.timeout(const Duration(seconds: 5))) {
           if (collected.length < probeBytes) {
             final remaining = probeBytes - collected.length;
             collected.addAll(chunk.length <= remaining ? chunk : chunk.sublist(0, remaining));
@@ -89,40 +89,40 @@ Future<String?> _resolveDirectInnertubeStreamImpl(String cleanId) async {
   final allConfigs = InnerTubeConfigService.healthyClientConfigs;
   if (allConfigs.isEmpty) return null;
 
-  // Run fast IOS clients first (avoids saturating dart:io's 6-conn/host limit
-  // against www.youtube.com with clients that commonly bot-challenge).
-  final iosConfigs = allConfigs
-      .where((c) => (c['name']?.toString() ?? '').startsWith('IOS'))
-      .toList();
-  final fallbackConfigs = allConfigs
-      .where((c) => !(c['name']?.toString() ?? '').startsWith('IOS'))
-      .toList();
+  bool isPrimaryClient(Map<String, dynamic> c) {
+    final name = c['name']?.toString() ?? '';
+    return name == 'ANDROID_VR' || name.startsWith('IOS');
+  }
 
-  if (iosConfigs.isNotEmpty) {
-    final iosUrl = await _raceInnertubeConfigs(cleanId, iosConfigs)
-        .timeout(const Duration(seconds: 10), onTimeout: () => null);
-    if (iosUrl != null && iosUrl.isNotEmpty) return iosUrl;
-  }
-  if (fallbackConfigs.isNotEmpty) {
-    return await _raceInnertubeConfigs(cleanId, fallbackConfigs)
-        .timeout(const Duration(seconds: 5), onTimeout: () => null);
-  }
-  return null;
+  final primaryConfigs = allConfigs.where(isPrimaryClient).toList();
+  final secondaryConfigs = allConfigs.where((c) => !isPrimaryClient(c)).toList();
+
+  return await _raceInnertubeConfigs(
+    cleanId,
+    primaryConfigs: primaryConfigs,
+    secondaryConfigs: secondaryConfigs,
+  ).timeout(const Duration(seconds: 12), onTimeout: () => null);
 }
 
 Future<String?> _raceInnertubeConfigs(
-  String cleanId,
-  List<Map<String, dynamic>> configs,
-) async {
-  if (configs.isEmpty) return null;
+  String cleanId, {
+  required List<Map<String, dynamic>> primaryConfigs,
+  required List<Map<String, dynamic>> secondaryConfigs,
+}) async {
+  final total = primaryConfigs.length + secondaryConfigs.length;
+  if (total == 0) return null;
 
   final completer = Completer<String?>();
-  int remaining = configs.length;
+  int remaining = total;
   int removedOrPrivateVotes = 0;
 
-  for (final config in configs) {
+  void launchConfig(Map<String, dynamic> config, {Duration delay = Duration.zero}) {
     () async {
       try {
+        if (delay > Duration.zero) {
+          await Future<void>.delayed(delay);
+          if (completer.isCompleted) return null;
+        }
         final uri = Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
         final payload = jsonEncode({
           'context': {'client': config['client']},
@@ -243,8 +243,15 @@ Future<String?> _raceInnertubeConfigs(
     });
   }
 
+  for (final config in primaryConfigs) {
+    launchConfig(config);
+  }
+  for (final config in secondaryConfigs) {
+    launchConfig(config, delay: const Duration(milliseconds: 1500));
+  }
+
   try {
-    return await completer.future.timeout(const Duration(seconds: 10), onTimeout: () => null);
+    return await completer.future.timeout(const Duration(seconds: 12), onTimeout: () => null);
   } catch (e) {
     AppLogger.debug('YoutubeClient', 'Handled exception: $e');
     return null;

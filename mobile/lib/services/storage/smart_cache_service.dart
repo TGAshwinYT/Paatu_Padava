@@ -212,7 +212,7 @@ class SmartCacheService {
       unawaited(() async {
         try {
           if (!ConnectivityService.currentIsOnline) return;
-          if (SettingsManager.downloadWifiOnlyNotifier.value) {
+          if (SettingsManager.smartCacheWifiOnlyNotifier.value) {
             final isWifi = await ConnectivityService.isWifi();
             if (!isWifi) return;
           }

@@ -92,13 +92,44 @@ int _chunkEndForImpl(int offset, int start, int end) {
   return candidate <= end ? candidate : end;
 }
 
-Future<void> _drainQuietlyImpl(Future<http.StreamedResponse>? pending) async {
+typedef _PrefetchResult = ({
+  http.StreamedResponse? response,
+  Object? error,
+  StackTrace? stackTrace,
+});
+
+Future<void> _drainQuietlyImpl(Future<_PrefetchResult>? pending) async {
   if (pending == null) return;
   try {
-    final resp = await pending;
-    await resp.stream.drain<void>();
+    final res = await pending;
+    if (res.response != null) {
+      await res.response!.stream.drain<void>();
+    }
   } catch (_) {}
 }
+
+Future<http.StreamedResponse> _sendChunkRequestImpl(
+  http.Client client,
+  _ProxiedStreamEntry entry,
+  int offset,
+  int chunkEnd,
+) =>
+    client
+        .send(http.Request('GET', YouTubeChunkProxy.buildChunkUri(entry.remoteUrl, offset, chunkEnd))
+          ..headers.addAll(YouTubeChunkProxy.buildChunkHeaders(entry.remoteUrl, offset, chunkEnd)))
+        .timeout(YouTubeChunkProxy._headerTimeout);
+
+Future<_PrefetchResult> _prefetchChunkImpl(
+  http.Client client,
+  _ProxiedStreamEntry entry,
+  int offset,
+  int chunkEnd,
+) =>
+    _sendChunkRequestImpl(client, entry, offset, chunkEnd).then<_PrefetchResult>(
+      (resp) => (response: resp, error: null, stackTrace: null),
+      onError: (Object e, StackTrace st) =>
+          (response: null, error: e, stackTrace: st),
+    );
 
 Future<int> _resolveMissingContentLengthImpl(
   http.Client client,

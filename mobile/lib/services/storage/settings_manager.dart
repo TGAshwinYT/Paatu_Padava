@@ -58,7 +58,8 @@ class SettingsManager {
   static final ValueNotifier<bool> dynamicBackgroundNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<bool> indicRomanizationNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<bool> keepScreenAwakeNotifier = ValueNotifier<bool>(false);
-  static final ValueNotifier<bool> downloadWifiOnlyNotifier = ValueNotifier<bool>(true);
+  static final ValueNotifier<bool> downloadWifiOnlyNotifier = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> smartCacheWifiOnlyNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<String> downloadPathNotifier = ValueNotifier<String>('Internal Storage');
   static final ValueNotifier<String> homeHeroBannerModeNotifier = ValueNotifier<String>('smart');
   static final ValueNotifier<String> homeTop10ChartLayoutNotifier = ValueNotifier<String>('vertical');
@@ -188,7 +189,8 @@ class SettingsManager {
     dynamicBackgroundNotifier.value = _box.get('dynamic_background', defaultValue: true) as bool;
     indicRomanizationNotifier.value = _box.get('indic_romanization', defaultValue: true) as bool;
     keepScreenAwakeNotifier.value = _box.get('keep_screen_awake', defaultValue: false) as bool;
-    downloadWifiOnlyNotifier.value = _box.get('download_wifi_only', defaultValue: true) as bool;
+    downloadWifiOnlyNotifier.value = _box.get('download_wifi_only', defaultValue: false) as bool;
+    smartCacheWifiOnlyNotifier.value = _box.get('smart_cache_wifi_only', defaultValue: true) as bool;
     downloadPathNotifier.value = _box.get('download_path', defaultValue: 'Internal Storage') as String;
     homeHeroBannerModeNotifier.value = _box.get('home_hero_banner_mode', defaultValue: 'smart') as String;
     homeTop10ChartLayoutNotifier.value = _box.get('home_top10_chart_layout', defaultValue: 'vertical') as String;
@@ -274,8 +276,10 @@ class SettingsManager {
   }
 
   static Future<void> setDownloadWifiOnly(bool enabled) async {
-    downloadWifiOnlyNotifier.value = enabled;
-    await _box.put('download_wifi_only', enabled);
+    downloadWifiOnlyNotifier.value = enabled; await _box.put('download_wifi_only', enabled);
+  }
+  static Future<void> setSmartCacheWifiOnly(bool enabled) async {
+    smartCacheWifiOnlyNotifier.value = enabled; await _box.put('smart_cache_wifi_only', enabled);
   }
 
   static Future<void> setDownloadPath(String path) async {
@@ -350,13 +354,10 @@ class SettingsManager {
   }
 
   static Future<void> setVolumeNormalization(bool enabled) async {
-    volumeNormalizationNotifier.value = enabled;
-    await _box.put('volume_normalization', enabled);
+    volumeNormalizationNotifier.value = enabled; await _box.put('volume_normalization', enabled);
   }
-
   static Future<void> setAutoplay(bool enabled) async {
-    autoplayNotifier.value = enabled;
-    await _box.put('autoplay', enabled);
+    autoplayNotifier.value = enabled; await _box.put('autoplay', enabled);
   }
 
   static Future<void> setCrossfadeSeconds(int seconds) async {
@@ -366,13 +367,10 @@ class SettingsManager {
   }
 
   static Future<void> setDualPlayerCrossfadeEnabled(bool enabled) async {
-    dualPlayerCrossfadeNotifier.value = enabled;
-    await _box.put('dual_player_crossfade_enabled', enabled);
+    dualPlayerCrossfadeNotifier.value = enabled; await _box.put('dual_player_crossfade_enabled', enabled);
   }
-
   static Future<void> setBeatMatchedTransitions(bool enabled) async {
-    beatMatchedTransitionsNotifier.value = enabled;
-    await _box.put('beat_match_transitions_enabled', enabled);
+    beatMatchedTransitionsNotifier.value = enabled; await _box.put('beat_match_transitions_enabled', enabled);
   }
 
   static Future<void> setTransitionPhraseBeats(int beats) async {

@@ -160,14 +160,12 @@ class YouTubeChunkProxy {
       _isValidRefreshImpl(entry, candidateUrl);
 
   Future<http.StreamedResponse> _sendChunkRequest(
-    _ProxiedStreamEntry entry,
-    int offset,
-    int chunkEnd,
-  ) =>
-      _httpClient
-          .send(http.Request('GET', buildChunkUri(entry.remoteUrl, offset, chunkEnd))
-            ..headers.addAll(buildChunkHeaders(entry.remoteUrl, offset, chunkEnd)))
-          .timeout(_headerTimeout);
+          _ProxiedStreamEntry entry, int offset, int chunkEnd) =>
+      _sendChunkRequestImpl(_httpClient, entry, offset, chunkEnd);
+
+  Future<_PrefetchResult> _prefetchChunk(
+          _ProxiedStreamEntry entry, int offset, int chunkEnd) =>
+      _prefetchChunkImpl(_httpClient, entry, offset, chunkEnd);
 
   Future<void> _handleRequest(HttpRequest request) async {
     final segments = request.uri.pathSegments;
@@ -201,14 +199,7 @@ class YouTubeChunkProxy {
 
     if (request.method == 'HEAD') {
       _writeProxyResponseHeadersImpl(
-        request.response,
-        entry,
-        start,
-        end,
-        total,
-        responseLength,
-        isPartial,
-      );
+          request.response, entry, start, end, total, responseLength, isPartial);
       await request.response.close();
       return;
     }
@@ -216,21 +207,14 @@ class YouTubeChunkProxy {
     int offset = start;
     bool headersSent = false;
     bool clientDisconnected = false;
-    Future<http.StreamedResponse>? prefetchedNext;
+    Future<_PrefetchResult>? prefetchedNext;
 
     try {
       final prefix = entry.initialPrefix;
       if (start == 0 && prefix != null && prefix.isNotEmpty) {
         final serveLen = responseLength < prefix.length ? responseLength : prefix.length;
         _writeProxyResponseHeadersImpl(
-          request.response,
-          entry,
-          start,
-          end,
-          total,
-          responseLength,
-          isPartial,
-        );
+            request.response, entry, start, end, total, responseLength, isPartial);
         headersSent = true;
         request.response.add(serveLen == prefix.length ? prefix : prefix.sublist(0, serveLen));
         await request.response.flush();
@@ -248,7 +232,16 @@ class YouTubeChunkProxy {
           try {
             final pending = prefetchedNext;
             prefetchedNext = null;
-            final streamed = await (pending ?? _sendChunkRequest(entry, offset, chunkEnd));
+            final http.StreamedResponse streamed;
+            if (pending != null) {
+              final res = await pending;
+              if (res.error != null) {
+                Error.throwWithStackTrace(res.error!, res.stackTrace!);
+              }
+              streamed = res.response!;
+            } else {
+              streamed = await _sendChunkRequest(entry, offset, chunkEnd);
+            }
             lastStatus = streamed.statusCode;
 
             if (!entry.loggedStart) {
@@ -314,7 +307,7 @@ class YouTubeChunkProxy {
             final nextOffset = chunkEnd + 1;
             if (nextOffset <= end) {
               final nextEnd = _chunkEndForImpl(nextOffset, start, end);
-              prefetchedNext = _sendChunkRequest(entry, nextOffset, nextEnd);
+              prefetchedNext = _prefetchChunk(entry, nextOffset, nextEnd);
             }
 
             await for (final bytes in streamed.stream.timeout(_bodyIdleTimeout)) {

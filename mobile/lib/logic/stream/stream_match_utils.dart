@@ -156,7 +156,7 @@ class StreamMatchUtils {
 
     if (target.duration > 0 && candidate.duration > 0) {
       final diff = (candidate.duration - target.duration).abs();
-      final allowedTolerance = (isDirectTitleMatch || target.source == 'youtube' || candidate.source == 'youtube') ? 60 : 30;
+      final allowedTolerance = (isDirectTitleMatch && (target.source == 'youtube' || candidate.source == 'youtube')) ? 45 : 20;
       if (diff > allowedTolerance) {
         return false;
       }
@@ -196,7 +196,7 @@ class StreamMatchUtils {
         final bool isTargetFromYouTube = target.source == 'youtube' || ArtistSanitizer.isRecordLabelOrChannel(target.artist);
         final bool canBypassArtist = isExactTitleMatch &&
             hasBothDurations &&
-            (durDiff <= 45 || (isTargetFromYouTube && durDiff <= 60));
+            (durDiff <= 25 || (isTargetFromYouTube && durDiff <= 45));
         if (!canBypassArtist) {
           return false;
         }

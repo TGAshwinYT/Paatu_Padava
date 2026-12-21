@@ -54,8 +54,10 @@ extension PlayerStreamsExt on PaatuAudioHandler {
     _playbackEventSub = _playerFacade.playbackEventStream.listen(
       (event) {
         if (_player.duration != null && _player.duration!.inMilliseconds > 0) {
-          if (currentSong != null && currentSong!.duration == 0) {
-            currentSong!.duration = _player.duration!.inSeconds;
+          final realSec = _player.duration!.inSeconds;
+          if (currentSong != null &&
+              (currentSong!.duration == 0 || (currentSong!.duration - realSec).abs() > 3)) {
+            currentSong!.duration = realSec;
           }
           if (mediaItem.value != null && mediaItem.value?.duration != _player.duration) {
             mediaItem.add(mediaItem.value!.copyWith(duration: _player.duration));
@@ -77,8 +79,10 @@ extension PlayerStreamsExt on PaatuAudioHandler {
     try {
       _durationSub = _playerFacade.durationStream.listen((dur) {
         if (dur != null && dur.inMilliseconds > 0) {
-          if (currentSong != null && currentSong!.duration == 0) {
-            currentSong!.duration = dur.inSeconds;
+          final realSec = dur.inSeconds;
+          if (currentSong != null &&
+              (currentSong!.duration == 0 || (currentSong!.duration - realSec).abs() > 3)) {
+            currentSong!.duration = realSec;
           }
           if (mediaItem.value != null && mediaItem.value?.duration != dur) {
             mediaItem.add(mediaItem.value!.copyWith(duration: dur));

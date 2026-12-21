@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:hive/hive.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/dsa/lru_cache.dart';
 import '../../services/platform/app_logger.dart';
 import '../../services/youtube_client.dart';
@@ -19,6 +20,7 @@ class StreamCacheEntry {
 class StreamCacheStore {
   static const Duration cacheTtl = Duration(hours: 3);
   static const String _mappingBoxName = 'resolved_stream_mappings';
+  static const String _mappingPurgeFlagKey = 'resolved_stream_mappings_v2_purged';
   static Box? _mappingBox;
 
   static final LruCache<String, StreamCacheEntry> _streamCache =
@@ -54,10 +56,24 @@ class StreamCacheStore {
       } else {
         _mappingBox = Hive.box(_mappingBoxName);
       }
+      await _purgeLegacyMappingsOnce();
       return true;
     } catch (e, stack) {
       AppLogger.recordError(e, stack, context: 'StreamCacheStore.init');
       return false;
+    }
+  }
+
+  static Future<void> _purgeLegacyMappingsOnce() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_mappingPurgeFlagKey) == true) return;
+      await _mappingBox?.clear();
+      _deletedMappingIds.clear();
+      await prefs.setBool(_mappingPurgeFlagKey, true);
+      AppLogger.log('StreamResolver', 'Purged legacy resolved_stream_mappings on upgrade');
+    } catch (e) {
+      AppLogger.debug('StreamResolver', 'Legacy mapping purge notice: $e');
     }
   }
 

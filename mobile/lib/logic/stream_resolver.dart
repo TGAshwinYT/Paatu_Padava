@@ -182,10 +182,16 @@ class DefaultStreamResolver implements StreamResolver {
             try {
               final directSong = await SaavnClient.getSongDetails(targetId).timeout(_stageTimeout, onTimeout: () => null);
               if (directSong != null && directSong.streamUrl != null && directSong.streamUrl!.contains('saavncdn.com')) {
-                song.source = 'saavn';
-                song.streamUrl = directSong.streamUrl;
-                cacheStream(song.id, directSong.streamUrl!, source: 'saavn');
-                return directSong.streamUrl;
+                if (!verifyMatch(directSong, song)) {
+                  AppLogger.log('StreamResolver', 'Saved mapping saavn:$targetId failed verification for "${song.title}"; deleting');
+                  StreamCacheStore.deleteResolvedMapping(song.id);
+                } else {
+                  AppLogger.log('StreamResolver', 'using saved mapping saavn:$targetId for "${song.title}"');
+                  song.source = 'saavn';
+                  song.streamUrl = directSong.streamUrl;
+                  cacheStream(song.id, directSong.streamUrl!, source: 'saavn');
+                  return directSong.streamUrl;
+                }
               }
             } catch (e) {
       AppLogger.debug('StreamResolver', 'Handled exception: $e');
@@ -196,6 +202,7 @@ class DefaultStreamResolver implements StreamResolver {
                   .getStreamUrl(targetId, title: song.title, artist: song.artist)
                   .timeout(const Duration(seconds: 10), onTimeout: () => null);
               if (ytUrl != null && ytUrl.isNotEmpty) {
+                AppLogger.log('StreamResolver', 'using saved mapping youtube:$targetId for "${song.title}"');
                 song.source = 'youtube';
                 song.streamUrl = ytUrl;
                 cacheStream(song.id, ytUrl, source: 'youtube');
@@ -353,7 +360,8 @@ class DefaultStreamResolver implements StreamResolver {
             .timeout(_stageTimeout, onTimeout: () => <Song>[]);
         for (final match in saavnMatchesA) {
           if (match.streamUrl != null && match.streamUrl!.contains('saavncdn.com')) {
-            if (song.duration > 0 && match.duration > 0 && (song.duration - match.duration).abs() > 60) {
+            final maxDurDiff = song.source == 'youtube' ? 45 : 20;
+            if (song.duration > 0 && match.duration > 0 && (song.duration - match.duration).abs() > maxDurDiff) {
               continue;
             }
             if (!verifyMatch(match, song)) {
@@ -379,7 +387,8 @@ class DefaultStreamResolver implements StreamResolver {
             .timeout(_stageTimeout, onTimeout: () => <Song>[]);
         for (final match in saavnMatchesB) {
           if (match.streamUrl != null && match.streamUrl!.contains('saavncdn.com')) {
-            if (song.duration > 0 && match.duration > 0 && (song.duration - match.duration).abs() > 60) {
+            final maxDurDiff = song.source == 'youtube' ? 45 : 20;
+            if (song.duration > 0 && match.duration > 0 && (song.duration - match.duration).abs() > maxDurDiff) {
               continue;
             }
             if (!verifyMatch(match, song)) {
@@ -504,17 +513,14 @@ class DefaultStreamResolver implements StreamResolver {
     final cleanTitleOnly = extractCleanTitleOnly(song.title);
     final bool isCompilation = isLongFormOrCompilation(song);
     final bool shouldPrioritizeYouTube = forceYouTubeFallback ||
-        (!forceSaavnFallback &&
-            (song.source == 'youtube' || (isCompilation && song.duration > 600)));
+        (isCompilation && (song.source == 'youtube' || song.duration > 600));
 
     if (shouldPrioritizeYouTube) {
       AppLogger.log(
         'StreamResolver',
         forceYouTubeFallback
             ? 'Bypassing Saavn search: forceYouTubeFallback is true for "${song.title}". Direct YouTube extraction prioritized.'
-            : song.source == 'youtube'
-                ? 'Bypassing Saavn hedge: source=youtube for "${song.title}". Direct YouTube extraction prioritized.'
-                : 'Bypassing Saavn Stage A/B search: "${song.title}" is a long-form compilation (${song.duration}s). Direct YouTube extraction prioritized.',
+            : 'Bypassing Saavn Stage A/B search: "${song.title}" is a long-form compilation (${song.duration}s). Direct YouTube extraction prioritized.',
       );
       final ytUrl = await _resolveViaYouTube(song);
       if (ytUrl != null && ytUrl.isNotEmpty) {
@@ -532,9 +538,7 @@ class DefaultStreamResolver implements StreamResolver {
         return saavnUrl;
       }
     } else {
-      // ── Hedged Parallel Race (Saavn first; if > 600ms or fails, launch YouTube) ──
-      // Optimization: if the song's YouTube video ID is already permanently unplayable
-      // (geo-blocked, age-gated, deleted), skip the hedge entirely and go straight to Saavn.
+      // ── Parallel Race (Saavn + YouTube at 0ms; brief 150ms preference for 320k Saavn) ──
       final String? knownYtId = (song.source == 'youtube' && song.id.length == 11) ? song.id : null;
       if (knownYtId != null && YouTubeClient.isKnownUnplayable(knownYtId)) {
         AppLogger.log('StreamResolver',
@@ -547,7 +551,6 @@ class DefaultStreamResolver implements StreamResolver {
       var ytDone = false;
       String? saavnResult;
       String? ytResult;
-      Timer? hedgeTimer;
       Future<String?>? ytFuture;
       late final Future<String?> saavnFuture;
 
@@ -557,7 +560,7 @@ class DefaultStreamResolver implements StreamResolver {
           ytDone = true;
           ytResult = res;
           if (res != null && res.isNotEmpty && !saavnDone) {
-            await Future.any<Object?>([saavnFuture, Future.delayed(const Duration(milliseconds: 400))]);
+            await Future.any<Object?>([saavnFuture, Future.delayed(const Duration(milliseconds: 150))]);
           }
           if (!completer.isCompleted) {
             if (saavnResult != null && saavnResult!.isNotEmpty) {
@@ -599,11 +602,8 @@ class DefaultStreamResolver implements StreamResolver {
         return null;
       });
 
-      hedgeTimer = Timer(const Duration(milliseconds: 600), () {
-        if (!completer.isCompleted) {
-          launchYouTube();
-        }
-      });
+      // Launch YouTube immediately at 0ms alongside Saavn to eliminate cold-start wait.
+      launchYouTube();
 
       Future<String?> waitFallback() async {
         try {
@@ -621,7 +621,6 @@ class DefaultStreamResolver implements StreamResolver {
         waitFallback(),
       ]);
 
-      hedgeTimer.cancel();
       if (ytFuture != null) {
         unawaited(ytFuture!.catchError((_) => null));
       }

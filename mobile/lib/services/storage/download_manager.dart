@@ -9,6 +9,7 @@ import '../../domain/models/lyrics_state.dart';
 import '../network/lyrics_client.dart';
 import '../network/saavn_client.dart';
 import 'settings_manager.dart';
+import '../youtube/youtube_chunk_proxy.dart';
 import '../youtube_client.dart';
 import '../platform/error_handler.dart';
 import '../../core/dsa/bloom_filter.dart';
@@ -526,12 +527,16 @@ class DownloadManager {
         song.id: 0.0,
       };
 
-      int expectedTotalBytes = -1;
+      final expectedClen = int.tryParse(Uri.tryParse(audioUrl)?.queryParameters['clen'] ?? '') ?? -1;
+      int expectedTotalBytes = expectedClen;
+
+      final downloadUrl = await YouTubeChunkProxy.wrapIfNeeded(audioUrl);
+      final isProxied = downloadUrl != audioUrl;
 
       // googlevideo.com refuses downloads whose User-Agent doesn't match the
       // client that issued the URL.
-      final ytDownloadHeaders = YouTubeClient.isYouTubeStreamUrl(audioUrl)
-          ? (Map<String, String>.from(YouTubeClient.headersForUrl(audioUrl))..remove('Range'))
+      final ytDownloadHeaders = (!isProxied && YouTubeClient.isYouTubeStreamUrl(downloadUrl))
+          ? (Map<String, String>.from(YouTubeClient.headersForUrl(downloadUrl))..remove('Range'))
           : null;
 
       String? localCoverFilePath;
@@ -549,7 +554,7 @@ class DownloadManager {
               .catchError((_) => null);
       final downloadFutures = <Future<dynamic>>[
         _downloadFile(
-          audioUrl,
+          downloadUrl,
           tempFilePath,
           headers: ytDownloadHeaders,
           cancelToken: cancelToken,

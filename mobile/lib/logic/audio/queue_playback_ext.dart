@@ -96,7 +96,12 @@ extension QueuePlaybackExt on AudioQueueHandler {
           }
           _startVolumeWatchdog(song);
         }
-        preloadUpcomingTracks();
+        final scheduledToken = _sessionToken;
+        Future.delayed(const Duration(seconds: 12), () {
+          if (!_isDisposed && _sessionToken == scheduledToken) {
+            preloadUpcomingTracks();
+          }
+        });
       }
     } finally {
       _isTransitioning = false;

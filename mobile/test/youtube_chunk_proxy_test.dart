@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:paatu_padava_mobile/services/youtube/youtube_chunk_proxy.dart';
@@ -218,6 +219,77 @@ void main() {
           final body = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
           expect(res.statusCode, equals(HttpStatus.partialContent));
           expect(body, equals([10, 20, 30, 40]));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
+
+    test('GET serves cached probe prefix immediately at offset 0 and fetches remainder', () async {
+      final requestedRanges = <String>[];
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        final range = req.uri.queryParameters['range'] ?? '';
+        requestedRanges.add(range);
+        req.response.statusCode = HttpStatus.partialContent;
+        req.response.add([4, 5, 6]);
+        await req.response.close();
+      });
+
+      try {
+        final remote = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=IOS&clen=6';
+        YouTubeChunkProxy.cacheProbePrefix(remote, Uint8List.fromList([1, 2, 3]));
+        final proxied = await YouTubeChunkProxy.instance.registerStream(remote);
+
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-');
+          final res = await req.close();
+          final body = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+          expect(res.statusCode, equals(HttpStatus.partialContent));
+          expect(body, equals([1, 2, 3, 4, 5, 6]));
+          expect(requestedRanges, equals(['3-5']));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
+
+    test('GET pipelines 512KB first chunk then 1MB subsequent chunks', () async {
+      final requestedRanges = <String>[];
+      const totalSize = 600 * 1024;
+      final payload = Uint8List.fromList(List<int>.generate(totalSize, (i) => i & 0xFF));
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        final range = req.uri.queryParameters['range'] ?? '';
+        requestedRanges.add(range);
+        final parts = range.split('-');
+        final start = int.parse(parts[0]);
+        final end = int.parse(parts[1]);
+        req.response.statusCode = HttpStatus.partialContent;
+        req.response.add(payload.sublist(start, end + 1));
+        await req.response.close();
+      });
+
+      try {
+        final remote =
+            'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=ANDROID_VR&clen=$totalSize';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(remote);
+
+        final client = HttpClient();
+        try {
+          final req = await client.openUrl('GET', Uri.parse(proxied));
+          req.headers.set(HttpHeaders.rangeHeader, 'bytes=0-');
+          final res = await req.close();
+          final body = await res.fold<List<int>>(<int>[], (a, b) => a..addAll(b));
+          expect(body.length, equals(totalSize));
+          expect(body, equals(payload));
+          expect(requestedRanges, equals(['0-524287', '524288-${totalSize - 1}']));
         } finally {
           client.close();
         }

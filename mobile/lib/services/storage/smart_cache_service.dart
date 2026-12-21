@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../domain/models/song.dart';
 import '../../domain/models/lyrics_state.dart';
 import '../../logic/stream_resolver.dart';
 import '../network/lyrics_client.dart';
 import '../platform/app_logger.dart';
+import '../youtube/youtube_chunk_proxy.dart';
 import 'download_manager.dart';
 import '../network/connectivity_service.dart';
 import 'settings_manager.dart';
@@ -21,11 +23,13 @@ class SmartCacheService {
   static const int maxCacheBytes = 150 * 1024 * 1024; // 150 MB smart cache cap (~30 tracks)
   static const int minValidAudioSizeBytes = 100 * 1024; // 100 KB sanity minimum
 
+  static const String _purgeFlagKey = 'smart_cache_v2_verified_purged';
+
   static final HttpClient _httpClient = HttpClient()
     ..connectionTimeout = const Duration(seconds: 10)
     ..idleTimeout = const Duration(seconds: 15);
 
-  Future<void> _downloadFile(String url, String savePath, {Map<String, String>? headers}) async {
+  Future<int> _downloadFile(String url, String savePath, {Map<String, String>? headers}) async {
     final uri = Uri.parse(url);
     final request = await _httpClient.getUrl(uri);
     headers?.forEach((k, v) => request.headers.set(k, v));
@@ -33,6 +37,7 @@ class SmartCacheService {
     if (response.statusCode >= 400) {
       throw HttpException('Pre-cache download failed with status ${response.statusCode}', uri: uri);
     }
+    final expectedBytes = response.contentLength;
     final file = File(savePath);
     final sink = file.openWrite();
     try {
@@ -40,15 +45,18 @@ class SmartCacheService {
     } finally {
       await sink.close();
     }
+    return expectedBytes;
   }
 
   final Map<String, File> _cachedAudioMap = {};
   final Map<String, int> _cacheSizeBytes = {};
+  final Map<String, int> _expectedSizeBytes = {};
   final Map<String, DateTime> _cacheLastAccessed = {};
   int _totalCacheBytes = 0;
   final Set<String> _activeDownloadingSongIds = {};
   Directory? _smartCacheDir;
   bool _isInitialized = false;
+  Timer? _stabilityTimer;
 
   /// In-memory reactive counter of cached songs for UI/diagnostic visibility
   final ValueNotifier<int> cachedSongsCountNotifier = ValueNotifier<int>(0);
@@ -62,6 +70,7 @@ class SmartCacheService {
       if (!await _smartCacheDir!.exists()) {
         await _smartCacheDir!.create(recursive: true);
       }
+      await _purgeLegacyUnverifiedCacheOnce();
       await _indexCachedFiles();
       _isInitialized = true;
       AppLogger.log('SmartCacheService', 'Initialized with ${_cachedAudioMap.length} pre-cached songs');
@@ -80,14 +89,22 @@ class SmartCacheService {
 
     try {
       await for (final entity in _smartCacheDir!.list()) {
-        if (entity is File && !entity.path.endsWith('.tmp')) {
+        if (entity is File && !entity.path.endsWith('.tmp') && !entity.path.endsWith('.size')) {
           final stat = await entity.stat();
           if (stat.size >= minValidAudioSizeBytes) {
             final fileName = entity.uri.pathSegments.last;
             final songId = _decodeSongIdFromFileName(fileName);
             if (songId.isNotEmpty) {
+              final expected = _readExpectedSizeSidecar(entity.path);
+              if (expected > 0 && stat.size != expected) {
+                try {
+                  await entity.delete();
+                } catch (_) {}
+                continue;
+              }
               _cachedAudioMap[songId] = entity;
               _cacheSizeBytes[songId] = stat.size;
+              if (expected > 0) _expectedSizeBytes[songId] = expected;
               _cacheLastAccessed[songId] = stat.modified;
               _totalCacheBytes += stat.size;
             }
@@ -124,62 +141,99 @@ class SmartCacheService {
     return _activeDownloadingSongIds.contains(sanitized);
   }
 
-  /// Returns the cached audio File if available, otherwise null
+  /// Returns the cached audio File if available and complete, otherwise null.
   File? getCachedAudioFile(String songId) {
     final sanitized = songId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
     final file = _cachedAudioMap[sanitized];
     if (file != null) {
+      if (!isCacheFileComplete(songId, file)) {
+        _evictCorruptEntry(sanitized, file);
+        return null;
+      }
       _cacheLastAccessed[sanitized] = DateTime.now();
       return file;
     }
     return null;
   }
 
+  /// Verifies that [file] exists, meets the minimum size, and matches any recorded expected byte length.
+  bool isCacheFileComplete(String songId, File file) {
+    if (!file.existsSync()) return false;
+    final actual = file.lengthSync();
+    if (actual < minValidAudioSizeBytes) return false;
+    final sanitized = songId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
+    final expected = _expectedSizeBytes[sanitized] ?? _readExpectedSizeSidecar(file.path);
+    if (expected > 0 && actual != expected) return false;
+    return true;
+  }
+
+  Future<void> _purgeLegacyUnverifiedCacheOnce() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_purgeFlagKey) == true) return;
+      await clearCache();
+      await prefs.setBool(_purgeFlagKey, true);
+      AppLogger.log('SmartCacheService', 'Purged legacy unverified smart_cache files on upgrade');
+    } catch (e) {
+      AppLogger.debug('SmartCacheService', 'Legacy cache purge notice: $e');
+    }
+  }
+
+  int _readExpectedSizeSidecar(String audioPath) {
+    try {
+      final sidecar = File('$audioPath.size');
+      return sidecar.existsSync() ? (int.tryParse(sidecar.readAsStringSync().trim()) ?? -1) : -1;
+    } catch (_) {
+      return -1;
+    }
+  }
+
+  void _evictCorruptEntry(String sanitizedId, File file) {
+    final size = _cacheSizeBytes.remove(sanitizedId) ?? 0;
+    _cachedAudioMap.remove(sanitizedId);
+    _expectedSizeBytes.remove(sanitizedId);
+    _cacheLastAccessed.remove(sanitizedId);
+    _totalCacheBytes = (_totalCacheBytes - size).clamp(0, maxCacheBytes * 2);
+    cachedSongsCountNotifier.value = _cachedAudioMap.length;
+    try {
+      if (file.existsSync()) file.deleteSync();
+      final sidecar = File('${file.path}.size');
+      if (sidecar.existsSync()) sidecar.deleteSync();
+    } catch (_) {}
+  }
+
   /// Triggered whenever the active track or queue updates:
-  /// Identifies the next [preloadCount] upcoming tracks (default 2) and caches them predictively in the background.
-  void onQueueUpdated(Song? activeSong, List<Song> upcomingQueue, {int preloadCount = 2}) {
+  /// Holds predictive caching for 12s until the current song is stable, then caches [preloadCount] (default 1) track.
+  void onQueueUpdated(Song? activeSong, List<Song> upcomingQueue, {int preloadCount = 1}) {
+    _stabilityTimer?.cancel();
     if (upcomingQueue.isEmpty) return;
 
-    // Run in unawaited background task so player audio thread is never impeded
-    unawaited(() async {
-      try {
-        if (!ConnectivityService.currentIsOnline) return;
-
-        // Respect Download Over Wi-Fi Only setting to prevent unmetered cellular data drain
-        if (SettingsManager.downloadWifiOnlyNotifier.value) {
-          final isWifi = await ConnectivityService.isWifi();
-          if (!isWifi) return;
-        }
-
-        if (!_isInitialized) await init();
-
-        // Find active index
-        int activeIdx = 0;
-        if (activeSong != null) {
-          final idx = upcomingQueue.indexWhere((s) => s.id == activeSong.id);
-          if (idx != -1) activeIdx = idx;
-        }
-
-        // Slice next track (default 1)
-        final candidates = upcomingQueue
-            .skip(activeIdx + 1)
-            .take(preloadCount)
-            .toList();
-
-        for (final song in candidates) {
-          // If already manually downloaded or already in smart cache, skip
-          if (DownloadManager.isDownloaded(song.id) || isCached(song.id)) {
-            continue;
+    _stabilityTimer = Timer(const Duration(seconds: 12), () {
+      unawaited(() async {
+        try {
+          if (!ConnectivityService.currentIsOnline) return;
+          if (SettingsManager.downloadWifiOnlyNotifier.value) {
+            final isWifi = await ConnectivityService.isWifi();
+            if (!isWifi) return;
           }
-          await _cacheTrack(song);
-        }
+          if (!_isInitialized) await init();
 
-        // Run LRU eviction after caching
-        await _enforceLruCap();
-      } catch (e) {
-        AppLogger.log('SmartCacheService', 'Queue predictive pre-caching notice: $e');
-      }
-    }());
+          int activeIdx = 0;
+          if (activeSong != null) {
+            final idx = upcomingQueue.indexWhere((s) => s.id == activeSong.id);
+            if (idx != -1) activeIdx = idx;
+          }
+          final candidates = upcomingQueue.skip(activeIdx + 1).take(preloadCount).toList();
+          for (final song in candidates) {
+            if (DownloadManager.isDownloaded(song.id) || isCached(song.id)) continue;
+            await _cacheTrack(song);
+          }
+          await _enforceLruCap();
+        } catch (e) {
+          AppLogger.log('SmartCacheService', 'Queue predictive pre-caching notice: $e');
+        }
+      }());
+    });
   }
 
   /// Downloads and caches a single song (audio + lyrics) predictively
@@ -217,28 +271,34 @@ class SmartCacheService {
       final targetFile = File('${_smartCacheDir!.path}/$fileName');
       final tmpFile = File('${_smartCacheDir!.path}/$fileName.tmp');
 
-      if (targetFile.existsSync() && targetFile.lengthSync() >= minValidAudioSizeBytes) {
+      if (targetFile.existsSync() && isCacheFileComplete(song.id, targetFile)) {
         _cachedAudioMap[sanitizedId] = targetFile;
-        _activeDownloadingSongIds.remove(sanitizedId);
         return;
       }
 
       AppLogger.log('SmartCacheService', 'Predictive caching started for: "${song.title}"');
 
-      final isGoogleVideo = streamUrl.contains('googlevideo.com');
-      final headers = isGoogleVideo ? DefaultStreamResolver.streamingHeaders : null;
+      final expectedClen = int.tryParse(Uri.tryParse(streamUrl)?.queryParameters['clen'] ?? '') ?? -1;
+      final downloadUrl = await YouTubeChunkProxy.wrapIfNeeded(streamUrl);
+      final isProxied = downloadUrl != streamUrl;
+      final isGoogleVideo = downloadUrl.contains('googlevideo.com');
+      final headers = (!isProxied && isGoogleVideo) ? DefaultStreamResolver.streamingHeaders : null;
 
-      await _downloadFile(
-        streamUrl,
-        tmpFile.path,
-        headers: headers,
-      );
+      final responseLength = await _downloadFile(downloadUrl, tmpFile.path, headers: headers);
+      final expectedSize = expectedClen > 0 ? expectedClen : responseLength;
 
       if (await tmpFile.exists()) {
         final length = await tmpFile.length();
-        if (length >= minValidAudioSizeBytes) {
+        final sizeMatches = expectedSize <= 0 || length == expectedSize;
+        if (length >= minValidAudioSizeBytes && sizeMatches) {
           if (await targetFile.exists()) await targetFile.delete();
           await tmpFile.rename(targetFile.path);
+          if (expectedSize > 0) {
+            try {
+              await File('${targetFile.path}.size').writeAsString('$expectedSize');
+            } catch (_) {}
+            _expectedSizeBytes[sanitizedId] = expectedSize;
+          }
           _cachedAudioMap[sanitizedId] = targetFile;
           _cacheSizeBytes[sanitizedId] = length;
           _cacheLastAccessed[sanitizedId] = DateTime.now();
@@ -246,6 +306,7 @@ class SmartCacheService {
           cachedSongsCountNotifier.value = _cachedAudioMap.length;
           AppLogger.log('SmartCacheService', 'Predictive caching complete for: "${song.title}" (${(length / (1024 * 1024)).toStringAsFixed(1)} MB)');
         } else {
+          AppLogger.log('SmartCacheService', 'Discarding incomplete pre-cache for "${song.title}" ($length/$expectedSize bytes)');
           await tmpFile.delete();
         }
       }
@@ -304,15 +365,12 @@ class SmartCacheService {
     try {
       await for (final entity in _smartCacheDir!.list()) {
         if (entity is File) {
-          try {
-            await entity.delete();
-          } catch (e) {
-      AppLogger.debug('SmartCacheService', 'Handled exception: $e');
-    }
+          try { await entity.delete(); } catch (e) { AppLogger.debug('SmartCacheService', 'Handled exception: $e'); }
         }
       }
       _cachedAudioMap.clear();
       _cacheSizeBytes.clear();
+      _expectedSizeBytes.clear();
       _cacheLastAccessed.clear();
       _totalCacheBytes = 0;
       cachedSongsCountNotifier.value = 0;

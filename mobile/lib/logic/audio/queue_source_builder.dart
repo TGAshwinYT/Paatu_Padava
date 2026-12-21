@@ -203,7 +203,8 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
         !_hasRetriedCurrentTrack &&
         !SmartCacheService.instance.isDownloading(song.id)) {
       final smartCacheFile = SmartCacheService.instance.getCachedAudioFile(song.id);
-      if (smartCacheFile != null && smartCacheFile.existsSync()) {
+      if (smartCacheFile != null &&
+          SmartCacheService.instance.isCacheFileComplete(song.id, smartCacheFile)) {
         return AudioSource.file(smartCacheFile.path, tag: song.toMediaItem());
       }
     }

@@ -40,11 +40,13 @@ Future<bool> _probeStreamUrlImpl(String url) async {
     final clen = int.tryParse(uri.queryParameters['clen'] ?? '') ?? 0;
     final useChunkProbe =
         isGoogleVideo && !isHls && (clen > 0 || YouTubeChunkProxy.usesHeaderRange(url));
-    final Uri probeUri =
-        useChunkProbe ? YouTubeChunkProxy.buildChunkUri(url, 0, 1023) : uri;
+    const int probeBytes = 65536;
+    final Uri probeUri = useChunkProbe
+        ? YouTubeChunkProxy.buildChunkUri(url, 0, probeBytes - 1)
+        : uri;
     final Map<String, String> headers;
     if (useChunkProbe) {
-      headers = YouTubeChunkProxy.buildChunkHeaders(url, 0, 1023);
+      headers = YouTubeChunkProxy.buildChunkHeaders(url, 0, probeBytes - 1);
     } else if (isGoogleVideo) {
       final ua = YouTubeClient.userAgentForUrl(url);
       headers = isHls
@@ -58,7 +60,19 @@ Future<bool> _probeStreamUrlImpl(String url) async {
       final req = http.Request('GET', probeUri)..headers.addAll(headers);
       final streamed = await client.send(req).timeout(const Duration(seconds: 3));
       final isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
-      if (!isValid) {
+      if (isValid && useChunkProbe) {
+        final collected = <int>[];
+        await for (final chunk in streamed.stream) {
+          if (collected.length < probeBytes) {
+            final remaining = probeBytes - collected.length;
+            collected.addAll(chunk.length <= remaining ? chunk : chunk.sublist(0, remaining));
+          }
+          if (collected.length >= probeBytes) break;
+        }
+        if (collected.isNotEmpty) {
+          YouTubeChunkProxy.cacheProbePrefix(url, Uint8List.fromList(collected));
+        }
+      } else if (!isValid) {
         AppLogger.log('YouTubeClient', 'Stream probe rejected URL: HTTP ${streamed.statusCode} for $url');
       }
       return isValid;

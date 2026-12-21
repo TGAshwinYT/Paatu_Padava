@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -10,14 +11,16 @@ import 'youtube_header_utils.dart';
 part 'youtube_chunk_proxy_helpers.dart';
 
 /// Loopback HTTP proxy that translates player open-ended Range requests into
-/// bounded 512 KB chunked requests for YouTube `googlevideo.com` URLs
+/// bounded chunked requests for YouTube `googlevideo.com` URLs
 /// (using `?range=start-end` for iOS/VR/Web/TV clients and `Range:` headers for `c=ANDROID`).
 class YouTubeChunkProxy {
   YouTubeChunkProxy._();
   static final YouTubeChunkProxy instance = YouTubeChunkProxy._();
 
   static const int chunkSizeBytes = 512 * 1024;
+  static const int largeChunkSizeBytes = 1024 * 1024;
   static const int _maxEntries = 32;
+  static const int _maxProbePrefixes = 8;
   static const Duration _headerTimeout = Duration(seconds: 10);
   static const Duration _bodyIdleTimeout = Duration(seconds: 15);
   static const Duration _retryDelay = Duration(milliseconds: 300);
@@ -25,8 +28,23 @@ class YouTubeChunkProxy {
   HttpServer? _server;
   Future<HttpServer>? _starting;
   final LinkedHashMap<String, _ProxiedStreamEntry> _entries = LinkedHashMap();
+  final LinkedHashMap<String, Uint8List> _probePrefixes = LinkedHashMap();
   int _nextId = 1;
   final http.Client _httpClient = http.Client();
+
+  /// Stores probed leading bytes for [url] so playback at offset 0 starts in 0 ms.
+  static void cacheProbePrefix(String url, Uint8List bytes) {
+    if (url.isEmpty || bytes.isEmpty) return;
+    final prefixes = instance._probePrefixes;
+    prefixes.remove(url);
+    prefixes[url] = bytes;
+    while (prefixes.length > _maxProbePrefixes) {
+      prefixes.remove(prefixes.keys.first);
+    }
+  }
+
+  /// Returns cached probe bytes for [url] if available (for tests/inspection).
+  static Uint8List? getProbePrefix(String url) => instance._probePrefixes[url];
 
   /// Wraps adaptive `googlevideo.com` URLs through the local chunk proxy.
   /// Returns [url] unchanged for non-googlevideo URLs, HLS manifests, or local files.
@@ -49,10 +67,8 @@ class YouTubeChunkProxy {
 
   /// Returns true if [url] belongs to the `c=ANDROID` client, which expects
   /// HTTP `Range: bytes=start-end` headers rather than `&range=start-end`.
-  static bool usesHeaderRange(String url) {
-    final c = Uri.tryParse(url)?.queryParameters['c']?.toUpperCase();
-    return c == 'ANDROID';
-  }
+  static bool usesHeaderRange(String url) =>
+      Uri.tryParse(url)?.queryParameters['c']?.toUpperCase() == 'ANDROID';
 
   /// Builds a chunked YouTube CDN URI covering inclusive byte bounds [start]..[end].
   /// For `c=ANDROID`, the URI is returned unchanged and the range is sent via header.
@@ -121,6 +137,7 @@ class YouTubeChunkProxy {
       contentLength: clen,
       contentType: contentType,
       itag: itag,
+      initialPrefix: _probePrefixes[remoteUrl],
       onRefreshUrl: onRefreshUrl,
     );
     while (_entries.length > _maxEntries) {
@@ -136,36 +153,21 @@ class YouTubeChunkProxy {
   ) =>
       _parseRangeHeaderImpl(header, totalLength);
 
-  static int? _parseContentRangeTotal(String? contentRange) =>
-      _parseContentRangeTotalImpl(contentRange);
-
-  Future<int> _resolveMissingContentLength(_ProxiedStreamEntry entry) async {
-    try {
-      final chunkUri = buildChunkUri(entry.remoteUrl, 0, 1);
-      final req = http.Request('GET', chunkUri)
-        ..headers.addAll(buildChunkHeaders(entry.remoteUrl, 0, 1));
-      final streamed = await _httpClient.send(req).timeout(_headerTimeout);
-      try {
-        await streamed.stream.drain<void>().timeout(_bodyIdleTimeout);
-      } catch (_) {}
-      final total = _parseContentRangeTotal(streamed.headers['content-range']);
-      if (total != null && total > 0) {
-        entry.contentLength = total;
-        return total;
-      }
-      final cl = int.tryParse(streamed.headers['content-length'] ?? '') ?? 0;
-      if (streamed.statusCode == HttpStatus.ok && cl > 2) {
-        entry.contentLength = cl;
-        return cl;
-      }
-    } catch (e) {
-      AppLogger.debug('YouTubeChunkProxy', 'Missing clen probe failed: $e');
-    }
-    return 0;
-  }
+  Future<int> _resolveMissingContentLength(_ProxiedStreamEntry entry) =>
+      _resolveMissingContentLengthImpl(_httpClient, entry);
 
   bool _isValidRefresh(_ProxiedStreamEntry entry, String candidateUrl) =>
       _isValidRefreshImpl(entry, candidateUrl);
+
+  Future<http.StreamedResponse> _sendChunkRequest(
+    _ProxiedStreamEntry entry,
+    int offset,
+    int chunkEnd,
+  ) =>
+      _httpClient
+          .send(http.Request('GET', buildChunkUri(entry.remoteUrl, offset, chunkEnd))
+            ..headers.addAll(buildChunkHeaders(entry.remoteUrl, offset, chunkEnd)))
+          .timeout(_headerTimeout);
 
   Future<void> _handleRequest(HttpRequest request) async {
     final segments = request.uri.pathSegments;
@@ -198,17 +200,15 @@ class YouTubeChunkProxy {
     final responseLength = (end - start) + 1;
 
     if (request.method == 'HEAD') {
-      request.response.statusCode =
-          isPartial ? HttpStatus.partialContent : HttpStatus.ok;
-      request.response.headers.set(HttpHeaders.contentTypeHeader, entry.contentType);
-      request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
-      request.response.headers.set(HttpHeaders.contentLengthHeader, responseLength);
-      if (isPartial) {
-        request.response.headers.set(
-          HttpHeaders.contentRangeHeader,
-          'bytes $start-$end/$total',
-        );
-      }
+      _writeProxyResponseHeadersImpl(
+        request.response,
+        entry,
+        start,
+        end,
+        total,
+        responseLength,
+        isPartial,
+      );
       await request.response.close();
       return;
     }
@@ -216,12 +216,29 @@ class YouTubeChunkProxy {
     int offset = start;
     bool headersSent = false;
     bool clientDisconnected = false;
-    try {
-      while (offset <= end && !clientDisconnected) {
-        final chunkEnd = (offset + chunkSizeBytes - 1) <= end
-            ? (offset + chunkSizeBytes - 1)
-            : end;
+    Future<http.StreamedResponse>? prefetchedNext;
 
+    try {
+      final prefix = entry.initialPrefix;
+      if (start == 0 && prefix != null && prefix.isNotEmpty) {
+        final serveLen = responseLength < prefix.length ? responseLength : prefix.length;
+        _writeProxyResponseHeadersImpl(
+          request.response,
+          entry,
+          start,
+          end,
+          total,
+          responseLength,
+          isPartial,
+        );
+        headersSent = true;
+        request.response.add(serveLen == prefix.length ? prefix : prefix.sublist(0, serveLen));
+        await request.response.flush();
+        offset = serveLen;
+      }
+
+      while (offset <= end && !clientDisconnected) {
+        final chunkEnd = _chunkEndForImpl(offset, start, end);
         bool chunkDone = false;
         bool retriedChunk = false;
         int lastStatus = HttpStatus.badGateway;
@@ -229,10 +246,9 @@ class YouTubeChunkProxy {
         while (!chunkDone && !clientDisconnected) {
           int chunkBytesWritten = 0;
           try {
-            final chunkUri = buildChunkUri(entry.remoteUrl, offset, chunkEnd);
-            final req = http.Request('GET', chunkUri)
-              ..headers.addAll(buildChunkHeaders(entry.remoteUrl, offset, chunkEnd));
-            final streamed = await _httpClient.send(req).timeout(_headerTimeout);
+            final pending = prefetchedNext;
+            prefetchedNext = null;
+            final streamed = await (pending ?? _sendChunkRequest(entry, offset, chunkEnd));
             lastStatus = streamed.statusCode;
 
             if (!entry.loggedStart) {
@@ -282,20 +298,23 @@ class YouTubeChunkProxy {
             }
 
             if (!headersSent) {
-              request.response.statusCode =
-                  isPartial ? HttpStatus.partialContent : HttpStatus.ok;
-              request.response.headers
-                  .set(HttpHeaders.contentTypeHeader, entry.contentType);
-              request.response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
-              request.response.headers
-                  .set(HttpHeaders.contentLengthHeader, responseLength);
-              if (isPartial) {
-                request.response.headers.set(
-                  HttpHeaders.contentRangeHeader,
-                  'bytes $start-$end/$total',
-                );
-              }
+              _writeProxyResponseHeadersImpl(
+                request.response,
+                entry,
+                start,
+                end,
+                total,
+                responseLength,
+                isPartial,
+              );
               headersSent = true;
+            }
+
+            // Pipeline the next chunk request while streaming the current chunk.
+            final nextOffset = chunkEnd + 1;
+            if (nextOffset <= end) {
+              final nextEnd = _chunkEndForImpl(nextOffset, start, end);
+              prefetchedNext = _sendChunkRequest(entry, nextOffset, nextEnd);
             }
 
             await for (final bytes in streamed.stream.timeout(_bodyIdleTimeout)) {
@@ -316,6 +335,8 @@ class YouTubeChunkProxy {
             }
             chunkDone = true;
           } catch (e) {
+            await _drainQuietlyImpl(prefetchedNext);
+            prefetchedNext = null;
             if (clientDisconnected) break;
             if (chunkBytesWritten == 0 && !retriedChunk) {
               retriedChunk = true;
@@ -353,6 +374,7 @@ class YouTubeChunkProxy {
         } catch (_) {}
       }
     } finally {
+      await _drainQuietlyImpl(prefetchedNext);
       try {
         await request.response.close();
       } catch (_) {}
@@ -362,6 +384,7 @@ class YouTubeChunkProxy {
   /// Stops the loopback server and clears cached stream entries.
   Future<void> dispose() async {
     _entries.clear();
+    _probePrefixes.clear();
     final server = _server;
     _server = null;
     if (server != null) {

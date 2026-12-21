@@ -37,7 +37,7 @@ extension PlayerPartyExt on PaatuAudioHandler {
       }
     });
 
-    SmartCacheService.instance.onQueueUpdated(song, _queueHandler.queue, preloadCount: 2);
+    SmartCacheService.instance.onQueueUpdated(song, _queueHandler.queue, preloadCount: 1);
 
     if (PartySyncCoordinator.isHost && !_queueHandler.isPartyDrivenLoad) {
       PartySyncCoordinator.notifyHostTrackTransition(

@@ -6,6 +6,7 @@ class _ProxiedStreamEntry {
   final String contentType;
   final Future<String?> Function()? onRefreshUrl;
   final String itag;
+  final Uint8List? initialPrefix;
   bool refreshUsed = false;
   bool loggedStart = false;
 
@@ -14,6 +15,7 @@ class _ProxiedStreamEntry {
     required this.contentLength,
     required this.contentType,
     required this.itag,
+    this.initialPrefix,
     this.onRefreshUrl,
   });
 }
@@ -60,3 +62,69 @@ bool _isValidRefreshImpl(_ProxiedStreamEntry entry, String candidateUrl) {
       : (int.tryParse(endStr) ?? (totalLength - 1)).clamp(start, totalLength - 1);
   return (start.clamp(0, totalLength - 1), end, true);
 }
+
+void _writeProxyResponseHeadersImpl(
+  HttpResponse response,
+  _ProxiedStreamEntry entry,
+  int start,
+  int end,
+  int total,
+  int responseLength,
+  bool isPartial,
+) {
+  response.statusCode = isPartial ? HttpStatus.partialContent : HttpStatus.ok;
+  response.headers.set(HttpHeaders.contentTypeHeader, entry.contentType);
+  response.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+  response.headers.set(HttpHeaders.contentLengthHeader, responseLength);
+  if (isPartial) {
+    response.headers.set(
+      HttpHeaders.contentRangeHeader,
+      'bytes $start-$end/$total',
+    );
+  }
+}
+
+int _chunkEndForImpl(int offset, int start, int end) {
+  final size = offset == start
+      ? YouTubeChunkProxy.chunkSizeBytes
+      : YouTubeChunkProxy.largeChunkSizeBytes;
+  final candidate = offset + size - 1;
+  return candidate <= end ? candidate : end;
+}
+
+Future<void> _drainQuietlyImpl(Future<http.StreamedResponse>? pending) async {
+  if (pending == null) return;
+  try {
+    final resp = await pending;
+    await resp.stream.drain<void>();
+  } catch (_) {}
+}
+
+Future<int> _resolveMissingContentLengthImpl(
+  http.Client client,
+  _ProxiedStreamEntry entry,
+) async {
+  try {
+    final chunkUri = YouTubeChunkProxy.buildChunkUri(entry.remoteUrl, 0, 1);
+    final req = http.Request('GET', chunkUri)
+      ..headers.addAll(YouTubeChunkProxy.buildChunkHeaders(entry.remoteUrl, 0, 1));
+    final streamed = await client.send(req).timeout(YouTubeChunkProxy._headerTimeout);
+    try {
+      await streamed.stream.drain<void>().timeout(YouTubeChunkProxy._bodyIdleTimeout);
+    } catch (_) {}
+    final total = _parseContentRangeTotalImpl(streamed.headers['content-range']);
+    if (total != null && total > 0) {
+      entry.contentLength = total;
+      return total;
+    }
+    final cl = int.tryParse(streamed.headers['content-length'] ?? '') ?? 0;
+    if (streamed.statusCode == HttpStatus.ok && cl > 2) {
+      entry.contentLength = cl;
+      return cl;
+    }
+  } catch (e) {
+    AppLogger.debug('YouTubeChunkProxy', 'Missing clen probe failed: $e');
+  }
+  return 0;
+}
+

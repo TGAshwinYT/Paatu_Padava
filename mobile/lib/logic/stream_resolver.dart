@@ -504,14 +504,17 @@ class DefaultStreamResolver implements StreamResolver {
     final cleanTitleOnly = extractCleanTitleOnly(song.title);
     final bool isCompilation = isLongFormOrCompilation(song);
     final bool shouldPrioritizeYouTube = forceYouTubeFallback ||
-        (isCompilation && (song.source == 'youtube' || song.duration > 600));
+        (!forceSaavnFallback &&
+            (song.source == 'youtube' || (isCompilation && song.duration > 600)));
 
     if (shouldPrioritizeYouTube) {
       AppLogger.log(
         'StreamResolver',
         forceYouTubeFallback
             ? 'Bypassing Saavn search: forceYouTubeFallback is true for "${song.title}". Direct YouTube extraction prioritized.'
-            : 'Bypassing Saavn Stage A/B search: "${song.title}" is a long-form compilation (${song.duration}s). Direct YouTube extraction prioritized.',
+            : song.source == 'youtube'
+                ? 'Bypassing Saavn hedge: source=youtube for "${song.title}". Direct YouTube extraction prioritized.'
+                : 'Bypassing Saavn Stage A/B search: "${song.title}" is a long-form compilation (${song.duration}s). Direct YouTube extraction prioritized.',
       );
       final ytUrl = await _resolveViaYouTube(song);
       if (ytUrl != null && ytUrl.isNotEmpty) {

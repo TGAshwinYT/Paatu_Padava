@@ -58,7 +58,7 @@ class SettingsManager {
   static final ValueNotifier<bool> dynamicBackgroundNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<bool> indicRomanizationNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<bool> keepScreenAwakeNotifier = ValueNotifier<bool>(false);
-  static final ValueNotifier<bool> downloadWifiOnlyNotifier = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> downloadWifiOnlyNotifier = ValueNotifier<bool>(true);
   static final ValueNotifier<String> downloadPathNotifier = ValueNotifier<String>('Internal Storage');
   static final ValueNotifier<String> homeHeroBannerModeNotifier = ValueNotifier<String>('smart');
   static final ValueNotifier<String> homeTop10ChartLayoutNotifier = ValueNotifier<String>('vertical');
@@ -188,7 +188,7 @@ class SettingsManager {
     dynamicBackgroundNotifier.value = _box.get('dynamic_background', defaultValue: true) as bool;
     indicRomanizationNotifier.value = _box.get('indic_romanization', defaultValue: true) as bool;
     keepScreenAwakeNotifier.value = _box.get('keep_screen_awake', defaultValue: false) as bool;
-    downloadWifiOnlyNotifier.value = _box.get('download_wifi_only', defaultValue: false) as bool;
+    downloadWifiOnlyNotifier.value = _box.get('download_wifi_only', defaultValue: true) as bool;
     downloadPathNotifier.value = _box.get('download_path', defaultValue: 'Internal Storage') as String;
     homeHeroBannerModeNotifier.value = _box.get('home_hero_banner_mode', defaultValue: 'smart') as String;
     homeTop10ChartLayoutNotifier.value = _box.get('home_top10_chart_layout', defaultValue: 'vertical') as String;

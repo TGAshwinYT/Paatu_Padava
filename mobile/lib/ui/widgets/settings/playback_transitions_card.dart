@@ -17,7 +17,7 @@ class PlaybackTransitionsCard extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Text(
-                'PLAYBACK TRANSITIONS & BACKGROUND',
+                'PLAYBACK TRANSITIONS',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: textTheme.labelSmall?.copyWith(
@@ -43,8 +43,6 @@ class PlaybackTransitionsCard extends StatelessWidget {
               _buildCrossfadeRow(context, textTheme),
               const Divider(color: Colors.white10, height: 24),
               _buildBeatMatchSection(context, textTheme),
-              const Divider(color: Colors.white10, height: 24),
-              _buildBackgroundPlaybackRow(context, textTheme),
             ],
           ),
         ),
@@ -162,43 +160,6 @@ class PlaybackTransitionsCard extends StatelessWidget {
                 },
               ),
             ],
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _buildBackgroundPlaybackRow(BuildContext context, TextTheme textTheme) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: SettingsManager.persistentBackgroundPlaybackNotifier,
-      builder: (context, isPersistent, _) {
-        return Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Keep Playing When App Is Closed',
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.titleSmall?.copyWith(color: AppColors.textWhite, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Keep playing even when cleared from Recent Apps. Tap Pause to close.',
-                    maxLines: 3,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodySmall?.copyWith(color: AppColors.textSecondary),
-                  ),
-                ],
-              ),
-            ),
-            Switch(
-              value: isPersistent,
-              activeColor: AppColors.neonViolet,
-              onChanged: (val) => SettingsManager.setPersistentBackgroundPlayback(val),
-            ),
           ],
         );
       },

@@ -10,6 +10,7 @@ import 'artist_picker_sheet.dart';
 import 'cover_art_image.dart';
 import 'desktop/desktop_shell_scope.dart';
 import 'player/mini_player_actions.dart';
+import 'player/player_scrubber.dart';
 import '../theme/app_theme.dart';
 
 class MiniPlayer extends StatefulWidget {
@@ -202,9 +203,20 @@ class _MiniPlayerState extends State<MiniPlayer>
                     StreamBuilder<Duration>(
                       stream: audioHandler.throttledPositionStream,
                       builder: (context, snapshot) {
-                        final pos = snapshot.data?.inMilliseconds.toDouble() ?? 0.0;
-                        final total = audioHandler.player.duration?.inMilliseconds.toDouble() ?? 
-                            (song.duration > 0 ? song.duration * 1000.0 : 1.0);
+                        final activeMediaId = audioHandler.mediaItem.value?.id;
+                        final isSameTrack = activeMediaId == null || activeMediaId == song.id;
+                        final pos = isSameTrack
+                            ? (snapshot.data?.inMilliseconds.toDouble() ?? 0.0)
+                            : 0.0;
+                        final totalDur = PlayerScrubber.resolveTotalDuration(
+                          song: song,
+                          playerDuration: audioHandler.player.duration,
+                          activeMediaId: activeMediaId,
+                          processingState: audioHandler.player.processingState,
+                        );
+                        final total = totalDur.inMilliseconds > 0
+                            ? totalDur.inMilliseconds.toDouble()
+                            : 1.0;
                         final fraction = (total > 0) ? (pos / total).clamp(0.0, 1.0) : 0.0;
 
                         return LinearProgressIndicator(

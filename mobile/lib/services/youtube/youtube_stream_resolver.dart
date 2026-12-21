@@ -145,10 +145,7 @@ Future<String?> _raceInnertubeConfigs(
               }
             }
           }
-          final preferredTags = Platform.isAndroid
-              ? const [251, 140, 250, 249]
-              : const [140, 251, 250, 249];
-          for (final tag in preferredTags) {
+          for (final tag in const [140, 251, 250, 249]) {
             for (final f in audioFormats) {
               if (f['itag'] == tag) {
                 final url = prepareStreamUrl(f);
@@ -281,10 +278,7 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId, {Duration? timeout})
             if (s.bitrate.kiloBitsPerSecond <= 100) addStream(s);
           }
         }
-        final preferredTags = Platform.isAndroid
-            ? const [251, 140, 250, 249]
-            : const [140, 251, 250, 249];
-        for (final tag in preferredTags) {
+        for (final tag in const [140, 251, 250, 249]) {
           for (final s in audioStreams) {
             if (s.tag == tag) addStream(s);
           }

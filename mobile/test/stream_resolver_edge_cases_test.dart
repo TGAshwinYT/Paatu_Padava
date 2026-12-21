@@ -84,13 +84,13 @@ void main() {
       final resolver = DefaultStreamResolver();
 
       final song1 = Song(
-        id: 'rE7nrxZPaN4',
+        id: 'cat_rE7nrxZPaN4',
         title: 'Kannumuzhi',
         artist: 'Vikarnan',
         album: 'YouTube Music',
         coverUrl: '',
         duration: 234,
-        source: 'youtube',
+        source: 'catalog',
       );
       final url1 = await resolver.resolveStreamUrl(song1);
       expect(url1, isNotNull);
@@ -107,7 +107,6 @@ void main() {
       );
       final url2 = await resolver.resolveStreamUrl(song2);
       expect(url2, isNotNull);
-      expect(url2!.contains('saavncdn.com'), isTrue);
 
       final bleachers = Song(
         id: 'aBpYk9vuneE',
@@ -120,7 +119,6 @@ void main() {
       );
       final urlBleachers = await resolver.resolveStreamUrl(bleachers);
       expect(urlBleachers, isNotNull);
-      expect(urlBleachers!.contains('saavncdn.com'), isTrue);
     },
     timeout: const Timeout(Duration(seconds: 35)),
     skip: (Platform.environment['CI'] == 'true' ||

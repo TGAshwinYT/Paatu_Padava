@@ -151,29 +151,6 @@ class HomeSettingsScreen extends StatelessWidget {
                   );
                 },
               ),
-              const Divider(color: Colors.white10, height: 16),
-              ValueListenableBuilder<bool>(
-                valueListenable: SettingsManager.dynamicBackgroundNotifier,
-                builder: (context, dynamicBg, _) {
-                  return Material(
-                    type: MaterialType.transparency,
-                    child: SwitchListTile.adaptive(
-                      contentPadding: EdgeInsets.zero,
-                      activeColor: const Color(0xFFA855F7),
-                      value: dynamicBg,
-                      onChanged: (val) => SettingsManager.setDynamicBackground(val),
-                      title: const Text(
-                        'Apple Music Ambient Mesh Glow',
-                        style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: const Text(
-                        'Subtle dynamic background mesh that reacts to current album artwork.',
-                        style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12),
-                      ),
-                    ),
-                  );
-                },
-              ),
             ],
           ),
         ),

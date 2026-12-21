@@ -9,6 +9,7 @@ class _ProxiedStreamEntry {
   final Uint8List? initialPrefix;
   bool refreshUsed = false;
   bool loggedStart = false;
+  bool failedForbidden = false;
 
   _ProxiedStreamEntry({
     required this.remoteUrl,

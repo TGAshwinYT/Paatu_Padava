@@ -89,10 +89,18 @@ class CatalogDatabase {
       final dbPath = await getDatabasesPath();
       _db = await openDatabase(
         '$dbPath/$_dbName',
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await CatalogSchema.createTables(db);
           await _seedDatabase(db);
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            try {
+              await db.execute('ALTER TABLE artists ADD COLUMN language TEXT');
+            } catch (_) {}
+          }
+          await CatalogSchema.createTables(db);
         },
       );
       await CatalogSoundIndex.hydrateFromDatabase(_db!);

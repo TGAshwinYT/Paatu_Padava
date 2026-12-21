@@ -297,5 +297,38 @@ void main() {
         await upstream.close(force: true);
       }
     });
+
+    test('GET fails fast on subsequent requests after unrecoverable 403 without hitting upstream again', () async {
+      int upstreamHits = 0;
+      final upstream = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      upstream.listen((req) async {
+        upstreamHits++;
+        req.response.statusCode = HttpStatus.forbidden;
+        await req.response.close();
+      });
+
+      try {
+        final remote = 'http://127.0.0.1:${upstream.port}/videoplayback?itag=140&c=IOS&clen=1000';
+        final proxied = await YouTubeChunkProxy.instance.registerStream(remote);
+
+        final client = HttpClient();
+        try {
+          final req1 = await client.openUrl('GET', Uri.parse(proxied));
+          final res1 = await req1.close();
+          await res1.drain<void>();
+          expect(res1.statusCode, equals(HttpStatus.forbidden));
+
+          final req2 = await client.openUrl('GET', Uri.parse(proxied));
+          final res2 = await req2.close();
+          await res2.drain<void>();
+          expect(res2.statusCode, equals(HttpStatus.forbidden));
+          expect(upstreamHits, equals(1));
+        } finally {
+          client.close();
+        }
+      } finally {
+        await upstream.close(force: true);
+      }
+    });
   });
 }

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../network/dynamic_scraper_config_service.dart';
 import '../platform/app_logger.dart';
 import 'youtube_header_utils.dart';
 
@@ -181,6 +182,12 @@ class YouTubeChunkProxy {
       await request.response.close();
       return;
     }
+    if (entry.failedForbidden) {
+      request.response.statusCode = HttpStatus.forbidden;
+      request.response.headers.set(HttpHeaders.contentLengthHeader, 0);
+      await request.response.close();
+      return;
+    }
 
     if (entry.contentLength <= 0) {
       await _resolveMissingContentLength(entry);
@@ -253,33 +260,34 @@ class YouTubeChunkProxy {
               );
             }
 
-            if (lastStatus == HttpStatus.forbidden &&
-                !entry.refreshUsed &&
-                entry.onRefreshUrl != null) {
+            if (lastStatus == HttpStatus.forbidden) {
+              final cTag = Uri.tryParse(entry.remoteUrl)?.queryParameters['c'];
+              if (cTag != null && cTag.isNotEmpty) {
+                DynamicScraperConfigService.reportClientFailure(cTag, 'Chunk HTTP 403 at $offset');
+              }
               try {
                 await streamed.stream.drain<void>();
               } catch (_) {}
-              entry.refreshUsed = true;
-              final refreshed = await entry.onRefreshUrl!.call();
-              if (refreshed != null && _isValidRefresh(entry, refreshed)) {
-                entry.remoteUrl = refreshed;
-                AppLogger.log('YouTubeChunkProxy', 'refresh used for itag=${entry.itag}');
-                continue;
+              if (!entry.refreshUsed && entry.onRefreshUrl != null) {
+                entry.refreshUsed = true;
+                final refreshed = await entry.onRefreshUrl!.call();
+                if (refreshed != null && _isValidRefresh(entry, refreshed)) {
+                  entry.remoteUrl = refreshed;
+                  AppLogger.log('YouTubeChunkProxy', 'refresh used for itag=${entry.itag}');
+                  continue;
+                }
+                AppLogger.log('YouTubeChunkProxy', 'refresh rejected (itag/clen mismatch) for itag=${entry.itag}',
+                    level: LogLevel.warn);
               }
-              AppLogger.log(
-                'YouTubeChunkProxy',
-                'refresh rejected (itag/clen mismatch) for itag=${entry.itag}',
-                level: LogLevel.warn,
-              );
+              entry.failedForbidden = true;
               break;
             }
 
             if (lastStatus != HttpStatus.ok && lastStatus != HttpStatus.partialContent) {
               AppLogger.log(
-                'YouTubeChunkProxy',
-                'Chunk HTTP $lastStatus for range $offset-$chunkEnd (c=${Uri.tryParse(entry.remoteUrl)?.queryParameters['c'] ?? '-'})',
-                level: LogLevel.warn,
-              );
+                  'YouTubeChunkProxy',
+                  'Chunk HTTP $lastStatus for range $offset-$chunkEnd (c=${Uri.tryParse(entry.remoteUrl)?.queryParameters['c'] ?? '-'})',
+                  level: LogLevel.warn);
               try {
                 await streamed.stream.drain<void>();
               } catch (_) {}

@@ -35,7 +35,11 @@ runs:
         }
 
         gradle.settingsEvaluated { settings ->
-            prependMirror(settings.pluginManagement.repositories, false)
+            def pmRepos = settings.pluginManagement.repositories
+            if (pmRepos.isEmpty()) {
+                pmRepos.gradlePluginPortal()
+            }
+            prependMirror(pmRepos, false)
             prependMirror(settings.dependencyResolutionManagement.repositories, true)
         }
 

@@ -96,11 +96,7 @@ extension QueueListenersExt on AudioQueueHandler {
           _hasAttemptedStandbyPreload = true;
           AppLogger.log('AudioQueueHandler', '70% milestone: JIT stream pre-cache for index + 1.');
           if (hasNext) {
-            unawaited(preloadUpcomingTracks().then((_) {
-              if (!_crossfadeEngine.isStandbyReady && !_isDisposed) {
-                _hasAttemptedStandbyPreload = false;
-              }
-            }));
+            unawaited(preloadUpcomingTracks());
           }
         }
       }

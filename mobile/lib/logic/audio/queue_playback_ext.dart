@@ -209,6 +209,12 @@ extension QueuePlaybackExt on AudioQueueHandler {
             }
           });
         } else {
+          if (player.playing && _playbackHistory.isNotEmpty) {
+            final prev = _playbackHistory.last;
+            _currentTrack = prev;
+            _syncState();
+            onSongChanged?.call(prev.toSong());
+          }
           final err = streamResolver.lastResolutionError ?? AppError.songUnavailable(song.title);
           errorNotifier.value = err;
           onError?.call(err);

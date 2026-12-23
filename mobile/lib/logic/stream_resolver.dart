@@ -450,23 +450,28 @@ class DefaultStreamResolver implements StreamResolver {
   }) async {
     final cleanTitle = extractCleanTitleOnly(song.title).trim();
     if (cleanTitle.isEmpty) return null;
-    final query = song.primaryArtist.trim().isNotEmpty
-        ? '$cleanTitle ${song.primaryArtist} audio'
-        : '$cleanTitle audio';
     final fetcher = searchFn ??
-        ((String q, {int limit = 5}) => YouTubeClient.search(q, limit: limit));
-    final candidates = await fetcher(query, limit: 5)
-        .timeout(const Duration(seconds: 4), onTimeout: () => const <Song>[]);
-    for (final c in candidates) {
-      if (c.id.length != 11 || c.id == failedVideoId) continue;
-      if (YouTubeClient.isKnownUnplayable(c.id)) continue;
-      if (!verifyAudioMatch(c, song)) continue;
-      if (song.duration > 0 &&
-          c.duration > 0 &&
-          (c.duration - song.duration).abs() > 15) {
-        continue;
+        ((String q, {int limit = 6}) => YouTubeClient.search(q, limit: limit));
+
+    final queries = <String>[
+      if (song.primaryArtist.trim().isNotEmpty) '$cleanTitle ${song.primaryArtist} audio',
+      cleanTitle,
+    ];
+
+    for (final query in queries) {
+      final candidates = await fetcher(query, limit: 6)
+          .timeout(const Duration(seconds: 4), onTimeout: () => const <Song>[]);
+      for (final c in candidates) {
+        if (c.id.length != 11 || c.id == failedVideoId) continue;
+        if (YouTubeClient.isKnownUnplayable(c.id)) continue;
+        if (!verifyAudioMatch(c, song)) continue;
+        if (song.duration > 0 &&
+            c.duration > 0 &&
+            (c.duration - song.duration).abs() > 20) {
+          continue;
+        }
+        return c.id;
       }
-      return c.id;
     }
     return null;
   }
@@ -507,12 +512,12 @@ class DefaultStreamResolver implements StreamResolver {
               'Stage C skipped primary $ytVideoId — known unplayable (${YouTubeClient.unplayableReason(ytVideoId)}).');
         }
 
-        final altBudget = budgetRemaining(const Duration(seconds: 5));
+        final altBudget = budgetRemaining(const Duration(seconds: 6));
         if ((ytUrl == null || ytUrl.isEmpty) && altBudget > const Duration(seconds: 2)) {
           final altId = await findAlternateYouTubeVideoId(
             song,
             failedVideoId: ytVideoId,
-          ).timeout(const Duration(seconds: 3), onTimeout: () => null);
+          ).timeout(altBudget, onTimeout: () => null);
           if (altId != null) {
             final altStreamBudget = budgetRemaining(const Duration(seconds: 5));
             if (altStreamBudget > const Duration(milliseconds: 500)) {

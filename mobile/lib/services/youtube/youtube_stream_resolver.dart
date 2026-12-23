@@ -96,6 +96,12 @@ Future<String?> _raceInnertubeConfigs(
           return null;
         }
 
+        if (response.statusCode != 200) {
+          AppLogger.log('YouTubeClient',
+              'InnerTube $clientName HTTP ${response.statusCode} for $cleanId (${sw.elapsedMilliseconds}ms)');
+          return null;
+        }
+
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body) as Map<String, dynamic>?;
           if (data == null) return null;
@@ -174,6 +180,8 @@ Future<String?> _raceInnertubeConfigs(
           AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS verified for $cleanId in ${sw.elapsedMilliseconds}ms');
           return hlsUrl;
         }
+        AppLogger.log('YouTubeClient',
+            'InnerTube $clientName: 0 playable URLs (${candidateUrls.length} direct, ${audioFormats.length} audio formats) for $cleanId (${sw.elapsedMilliseconds}ms)');
       }
       } catch (e) {
         AppLogger.log('YouTubeClient', 'InnerTube $clientName notice for $cleanId (${sw.elapsedMilliseconds}ms): $e');

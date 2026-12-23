@@ -277,7 +277,8 @@ class YouTubeChunkProxy {
                   AppLogger.log('YouTubeChunkProxy', 'refresh used for itag=${entry.itag}');
                   continue;
                 }
-                AppLogger.log('YouTubeChunkProxy', 'refresh rejected (itag/clen mismatch) for itag=${entry.itag}',
+                final reason = refreshed == null ? 'unavailable (null)' : 'rejected (itag/clen mismatch)';
+                AppLogger.log('YouTubeChunkProxy', 'refresh $reason for itag=${entry.itag}',
                     level: LogLevel.warn);
               }
               entry.failedForbidden = true;

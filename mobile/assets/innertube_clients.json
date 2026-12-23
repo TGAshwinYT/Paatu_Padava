@@ -3,7 +3,7 @@
     "name": "ANDROID_VR",
     "client": {
       "clientName": "ANDROID_VR",
-      "clientVersion": "1.63.36",
+      "clientVersion": "1.65.10",
       "deviceMake": "Oculus",
       "deviceModel": "Quest 3",
       "osName": "Android",
@@ -14,9 +14,9 @@
     },
     "headers": {
       "Content-Type": "application/json",
-      "User-Agent": "com.google.android.apps.youtube.vr.oculus/1.63.36 (Linux; U; Android 12L; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip",
+      "User-Agent": "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip",
       "X-YouTube-Client-Name": "28",
-      "X-YouTube-Client-Version": "1.63.36",
+      "X-YouTube-Client-Version": "1.65.10",
       "Accept": "*/*"
     }
   },
@@ -80,16 +80,16 @@
     "name": "ANDROID",
     "client": {
       "clientName": "ANDROID",
-      "clientVersion": "19.29.37",
+      "clientVersion": "21.26.364",
       "androidSdkVersion": 34,
       "gl": "IN",
       "hl": "en"
     },
     "headers": {
       "Content-Type": "application/json",
-      "User-Agent": "com.google.android.youtube/19.29.37 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip",
+      "User-Agent": "com.google.android.youtube/21.26.364 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip",
       "X-YouTube-Client-Name": "3",
-      "X-YouTube-Client-Version": "19.29.37",
+      "X-YouTube-Client-Version": "21.26.364",
       "Accept": "*/*"
     }
   },

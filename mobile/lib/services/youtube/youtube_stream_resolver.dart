@@ -23,7 +23,7 @@ Future<String?> _resolveDirectInnertubeStreamImpl(
 
   bool isPrimaryClient(Map<String, dynamic> c) {
     final name = c['name']?.toString() ?? '';
-    return name == 'ANDROID_VR' || name.startsWith('IOS');
+    return name == 'VISIONOS' || name == 'ANDROID_VR' || name.startsWith('IOS');
   }
 
   final primaryConfigs = allConfigs.where(isPrimaryClient).toList();
@@ -80,12 +80,22 @@ Future<String?> _raceInnertubeConfigs(
         }
         final uri = Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
         final clientPayload = Map<String, dynamic>.from(config['client'] as Map);
-        if (potPair != null && potPair.visitorData.isNotEmpty) {
-          clientPayload['visitorData'] = potPair.visitorData;
+        // VISIONOS / ANDROID_VR use a plain visitor ID and no web PO token.
+        final bool noPot = clientName == 'VISIONOS' || clientName == 'ANDROID_VR';
+        if (noPot) potPair = null;
+        final headers = Map<String, String>.from(config['headers']);
+        final visitorData = noPot
+            ? await YouTubeVisitorId.get()
+            : (potPair?.visitorData ?? '');
+        if (visitorData.isNotEmpty) {
+          clientPayload['visitorData'] = visitorData;
+          headers['X-Goog-Visitor-Id'] = visitorData;
         }
         final bodyMap = <String, dynamic>{
           'context': {'client': clientPayload},
           'videoId': cleanId,
+          'contentCheckOk': true,
+          'racyCheckOk': true,
         };
         if (potPair != null && potPair.poToken.isNotEmpty) {
           bodyMap['serviceIntegrityDimensions'] = {'poToken': potPair.poToken};
@@ -93,7 +103,7 @@ Future<String?> _raceInnertubeConfigs(
         final payload = jsonEncode(bodyMap);
 
         final response = await _innertubeHttpClient
-            .post(uri, headers: Map<String, String>.from(config['headers']), body: payload)
+            .post(uri, headers: headers, body: payload)
             .timeout(const Duration(seconds: 8));
 
         if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) {
@@ -109,6 +119,7 @@ Future<String?> _raceInnertubeConfigs(
             'YouTubeClient',
             'InnerTube $clientName rejected (${response.statusCode}) for $cleanId (${sw.elapsedMilliseconds}ms): $preview',
           );
+          if (noPot) YouTubeVisitorId.clear();
           if (clientName.isNotEmpty) {
             final reason = response.statusCode == 403 || response.statusCode == 429
                 ? 'HTTP ${response.statusCode}'
@@ -139,12 +150,7 @@ Future<String?> _raceInnertubeConfigs(
               playStatus == 'VIDEO_UNAVAILABLE' ||
               playStatus == 'ERROR') {
             final reason = playability?['reason']?.toString() ?? playStatus;
-            final lowerReason = reason.toLowerCase();
-            final isRemovedOrPrivate = lowerReason.contains('removed') ||
-                lowerReason.contains('private') ||
-                lowerReason.contains('terminated') ||
-                lowerReason.contains('copyright');
-            if (isRemovedOrPrivate) {
+            if (_isRemovedOrPrivateReasonImpl(reason)) {
               removedOrPrivateVotes++;
             }
             AppLogger.log('YouTubeClient',
@@ -195,6 +201,23 @@ Future<String?> _raceInnertubeConfigs(
         }
 
         final hlsUrl = streamingData['hlsManifestUrl']?.toString();
+        bool hlsProbed = false;
+        Future<String?> tryHls() async {
+          if (hlsProbed || hlsUrl == null || hlsUrl.isEmpty) return null;
+          hlsProbed = true;
+          if (await _probeStreamUrlImpl(hlsUrl)) {
+            AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS verified for $cleanId in ${sw.elapsedMilliseconds}ms');
+            return hlsUrl;
+          }
+          AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS probe failed for $cleanId (${sw.elapsedMilliseconds}ms)');
+          return null;
+        }
+        // Without a PO token, IOS direct googlevideo URLs can get 403 mid-stream
+        // past ~64-589 KB; prefer HLS (.m3u8) first for IOS when un-tokenized.
+        if (clientName.startsWith('IOS') && (potPair == null || potPair.poToken.isEmpty)) {
+          final hlsMatch = await tryHls();
+          if (hlsMatch != null) return hlsMatch;
+        }
         for (final candidate in candidateUrls.take(2)) {
           if (completer.isCompleted) return null;
           if (await _probeStreamUrlImpl(candidate)) {
@@ -202,14 +225,8 @@ Future<String?> _raceInnertubeConfigs(
             return candidate;
           }
         }
-
-        if (hlsUrl != null && hlsUrl.isNotEmpty) {
-          if (await _probeStreamUrlImpl(hlsUrl)) {
-            AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS verified for $cleanId in ${sw.elapsedMilliseconds}ms');
-            return hlsUrl;
-          }
-          AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS probe failed for $cleanId (${sw.elapsedMilliseconds}ms)');
-        }
+        final hlsFallback = await tryHls();
+        if (hlsFallback != null) return hlsFallback;
         AppLogger.log('YouTubeClient',
             'InnerTube $clientName: 0 playable URLs (${candidateUrls.length} direct, ${audioFormats.length} audio formats) for $cleanId (${sw.elapsedMilliseconds}ms)');
       }

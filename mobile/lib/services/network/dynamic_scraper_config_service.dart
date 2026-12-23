@@ -31,10 +31,32 @@ class DynamicScraperConfigService {
   static const String iosUserAgent =
       'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)';
   static const String androidUserAgent =
-      'com.google.android.youtube/19.29.37 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip';
+      'com.google.android.youtube/21.26.364 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip';
 
   /// Built-in fallback clients guaranteed to be available offline
+  static const Map<String, dynamic> visionOsClient = {
+    'name': 'VISIONOS',
+    'client': {
+      'clientName': 'VISIONOS',
+      'clientVersion': '0.1',
+      'deviceMake': 'Apple',
+      'deviceModel': 'RealityDevice14,1',
+      'osName': 'visionOS',
+      'osVersion': '2.0',
+      'hl': 'en',
+      'gl': 'US',
+    },
+    'headers': {
+      'Content-Type': 'application/json',
+      'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+      'X-YouTube-Client-Name': '101',
+      'X-YouTube-Client-Version': '0.1',
+      'Accept': '*/*',
+    },
+  };
+
   static final List<Map<String, dynamic>> builtInInnerTubeClients = [
+    visionOsClient,
     {
       'name': 'IOS',
       'client': {
@@ -80,7 +102,7 @@ class DynamicScraperConfigService {
       'name': 'ANDROID_VR',
       'client': {
         'clientName': 'ANDROID_VR',
-        'clientVersion': '1.63.36',
+        'clientVersion': '1.65.10',
         'deviceMake': 'Oculus',
         'deviceModel': 'Quest 3',
         'osName': 'Android',
@@ -93,7 +115,7 @@ class DynamicScraperConfigService {
         'Content-Type': 'application/json',
         'User-Agent': vrUserAgent,
         'X-YouTube-Client-Name': '28',
-        'X-YouTube-Client-Version': '1.63.36',
+        'X-YouTube-Client-Version': '1.65.10',
         'Accept': '*/*',
       },
     },
@@ -101,7 +123,7 @@ class DynamicScraperConfigService {
       'name': 'ANDROID',
       'client': {
         'clientName': 'ANDROID',
-        'clientVersion': '19.29.37',
+        'clientVersion': '21.26.364',
         'androidSdkVersion': 34,
         'gl': 'IN',
         'hl': 'en',
@@ -110,7 +132,7 @@ class DynamicScraperConfigService {
         'Content-Type': 'application/json',
         'User-Agent': androidUserAgent,
         'X-YouTube-Client-Name': '3',
-        'X-YouTube-Client-Version': '19.29.37',
+        'X-YouTube-Client-Version': '21.26.364',
         'Accept': '*/*',
       },
     },
@@ -389,6 +411,10 @@ class DynamicScraperConfigService {
           }
         }
         if (validated.isNotEmpty) {
+          // A remote or cached list must not drop the VISIONOS client.
+          if (!validated.any((c) => c['name'] == 'VISIONOS')) {
+            validated.insert(0, Map<String, dynamic>.from(visionOsClient));
+          }
           _innertubeClients = validated;
         }
       }

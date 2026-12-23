@@ -5,9 +5,11 @@ import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 /// High-integrity HTTP headers and User-Agent utilities for YouTube & Googlevideo CDN streams.
 class YouTubeHeaderUtils {
   static const String vrUserAgent =
-      'com.google.android.apps.youtube.vr.oculus/1.63.36 (Linux; U; Android 12L; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip';
+      'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip';
+  static const String visionOsUserAgent =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
   static const String androidUserAgent =
-      'com.google.android.youtube/19.29.37 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip';
+      'com.google.android.youtube/21.26.364 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip';
 
   /// High-integrity HTTP headers for Googlevideo CDN streams.
   /// Enforces ANDROID_VR User-Agent and keep-alive to avoid connection drops and 403 Forbidden errors.
@@ -29,6 +31,7 @@ class YouTubeHeaderUtils {
     try {
       final uri = Uri.tryParse(url);
       final c = uri?.queryParameters['c']?.toUpperCase();
+      if (c == 'VISIONOS') return visionOsUserAgent;
       if (c == 'ANDROID_VR') return vrUserAgent;
       if (c == 'IOS' || url.contains('.m3u8')) {
         return 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)';

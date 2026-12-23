@@ -10,6 +10,7 @@ import 'storage/settings_manager.dart';
 import 'platform/app_logger.dart';
 import 'platform/artist_sanitizer.dart';
 import 'network/dynamic_scraper_config_service.dart';
+import 'youtube/youtube_visitor_id.dart';
 import 'network/innertube_config_service.dart';
 import 'youtube/youtube_chunk_proxy.dart';
 import 'youtube/youtube_header_utils.dart';

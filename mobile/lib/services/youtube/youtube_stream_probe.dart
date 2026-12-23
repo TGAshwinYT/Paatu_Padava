@@ -3,6 +3,16 @@ part of '../youtube_client.dart';
 final Map<String, List<String>> _verifiedCandidateUrls = {};
 final Map<String, Set<String>> _failedCandidateUrls = {};
 
+bool _isRemovedOrPrivateReasonImpl(String reason) {
+  final lower = reason.toLowerCase();
+  return lower.contains('removed') ||
+      lower.contains('private') ||
+      lower.contains('terminated') ||
+      lower.contains('copyright') ||
+      lower.contains('unavailable') ||
+      lower.contains('not available');
+}
+
 void _recordFailedCandidateUrlImpl(String cleanId, String url) {
   if (cleanId.isEmpty || url.isEmpty) return;
   if (_failedCandidateUrls.length >= 100 && !_failedCandidateUrls.containsKey(cleanId)) {
@@ -58,7 +68,19 @@ Future<bool> _probeStreamUrlImpl(String url) async {
     try {
       final req = http.Request('GET', probeUri)..headers.addAll(headers);
       final streamed = await client.send(req).timeout(const Duration(seconds: 5));
-      final isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
+      var isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
+      // Some URLs serve only the first bytes, then 403. Test a later byte too.
+      if (isValid && useChunkProbe && clen > probeBytes) {
+        final later = http.Request(
+            'GET', YouTubeChunkProxy.buildChunkUri(url, probeBytes, probeBytes + 1))
+          ..headers.addAll(
+              YouTubeChunkProxy.buildChunkHeaders(url, probeBytes, probeBytes + 1));
+        final res = await client.send(later).timeout(const Duration(seconds: 5));
+        isValid = res.statusCode == 200 || res.statusCode == 206;
+        if (!isValid) {
+          AppLogger.log('YouTubeClient', 'Stream probe rejected at byte $probeBytes: HTTP ${res.statusCode}');
+        }
+      }
       if (isValid && useChunkProbe) {
         final collected = <int>[];
         await for (final chunk in streamed.stream.timeout(const Duration(seconds: 5))) {

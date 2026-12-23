@@ -332,6 +332,13 @@ void main() {
     });
 
     test('8. Transition from JioSaavn to YouTube restores normalized volume and applies headers', () async {
+      queueHandler.dispose();
+      await player.dispose();
+      player = MockAudioPlayer();
+      queueHandler = AudioQueueHandler(
+        player: player,
+        streamResolver: _FaultInjectingStreamResolver(const []),
+      );
       final saavnSong = createSampleSong('saavn_track_1', 'Saavn Master').copyWith(
         streamUrl: 'https://aac.saavn.cdn.jiosaavn.com/master_320.mp4',
         source: 'saavn',
@@ -362,6 +369,13 @@ void main() {
     });
 
     test('9. User master volume is preserved across track transitions and not overwritten', () async {
+      queueHandler.dispose();
+      await player.dispose();
+      player = MockAudioPlayer();
+      queueHandler = AudioQueueHandler(
+        player: player,
+        streamResolver: _FaultInjectingStreamResolver(const []),
+      );
       final saavnSong = createSampleSong('saavn_vol_1', 'Saavn Track').copyWith(
         streamUrl: 'https://aac.saavn.cdn.jiosaavn.com/master_320.mp4',
         source: 'saavn',

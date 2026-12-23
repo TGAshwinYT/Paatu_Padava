@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import '../platform/app_logger.dart';
 
@@ -31,6 +32,8 @@ class YouTubePoTokenService {
   static PoTokenPair? _cached;
   static Future<PoTokenPair?>? _inFlight;
   static Future<PoTokenPair?> Function(String videoId)? _testOverrideMint;
+  static bool _channelUnavailable = false;
+  static String? _cachedVisitorData;
 
   /// Returns a cached non-expired token pair synchronously if available.
   static PoTokenPair? get cachedPair {
@@ -49,6 +52,8 @@ class YouTubePoTokenService {
     _testOverrideMint = fn;
     _cached = null;
     _inFlight = null;
+    _channelUnavailable = false;
+    _cachedVisitorData = null;
   }
 
   /// Returns a valid [PoTokenPair], deduplicating concurrent mint requests.
@@ -83,6 +88,9 @@ class YouTubePoTokenService {
         return null;
       }
     }
+    if (_channelUnavailable) {
+      return await _fetchVisitorDataOnly(videoId);
+    }
     try {
       final raw = await _channel
           .invokeMapMethod<String, dynamic>('generatePoToken', {'videoId': videoId})
@@ -98,11 +106,35 @@ class YouTubePoTokenService {
         fetchedAt: DateTime.now(),
       );
     } on MissingPluginException {
-      return null;
+      _channelUnavailable = true;
+      return await _fetchVisitorDataOnly(videoId);
     } catch (e) {
       AppLogger.debug('YouTubePoTokenService', 'PO token mint notice: $e');
       return null;
     }
+  }
+
+  /// Desktop fallback (Windows/Linux without native WebView channel): extracts
+  /// `VISITOR_DATA` from YouTube embed HTML so InnerTube requests stay valid.
+  static Future<PoTokenPair?> _fetchVisitorDataOnly(String videoId) async {
+    final existing = _cachedVisitorData;
+    if (existing != null && existing.isNotEmpty) {
+      return PoTokenPair(poToken: '', visitorData: existing, fetchedAt: DateTime.now());
+    }
+    try {
+      final res = await http
+          .get(Uri.parse('https://www.youtube.com/embed/$videoId'))
+          .timeout(const Duration(seconds: 4));
+      if (res.statusCode == 200) {
+        final match = RegExp(r'"VISITOR_DATA"\s*:\s*"([^"]+)"').firstMatch(res.body);
+        final vd = match?.group(1) ?? '';
+        if (vd.isNotEmpty) {
+          _cachedVisitorData = vd;
+          return PoTokenPair(poToken: '', visitorData: vd, fetchedAt: DateTime.now());
+        }
+      }
+    } catch (_) {}
+    return null;
   }
 
   /// Appends `&pot=<poToken>` to `googlevideo.com` URLs when missing.

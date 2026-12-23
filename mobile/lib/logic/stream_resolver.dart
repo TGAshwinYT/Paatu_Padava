@@ -688,13 +688,14 @@ class DefaultStreamResolver implements StreamResolver {
     // ── STAGE D (Backend Stream Proxy fallback) ──
     if (DynamicScraperConfigService.isBackendResolverEnabled) {
       try {
+        const backendTimeout = Duration(seconds: 9);
         AppLogger.log('StreamResolver', 'Stage D backend stream proxy for: ${song.id}');
         final proxyUrl = await StreamProxyClient.queryBackendStreamProxy(
           song.id,
           cleanTitleOnly,
           song.artist,
-          _stageTimeout,
-        ).timeout(_stageTimeout, onTimeout: () => null);
+          backendTimeout,
+        ).timeout(backendTimeout, onTimeout: () => null);
         if (proxyUrl != null && proxyUrl.isNotEmpty) {
           AppLogger.log('StreamResolver', 'Stage D backend stream proxy succeeded for: ${song.id}');
           song.streamUrl = proxyUrl;

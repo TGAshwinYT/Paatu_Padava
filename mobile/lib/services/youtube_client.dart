@@ -14,6 +14,7 @@ import 'network/innertube_config_service.dart';
 import 'youtube/youtube_chunk_proxy.dart';
 import 'youtube/youtube_header_utils.dart';
 import 'youtube/youtube_playlist_client.dart';
+import 'youtube/youtube_potoken_service.dart';
 import 'youtube/youtube_radio_client.dart';
 import 'youtube/youtube_search_parser.dart';
 import 'youtube/youtube_title_cleaner.dart';

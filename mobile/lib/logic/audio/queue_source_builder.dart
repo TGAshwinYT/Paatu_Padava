@@ -209,6 +209,7 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
       }
     }
 
+    final bool hadPrepopulatedUrl = song.streamUrl != null && song.streamUrl!.isNotEmpty;
     String? streamUrl = song.streamUrl;
     if ((streamUrl == null || streamUrl.isEmpty) && allowNetworkResolve) {
       streamUrl = await _resolveStreamUrl(song);
@@ -216,6 +217,28 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
 
     if (streamUrl == null || streamUrl.isEmpty) {
       return null;
+    }
+
+    if (hadPrepopulatedUrl &&
+        allowNetworkResolve &&
+        streamResolver is DefaultStreamResolver &&
+        streamUrl.contains('googlevideo.com') &&
+        !streamUrl.contains('.m3u8') &&
+        YouTubeChunkProxy.getProbePrefix(streamUrl) == null) {
+      final probeOk = await YouTubeClient.probeStreamUrl(streamUrl);
+      if (!probeOk) {
+        AppLogger.log(
+          'AudioQueueHandler',
+          'Prepopulated googlevideo URL failed chunk-0 probe for ${song.id}; re-resolving',
+        );
+        final refreshed = await _refreshYouTubeUrlForProxy(song, streamUrl);
+        streamUrl = (refreshed != null && refreshed.isNotEmpty)
+            ? refreshed
+            : await _resolveStreamUrl(song.copyWith(streamUrl: ''));
+        if (streamUrl == null || streamUrl.isEmpty) {
+          return null;
+        }
+      }
     }
 
     if (!preserveBitrate &&

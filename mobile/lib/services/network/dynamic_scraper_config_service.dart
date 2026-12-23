@@ -80,7 +80,11 @@ class DynamicScraperConfigService {
       'name': 'ANDROID_VR',
       'client': {
         'clientName': 'ANDROID_VR',
-        'clientVersion': '1.60.19',
+        'clientVersion': '1.63.36',
+        'deviceMake': 'Oculus',
+        'deviceModel': 'Quest 3',
+        'osName': 'Android',
+        'osVersion': '12L',
         'androidSdkVersion': 32,
         'gl': 'IN',
         'hl': 'en',
@@ -89,7 +93,7 @@ class DynamicScraperConfigService {
         'Content-Type': 'application/json',
         'User-Agent': vrUserAgent,
         'X-YouTube-Client-Name': '28',
-        'X-YouTube-Client-Version': '1.60.19',
+        'X-YouTube-Client-Version': '1.63.36',
         'Accept': '*/*',
       },
     },
@@ -179,14 +183,19 @@ class DynamicScraperConfigService {
   }
 
   /// Temporarily demotes a client (e.g. on HTTP 403 / bot challenge) for 30 minutes
-  static void markClientTemporarilyFailing(String clientName, {Duration duration = const Duration(minutes: 30)}) {
+  static void markClientTemporarilyFailing(
+    String clientName, {
+    Duration duration = const Duration(minutes: 30),
+    String? reason,
+  }) {
     _failingClientsUntil[clientName] = DateTime.now().add(duration);
-    AppLogger.log('DynamicScraperConfigService', 'Demoted client "$clientName" until ${_failingClientsUntil[clientName]}');
+    final suffix = (reason != null && reason.isNotEmpty) ? ' ($reason)' : '';
+    AppLogger.log('DynamicScraperConfigService', 'Demoted client "$clientName"$suffix until ${_failingClientsUntil[clientName]}');
   }
 
   /// Temporarily demotes a client and asynchronously dispatches failure telemetry to backend
   static void reportClientFailure(String clientName, String reason) {
-    markClientTemporarilyFailing(clientName);
+    markClientTemporarilyFailing(clientName, reason: reason);
     unawaited(_sendFailureTelemetry(clientName, reason));
   }
 
@@ -323,9 +332,21 @@ class DynamicScraperConfigService {
     }
   }
 
+  static String _summarizeActiveClients() {
+    return _innertubeClients.map((c) {
+      final name = c['name']?.toString() ?? 'unknown';
+      final clientMap = c['client'] as Map?;
+      final ver = clientMap?['clientVersion']?.toString() ?? '-';
+      return '$name@$ver';
+    }).join(', ');
+  }
+
   static Future<void> _saveAndApply(Map<String, dynamic> config, {required String source}) async {
     _applyConfigMap(config);
-    AppLogger.log('DynamicScraperConfigService', 'Applied and cached fresh scraper config from $source');
+    AppLogger.log(
+      'DynamicScraperConfigService',
+      'Applied and cached fresh scraper config from $source (clients: ${_summarizeActiveClients()})',
+    );
     try {
       Box box;
       if (Hive.isBoxOpen(hiveBoxName)) {

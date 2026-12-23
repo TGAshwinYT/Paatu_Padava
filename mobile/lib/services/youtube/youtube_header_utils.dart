@@ -5,7 +5,7 @@ import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 /// High-integrity HTTP headers and User-Agent utilities for YouTube & Googlevideo CDN streams.
 class YouTubeHeaderUtils {
   static const String vrUserAgent =
-      'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 2; Build/SQ3A.220605.009.A1) gzip';
+      'com.google.android.apps.youtube.vr.oculus/1.63.36 (Linux; U; Android 12L; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip';
   static const String androidUserAgent =
       'com.google.android.youtube/19.29.37 (Linux; U; Android 14; en_US; Pixel 8 Pro; Build/UQ1A.240205.004) gzip';
 

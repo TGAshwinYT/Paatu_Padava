@@ -15,11 +15,13 @@ class MainActivity: AudioServiceActivity() {
     private val BATTERY_CHANNEL = "com.tamilgaming.paatupadava/battery"
     private val WIDGET_CHANNEL = "com.tamilgaming.paatupadava/widget"
     private val EQUALIZER_CHANNEL = "com.tamilgaming.paatupadava/equalizer"
+    private val POTOKEN_CHANNEL = "com.tamilgaming.paatupadava/potoken"
     private val SYNC_CHANNEL_ID = "com.paatupaadava.music.channel.sync"
     private val SYNC_NOTIFICATION_ID = 2001
     private var dataSyncWakeLock: PowerManager.WakeLock? = null
     private var isDataSyncActive: Boolean = false
     private lateinit var audioDspBridge: AudioDspBridge
+    private lateinit var poTokenBridge: YouTubePoTokenBridge
 
     companion object {
         private var pendingNotificationResult: MethodChannel.Result? = null
@@ -239,6 +241,11 @@ class MainActivity: AudioServiceActivity() {
         }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, EQUALIZER_CHANNEL).setMethodCallHandler { call, result ->
             audioDspBridge.handleMethodCall(call, result)
+        }
+
+        poTokenBridge = YouTubePoTokenBridge(applicationContext)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, POTOKEN_CHANNEL).setMethodCallHandler { call, result ->
+            poTokenBridge.handleMethodCall(call, result)
         }
 
     }

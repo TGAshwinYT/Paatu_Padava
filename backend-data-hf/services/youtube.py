@@ -793,7 +793,7 @@ def get_audio_stream_url_sync(video_id: str):
             'http_headers': headers,
             'extractor_args': {
                 'youtube': {
-                    'player_client': ['android', 'ios', 'web', 'mweb']
+                    'player_client': ['android_vr', 'tv_embedded', 'ios', 'android']
                 }
             }
         }

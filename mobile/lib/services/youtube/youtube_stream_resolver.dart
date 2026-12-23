@@ -60,6 +60,10 @@ Future<String?> _raceInnertubeConfigs(
   int remaining = total;
   int removedOrPrivateVotes = 0;
 
+  // Kick off background WebView PoToken mint if not cached yet so WEB_REMIX/IOS
+  // can use it on this or subsequent attempts without blocking primary clients.
+  final Future<PoTokenPair?> potFuture = YouTubePoTokenService.getOrMint(videoId: cleanId);
+
   void launchConfig(Map<String, dynamic> config, {Duration delay = Duration.zero}) {
     () async {
       final clientName = config['name']?.toString() ?? 'unknown';
@@ -69,11 +73,24 @@ Future<String?> _raceInnertubeConfigs(
           await Future<void>.delayed(delay);
           if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) return null;
         }
+        PoTokenPair? potPair = YouTubePoTokenService.cachedPair;
+        if (potPair == null && (clientName == 'WEB_REMIX' || clientName.startsWith('IOS'))) {
+          potPair = await potFuture.timeout(const Duration(milliseconds: 3500), onTimeout: () => null);
+          if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) return null;
+        }
         final uri = Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
-        final payload = jsonEncode({
-          'context': {'client': config['client']},
+        final clientPayload = Map<String, dynamic>.from(config['client'] as Map);
+        if (potPair != null && potPair.visitorData.isNotEmpty) {
+          clientPayload['visitorData'] = potPair.visitorData;
+        }
+        final bodyMap = <String, dynamic>{
+          'context': {'client': clientPayload},
           'videoId': cleanId,
-        });
+        };
+        if (potPair != null && potPair.poToken.isNotEmpty) {
+          bodyMap['serviceIntegrityDimensions'] = {'poToken': potPair.poToken};
+        }
+        final payload = jsonEncode(bodyMap);
 
         final response = await _innertubeHttpClient
             .post(uri, headers: Map<String, String>.from(config['headers']), body: payload)
@@ -86,7 +103,12 @@ Future<String?> _raceInnertubeConfigs(
         if (response.statusCode == 403 ||
             response.statusCode == 429 ||
             response.body.toLowerCase().contains('not a bot')) {
-          final clientName = config['name']?.toString() ?? '';
+          final snippet = response.body.replaceAll(RegExp(r'\s+'), ' ').trim();
+          final preview = snippet.length > 200 ? snippet.substring(0, 200) : snippet;
+          AppLogger.log(
+            'YouTubeClient',
+            'InnerTube $clientName rejected (${response.statusCode}) for $cleanId (${sw.elapsedMilliseconds}ms): $preview',
+          );
           if (clientName.isNotEmpty) {
             final reason = response.statusCode == 403 || response.statusCode == 429
                 ? 'HTTP ${response.statusCode}'
@@ -97,8 +119,10 @@ Future<String?> _raceInnertubeConfigs(
         }
 
         if (response.statusCode != 200) {
+          final snippet = response.body.replaceAll(RegExp(r'\s+'), ' ').trim();
+          final preview = snippet.length > 200 ? snippet.substring(0, 200) : snippet;
           AppLogger.log('YouTubeClient',
-              'InnerTube $clientName HTTP ${response.statusCode} for $cleanId (${sw.elapsedMilliseconds}ms)');
+              'InnerTube $clientName HTTP ${response.statusCode} for $cleanId (${sw.elapsedMilliseconds}ms): $preview');
           return null;
         }
 
@@ -138,7 +162,10 @@ Future<String?> _raceInnertubeConfigs(
         }).toList();
 
         final candidateUrls = <String>[];
-        String prepareStreamUrl(Map<dynamic, dynamic> f) => f['url']?.toString() ?? '';
+        String prepareStreamUrl(Map<dynamic, dynamic> f) {
+          final raw = f['url']?.toString() ?? '';
+          return YouTubePoTokenService.appendPotIfNeeded(raw, potPair?.poToken);
+        }
 
         if (audioFormats.isNotEmpty) {
           final quality = SettingsManager.effectiveStreamingQuality;
@@ -167,6 +194,7 @@ Future<String?> _raceInnertubeConfigs(
           }
         }
 
+        final hlsUrl = streamingData['hlsManifestUrl']?.toString();
         for (final candidate in candidateUrls.take(2)) {
           if (completer.isCompleted) return null;
           if (await _probeStreamUrlImpl(candidate)) {
@@ -175,10 +203,12 @@ Future<String?> _raceInnertubeConfigs(
           }
         }
 
-        final hlsUrl = streamingData['hlsManifestUrl']?.toString();
-        if (hlsUrl != null && hlsUrl.isNotEmpty && await _probeStreamUrlImpl(hlsUrl)) {
-          AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS verified for $cleanId in ${sw.elapsedMilliseconds}ms');
-          return hlsUrl;
+        if (hlsUrl != null && hlsUrl.isNotEmpty) {
+          if (await _probeStreamUrlImpl(hlsUrl)) {
+            AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS verified for $cleanId in ${sw.elapsedMilliseconds}ms');
+            return hlsUrl;
+          }
+          AppLogger.log('YouTubeClient', 'InnerTube $clientName HLS probe failed for $cleanId (${sw.elapsedMilliseconds}ms)');
         }
         AppLogger.log('YouTubeClient',
             'InnerTube $clientName: 0 playable URLs (${candidateUrls.length} direct, ${audioFormats.length} audio formats) for $cleanId (${sw.elapsedMilliseconds}ms)');

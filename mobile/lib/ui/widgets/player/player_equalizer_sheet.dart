@@ -458,6 +458,6 @@ class PlayerEqualizerSheet {
           ),
         ],
       ),
-    );
+    ).whenComplete(textController.dispose);
   }
 }

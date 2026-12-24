@@ -90,4 +90,6 @@ flutter:
 dependency_overrides:
   just_audio:
     path: third_party/just_audio
+  just_audio_media_kit:
+    path: third_party/just_audio_media_kit
   sqlite3: ^2.9.4

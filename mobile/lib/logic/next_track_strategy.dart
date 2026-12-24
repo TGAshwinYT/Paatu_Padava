@@ -182,7 +182,10 @@ List<Song> getLocalFallbackTracks(
     if (sArtist.isNotEmpty && sArtist == primaryArtist) {
       score += 2;
     }
-    if (sLang != null && sLang == targetLanguage) {
+    final isPreferredLang = sLang != null &&
+        (sLang == targetLanguage ||
+            SettingsManager.preferredLanguages.any((l) => l.toLowerCase() == sLang));
+    if (isPreferredLang) {
       score += 1;
     }
 

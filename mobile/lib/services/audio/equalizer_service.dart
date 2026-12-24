@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'ear_balance_controller.dart';
 import '../../platform/audio_platform.dart';
 import '../storage/settings_manager.dart';
@@ -14,6 +15,7 @@ class EqualizerService {
   static int? _activeSessionId;
   static StreamSubscription<int?>? _sessionSub;
   static bool _isBound = false;
+  static bool _useMediaKitFilter = false;
   static bool _isDspAvailable = false;
   static int _hardwareBandCount = 5;
 
@@ -34,9 +36,53 @@ class EqualizerService {
   static VoidCallback? _virtualizerListener;
   static VoidCallback? _stereoBalanceListener;
 
+  static void _ensureSettingsListeners() {
+    if (_eqBandsListener == null) {
+      _eqBandsListener = () {
+        applyCurrentBands();
+      };
+      SettingsManager.eqBandsNotifier.addListener(_eqBandsListener!);
+    }
+    if (_bassBoostListener == null) {
+      _bassBoostListener = () {
+        applyBassBoost();
+      };
+      SettingsManager.bassBoostNotifier.addListener(_bassBoostListener!);
+    }
+    if (_virtualizerListener == null) {
+      _virtualizerListener = () {
+        applyVirtualizer();
+      };
+      SettingsManager.virtualizerNotifier.addListener(_virtualizerListener!);
+    }
+  }
+
+  /// Binds EqualizerService to libmpv's `af` audio filter on MediaKit platforms.
+  static void bindMediaKit() {
+    _useMediaKitFilter = true;
+    _isBound = true;
+    _hardwareBandCount = 10;
+    _ensureSettingsListeners();
+    applyCurrentBands();
+  }
+
+  /// Builds an mpv/FFmpeg `af` filter string for 10-band EQ. Returns `''` when flat.
+  static String buildMpvAudioFilter(List<double> bands) {
+    final filters = <String>[];
+    final count = math.min(bands.length, referenceFrequencies10.length);
+    for (int i = 0; i < count; i++) {
+      final gain = bands[i];
+      if (gain.abs() < 0.05) continue;
+      final freq = referenceFrequencies10[i].toInt();
+      filters.add('equalizer=f=$freq:t=o:w=1.0:g=${gain.toStringAsFixed(2)}');
+    }
+    return filters.join(',');
+  }
+
   /// Initializes equalizer service and binds to the player's Android Audio Session ID.
   /// Documented as an app-lifetime singleton tied to the active audio player session.
   static void bindToPlayerSession(Stream<int?> sessionIdStream, {int? initialSessionId}) {
+    _useMediaKitFilter = false;
     if (initialSessionId != null && initialSessionId != 0 && initialSessionId != _activeSessionId) {
       _activeSessionId = initialSessionId;
       setAudioSessionId(initialSessionId);
@@ -50,27 +96,7 @@ class EqualizerService {
       }
     });
 
-    if (_eqBandsListener == null) {
-      _eqBandsListener = () {
-        applyCurrentBands();
-      };
-      SettingsManager.eqBandsNotifier.addListener(_eqBandsListener!);
-    }
-
-    if (_bassBoostListener == null) {
-      _bassBoostListener = () {
-        applyBassBoost();
-      };
-      SettingsManager.bassBoostNotifier.addListener(_bassBoostListener!);
-    }
-
-    if (_virtualizerListener == null) {
-      _virtualizerListener = () {
-        applyVirtualizer();
-      };
-      SettingsManager.virtualizerNotifier.addListener(_virtualizerListener!);
-    }
-
+    _ensureSettingsListeners();
     EarBalanceController.instance.init();
   }
 
@@ -316,6 +342,20 @@ class EqualizerService {
   /// Converts dB gains (-10.0 to +10.0 dB) to millibels (-1000 to +1000 mB) and sends to native.
   /// When native DSP is active, preserves clean baseline EQ without artificial mid scoops.
   static Future<void> applyCurrentBands() async {
+    if (_useMediaKitFilter) {
+      try {
+        final effectiveBands = calculateEffectiveBands(
+          baseBands: SettingsManager.eqBands,
+          bassBoost: SettingsManager.bassBoost,
+          virtualizer: SettingsManager.virtualizer,
+          vocalAttenuation: _vocalAttenuation,
+        );
+        await JustAudioMediaKit.setAudioFilter(buildMpvAudioFilter(effectiveBands));
+      } catch (e) {
+        debugPrint('[EqualizerService] MediaKit applyCurrentBands error: $e');
+      }
+      return;
+    }
     if (defaultTargetPlatform != TargetPlatform.android) return;
     if (_activeSessionId == null || _activeSessionId == 0) return;
     try {
@@ -348,6 +388,10 @@ class EqualizerService {
 
   /// Sends bass boost strength (0 to 1000) to native DSP and updates acoustic warmth
   static Future<void> applyBassBoost() async {
+    if (_useMediaKitFilter) {
+      await applyCurrentBands();
+      return;
+    }
     if (defaultTargetPlatform != TargetPlatform.android) return;
     if (_activeSessionId == null || _activeSessionId == 0) return;
     try {
@@ -360,6 +404,10 @@ class EqualizerService {
 
   /// Sends virtualizer strength (0 to 1000) to native DSP and updates acoustic stage
   static Future<void> applyVirtualizer() async {
+    if (_useMediaKitFilter) {
+      await applyCurrentBands();
+      return;
+    }
     if (defaultTargetPlatform != TargetPlatform.android) return;
     if (_activeSessionId == null || _activeSessionId == 0) return;
     try {

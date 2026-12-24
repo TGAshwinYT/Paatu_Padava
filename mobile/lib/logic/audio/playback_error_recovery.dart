@@ -112,7 +112,9 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
             await corruptCache.delete();
             AppLogger.log('AudioQueueHandler', 'Deleted potentially corrupt temp cache file for "${current.title}"');
           }
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.debug('AudioQueueHandler', 'Corrupt temp cache cleanup notice: $e');
+        }
       }
       if (!isSaavnCdn && failingUrl != null) {
         final failedClient = Uri.tryParse(failingUrl)?.queryParameters['c'];

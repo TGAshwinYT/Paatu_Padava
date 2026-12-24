@@ -92,7 +92,7 @@ class EqualizerSettingsCard extends StatelessWidget {
           ),
         ],
       ),
-    );
+    ).whenComplete(textController.dispose);
   }
 
   @override

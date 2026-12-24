@@ -42,7 +42,8 @@ class _ListeningSessionScreenState extends State<ListeningSessionScreen> {
 
   Future<void> _saveAsPlaylist() async {
     final titleController = TextEditingController(text: _session.title);
-    final confirmed = await showDialog<bool>(
+    try {
+      final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surfaceElevated,
@@ -128,6 +129,9 @@ class _ListeningSessionScreenState extends State<ListeningSessionScreen> {
           setState(() => _isSavingPlaylist = false);
         }
       }
+    }
+    } finally {
+      titleController.dispose();
     }
   }
 

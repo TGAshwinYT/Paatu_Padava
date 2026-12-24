@@ -133,7 +133,9 @@ class YouTubePoTokenService {
           return PoTokenPair(poToken: '', visitorData: vd, fetchedAt: DateTime.now());
         }
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.debug('YouTubePoTokenService', 'Visitor data fallback notice: $e');
+    }
     return null;
   }
 

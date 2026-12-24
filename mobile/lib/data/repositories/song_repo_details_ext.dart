@@ -106,10 +106,8 @@ Future<Map<String, dynamic>?> _getAlbumDetailsImpl({
             if (lowerTitle.contains(l)) { detectedLang = l; break; }
           }
         }
-        if (detectedLang.isEmpty) {
-          detectedLang = SettingsManager.preferredLanguages.isNotEmpty
-              ? SettingsManager.preferredLanguages.first.toLowerCase().trim()
-              : 'tamil';
+        if (detectedLang.isEmpty && SettingsManager.preferredLanguages.length == 1) {
+          detectedLang = SettingsManager.preferredLanguages.first.toLowerCase().trim();
         }
 
         final extraSongs = await SaavnClient.search('$cleanMovieName $detectedLang'.trim(), limit: 30);
@@ -117,7 +115,7 @@ Future<Map<String, dynamic>?> _getAlbumDetailsImpl({
         for (final es in extraSongs) {
           final tLower = es.title.toLowerCase();
           final aLower = es.album.toLowerCase();
-          if (!SongRepository.isLanguageMismatch(es, detectedLang) &&
+          if ((detectedLang.isEmpty || !SongRepository.isLanguageMismatch(es, detectedLang)) &&
               (tLower.contains(cleanBase) || aLower.contains(cleanBase)) &&
               !songs.any((x) => x.id == es.id)) {
             songs.add(es);

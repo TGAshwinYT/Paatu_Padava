@@ -100,7 +100,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   void _showCreatePlaylistDialog() {
     final textController = TextEditingController();
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogCtx) => AlertDialog(
         backgroundColor: AppColors.surfaceElevated,
@@ -144,7 +144,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(textController.dispose);
   }
 
   Widget _buildCover(UserPlaylist playlist) {

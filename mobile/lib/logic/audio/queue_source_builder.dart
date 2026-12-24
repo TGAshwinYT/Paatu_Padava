@@ -294,7 +294,9 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
         if (cacheFile.existsSync() && cacheFile.lengthSync() > 100000) {
           return AudioSource.file(cacheFile.path, tag: song.toMediaItem());
         }
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.debug('AudioQueueHandler', 'Temp cache lookup notice: $e');
+      }
     }
 
     final playableUrl = await YouTubeChunkProxy.wrapIfNeeded(

@@ -76,7 +76,10 @@ class DesktopAudioAdapter {
   /// Binds Android's hardware 5-band equalizer to [ActivePlayerFacade] so it
   /// reattaches automatically when active/standby players swap roles.
   static void bindEqualizerFacade(ActivePlayerFacade facade) {
-    if (isDesktop || isMediaKitActive) return;
+    if (isDesktop || isMediaKitActive) {
+      EqualizerService.bindMediaKit();
+      return;
+    }
     int? initialSessionId;
     try {
       initialSessionId = facade.activePlayer.androidAudioSessionId;
@@ -94,7 +97,10 @@ class DesktopAudioAdapter {
 
   /// Binds Android's hardware 5-band equalizer only on mobile platforms.
   static void bindEqualizer(AudioPlayer player) {
-    if (isDesktop || isMediaKitActive) return;
+    if (isDesktop || isMediaKitActive) {
+      EqualizerService.bindMediaKit();
+      return;
+    }
     int? initialSessionId;
     try {
       initialSessionId = player.androidAudioSessionId;

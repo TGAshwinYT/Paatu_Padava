@@ -702,7 +702,9 @@ class DefaultStreamResolver implements StreamResolver {
           if (ytFuture != null) {
             await ytFuture!.catchError((_) => null);
           }
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.debug('StreamResolver', 'Fallback wait notice: $e');
+        }
         if (completer.isCompleted) return completer.future;
         return saavnResult ?? ytResult;
       }

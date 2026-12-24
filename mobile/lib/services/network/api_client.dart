@@ -674,11 +674,30 @@ class ApiClient {
   // ================= 6. YouTube Music Top Charts & Trending ================= //
 
   static Future<List<Song>> fetchYouTubeTrending({String? language}) async {
-    final lang = language ?? (SettingsManager.preferredLanguages.isNotEmpty ? SettingsManager.preferredLanguages.first : 'Tamil');
+    final langs = language != null
+        ? <String>[language]
+        : (SettingsManager.preferredLanguages.isNotEmpty
+            ? SettingsManager.preferredLanguages.take(3).toList()
+            : <String>['Tamil']);
     try {
-      final songs = await YouTubeClient.search('Trending $lang Hit Songs', limit: 20);
-      final filtered = SongRepository.filterByLanguage(songs, lang);
-      return filtered.isNotEmpty ? filtered : songs;
+      final batches = await Future.wait(
+        langs.map((lang) async {
+          final songs = await YouTubeClient.search('Trending $lang Hit Songs', limit: 20);
+          final filtered = SongRepository.filterByLanguage(songs, lang);
+          return filtered.isNotEmpty ? filtered : songs;
+        }),
+      );
+      final merged = <Song>[];
+      final seen = <String>{};
+      final maxLen = batches.fold<int>(0, (m, b) => b.length > m ? b.length : m);
+      for (int i = 0; i < maxLen; i++) {
+        for (final batch in batches) {
+          if (i < batch.length && seen.add(batch[i].id)) {
+            merged.add(batch[i]);
+          }
+        }
+      }
+      return merged;
     } catch (e) {
       AppLogger.log('ApiClient', 'fetchYouTubeTrending fallback: $e');
       return [];

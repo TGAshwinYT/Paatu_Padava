@@ -137,6 +137,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
         ],
       ),
     );
+    controller.dispose();
 
     if (result == 'DEFAULT') {
       SettingsManager.setDownloadPath('Internal Storage');

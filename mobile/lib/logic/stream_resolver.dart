@@ -456,7 +456,21 @@ class DefaultStreamResolver implements StreamResolver {
     final queries = <String>[
       if (song.primaryArtist.trim().isNotEmpty) '$cleanTitle ${song.primaryArtist} audio',
       cleanTitle,
+      '$cleanTitle song',
     ];
+
+    const variantTags = [
+      'slowed',
+      'reverb',
+      'sped up',
+      'nightcore',
+      '8d',
+      'lofi',
+      'lo-fi',
+      'karaoke',
+      'instrumental',
+    ];
+    final targetLower = song.title.toLowerCase();
 
     for (final query in queries) {
       final candidates = await fetcher(query, limit: 6)
@@ -464,10 +478,14 @@ class DefaultStreamResolver implements StreamResolver {
       for (final c in candidates) {
         if (c.id.length != 11 || c.id == failedVideoId) continue;
         if (YouTubeClient.isKnownUnplayable(c.id)) continue;
+        final candLower = c.title.toLowerCase();
+        if (variantTags.any((t) => candLower.contains(t) && !targetLower.contains(t))) {
+          continue;
+        }
         if (!verifyAudioMatch(c, song)) continue;
         if (song.duration > 0 &&
             c.duration > 0 &&
-            (c.duration - song.duration).abs() > 20) {
+            (c.duration - song.duration).abs() > 45) {
           continue;
         }
         return c.id;

@@ -35,9 +35,38 @@ class DownloadDedupHelper {
   static String canonicalKey(String title, String artist) =>
       SpotifyTrackKey.keyFor(cleanTitleForDedup(title), artist);
 
+  static final List<RegExp> _variantTagPatterns = [
+    RegExp(r'\bremix\b'),
+    RegExp(r'\bslowed\b'),
+    RegExp(r'\breverb\b'),
+    RegExp(r'\blo-?fi\b'),
+    RegExp(r'\bacoustic\b'),
+    RegExp(r'\bunplugged\b'),
+    RegExp(r'\blive\b'),
+    RegExp(r'\binstrumental\b'),
+    RegExp(r'\bkaraoke\b'),
+    RegExp(r'\bsped\s+up\b'),
+    RegExp(r'\bnightcore\b'),
+    RegExp(r'\b8d\b'),
+    RegExp(r'\bcover\b'),
+    RegExp(r'\bmashup\b'),
+  ];
+
+  static bool _hasVariantMismatch(String titleA, String titleB) {
+    final lowerA = titleA.replaceAll(_fromMovieRegex, '').toLowerCase();
+    final lowerB = titleB.replaceAll(_fromMovieRegex, '').toLowerCase();
+    for (final pattern in _variantTagPatterns) {
+      if (pattern.hasMatch(lowerA) != pattern.hasMatch(lowerB)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   /// True when two tracks represent the same song across different IDs/providers.
   static bool isSameSong(Song a, Song b) {
     if (a.id.isNotEmpty && a.id == b.id) return true;
+    if (_hasVariantMismatch(a.title, b.title)) return false;
     final cleanA = cleanTitleForDedup(a.title);
     final cleanB = cleanTitleForDedup(b.title);
     if (!SpotifyTrackKey.sameTrack(
@@ -49,6 +78,23 @@ class DownloadDedupHelper {
       return false;
     }
     if (a.duration > 0 && b.duration > 0 && (a.duration - b.duration).abs() > 15) {
+      return false;
+    }
+    return true;
+  }
+
+  /// Strict duplicate check used for automatic startup cleanup so distinct
+  /// versions or different recordings are never deleted automatically.
+  static bool isExactDuplicateForCleanup(Song a, Song b) {
+    if (a.id.isNotEmpty && a.id == b.id) return true;
+    if (_hasVariantMismatch(a.title, b.title)) return false;
+    final cleanA = cleanTitleForDedup(a.title).toLowerCase();
+    final cleanB = cleanTitleForDedup(b.title).toLowerCase();
+    if (cleanA.isEmpty || cleanA != cleanB) return false;
+    final artistA = a.artist.trim().toLowerCase();
+    final artistB = b.artist.trim().toLowerCase();
+    if (artistA != artistB) return false;
+    if (a.duration > 0 && b.duration > 0 && (a.duration - b.duration).abs() > 3) {
       return false;
     }
     return true;
@@ -98,7 +144,7 @@ class DownloadDedupHelper {
       for (int j = i + 1; j < downloadedSongs.length; j++) {
         final candidate = downloadedSongs[j];
         if (assigned.contains(candidate.id)) continue;
-        if (isSameSong(primary, candidate)) {
+        if (isExactDuplicateForCleanup(primary, candidate)) {
           assigned.add(candidate.id);
           cluster.add(candidate);
         }

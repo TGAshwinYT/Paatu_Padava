@@ -55,11 +55,16 @@ extension PlayerStreamsExt on PaatuAudioHandler {
       (event) {
         if (_player.duration != null && _player.duration!.inMilliseconds > 0) {
           final realSec = _player.duration!.inSeconds;
-          if (currentSong != null &&
+          final canApplyDuration = !_queueHandler.isPreparingOrLoading &&
+              currentSong != null &&
+              (mediaItem.value == null || mediaItem.value!.id == currentSong!.id);
+          if (canApplyDuration &&
               (currentSong!.duration == 0 || (currentSong!.duration - realSec).abs() > 3)) {
             currentSong!.duration = realSec;
           }
-          if (mediaItem.value != null && mediaItem.value?.duration != _player.duration) {
+          if (mediaItem.value != null &&
+              !_queueHandler.isPreparingOrLoading &&
+              mediaItem.value?.duration != _player.duration) {
             mediaItem.add(mediaItem.value!.copyWith(duration: _player.duration));
           }
         }
@@ -80,11 +85,16 @@ extension PlayerStreamsExt on PaatuAudioHandler {
       _durationSub = _playerFacade.durationStream.listen((dur) {
         if (dur != null && dur.inMilliseconds > 0) {
           final realSec = dur.inSeconds;
-          if (currentSong != null &&
+          final canApplyDuration = !_queueHandler.isPreparingOrLoading &&
+              currentSong != null &&
+              (mediaItem.value == null || mediaItem.value!.id == currentSong!.id);
+          if (canApplyDuration &&
               (currentSong!.duration == 0 || (currentSong!.duration - realSec).abs() > 3)) {
             currentSong!.duration = realSec;
           }
-          if (mediaItem.value != null && mediaItem.value?.duration != dur) {
+          if (mediaItem.value != null &&
+              !_queueHandler.isPreparingOrLoading &&
+              mediaItem.value?.duration != dur) {
             mediaItem.add(mediaItem.value!.copyWith(duration: dur));
           }
           _broadcastState();

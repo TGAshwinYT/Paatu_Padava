@@ -117,10 +117,35 @@ class StreamMatchUtils {
     return false;
   }
 
+  static final List<RegExp> _variantTagPatterns = [
+    RegExp(r'\bremix\b'),
+    RegExp(r'\bslowed\b'),
+    RegExp(r'\breverb\b'),
+    RegExp(r'\blo-?fi\b'),
+    RegExp(r'\bacoustic\b'),
+    RegExp(r'\bunplugged\b'),
+    RegExp(r'\blive\b'),
+    RegExp(r'\binstrumental\b'),
+    RegExp(r'\bkaraoke\b'),
+    RegExp(r'\bsped\s+up\b'),
+    RegExp(r'\bnightcore\b'),
+    RegExp(r'\b8d\b'),
+    RegExp(r'\bcover\b'),
+    RegExp(r'\bmashup\b'),
+  ];
+
   static bool verifyMatch(Song candidate, Song target) {
     final normTargetTitle = normalizeForComparison(target.title);
     final normCandTitle = normalizeForComparison(candidate.title);
     if (normTargetTitle.isEmpty || normCandTitle.isEmpty) return false;
+
+    final rawTargetTitleLower = target.title.toLowerCase();
+    final rawCandTitleLower = candidate.title.toLowerCase();
+    for (final pattern in _variantTagPatterns) {
+      if (pattern.hasMatch(rawTargetTitleLower) != pattern.hasMatch(rawCandTitleLower)) {
+        return false;
+      }
+    }
 
     // Prevent cross-script mismatches (e.g. Tamil query matching Devanagari track)
     final scriptPatterns = <RegExp>[
@@ -144,15 +169,26 @@ class StreamMatchUtils {
       }
     }
 
+    final targetTitleWords = normTargetTitle.split(' ').where((w) => w.isNotEmpty).toList();
+    final candTitleWords = normCandTitle.split(' ').where((w) => w.isNotEmpty).toList();
+
     bool containsWholeTokens(String haystack, String needle) {
       if (needle.isEmpty) return false;
       return RegExp('(?:^|\\s)${RegExp.escape(needle)}(?:\\s|\$)').hasMatch(haystack);
     }
 
     final bool isExactTitleMatch = (normTargetTitle == normCandTitle);
+    final int maxTitleLen = targetTitleWords.length > candTitleWords.length
+        ? targetTitleWords.length
+        : candTitleWords.length;
+    final int minTitleLen = targetTitleWords.length < candTitleWords.length
+        ? targetTitleWords.length
+        : candTitleWords.length;
+    final bool lengthProportionClose = maxTitleLen == 0 || (minTitleLen / maxTitleLen) >= 0.75;
     final bool isDirectTitleMatch = isExactTitleMatch ||
-        containsWholeTokens(normTargetTitle, normCandTitle) ||
-        containsWholeTokens(normCandTitle, normTargetTitle);
+        (lengthProportionClose &&
+            (containsWholeTokens(normTargetTitle, normCandTitle) ||
+                containsWholeTokens(normCandTitle, normTargetTitle)));
 
     if (target.duration > 0 && candidate.duration > 0) {
       final diff = (candidate.duration - target.duration).abs();
@@ -177,9 +213,13 @@ class StreamMatchUtils {
           normTargetArtist.contains(normCandArtist) ||
           normCandArtist.contains(normTargetArtist);
 
-      final bool artistTokenOverlap = targetArtistWords.isNotEmpty &&
-          candArtistWords.isNotEmpty &&
-          targetArtistWords.intersection(candArtistWords).isNotEmpty;
+      final int artistOverlapCount = targetArtistWords.intersection(candArtistWords).length;
+      final int minArtistWords = targetArtistWords.length < candArtistWords.length
+          ? targetArtistWords.length
+          : candArtistWords.length;
+      final bool artistTokenOverlap = minArtistWords > 0 &&
+          (artistOverlapCount / minArtistWords) >= 0.5 &&
+          (artistOverlapCount >= 2 || (targetArtistWords.length == 1 && candArtistWords.length == 1));
 
       final bool artistInCrossTitle = normTargetTitle.contains(normCandArtist) || normCandTitle.contains(normTargetArtist);
       final rawTargetLower = target.title.toLowerCase();
@@ -193,10 +233,11 @@ class StreamMatchUtils {
         final int durDiff = hasBothDurations
             ? (target.duration - candidate.duration).abs()
             : -1;
-        final bool isTargetFromYouTube = target.source == 'youtube' || ArtistSanitizer.isRecordLabelOrChannel(target.artist);
+        final bool isChannelArtist = ArtistSanitizer.isRecordLabelOrChannel(target.artist);
         final bool canBypassArtist = isExactTitleMatch &&
+            isChannelArtist &&
             hasBothDurations &&
-            (durDiff <= 25 || (isTargetFromYouTube && durDiff <= 45));
+            durDiff <= 45;
         if (!canBypassArtist) {
           return false;
         }
@@ -213,7 +254,7 @@ class StreamMatchUtils {
       final intersection = candWords.intersection(targetWords);
       final overlapCand = intersection.length / candWords.length;
       final overlapTarget = intersection.length / targetWords.length;
-      if (overlapCand >= 0.50 || overlapTarget >= 0.50) {
+      if (overlapCand >= 0.75 && overlapTarget >= 0.75) {
         return true;
       }
     }

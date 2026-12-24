@@ -125,10 +125,21 @@ extension PlayerPlaybackExt on PaatuAudioHandler {
 
     final isNewSingleQueue = queue == null || (queue.length == 1 && queue.first.id == song.id);
     final initialIndex = queue != null ? queue.indexWhere((s) => s.id == song.id) : 0;
-    final targetIndex = initialIndex != -1 ? initialIndex : 0;
+    final List<Song> effectiveQueue;
+    final int targetIndex;
+    if (queue == null) {
+      effectiveQueue = [song];
+      targetIndex = 0;
+    } else if (initialIndex != -1) {
+      effectiveQueue = queue;
+      targetIndex = initialIndex;
+    } else {
+      effectiveQueue = [song, ...queue];
+      targetIndex = 0;
+    }
 
     await _queueHandler.loadQueue(
-      queue ?? [song],
+      effectiveQueue,
       initialIndex: targetIndex,
       autoPlay: autoPlay,
       isPartyDriven: isPartySyncInternal,

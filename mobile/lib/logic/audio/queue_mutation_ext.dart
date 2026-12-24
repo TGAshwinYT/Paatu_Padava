@@ -87,9 +87,14 @@ extension QueueMutationExt on AudioQueueHandler {
       final safeIdx = index.clamp(0, _contextQueue.length);
       _contextQueue.insert(safeIdx, entity);
       if (_isShuffleEnabled) {
-        _contextShuffleIndices.insert(safeIdx.clamp(0, _contextShuffleIndices.length), _contextQueue.length - 1);
-      }
-      if (safeIdx <= _contextIndex) {
+        for (int i = 0; i < _contextShuffleIndices.length; i++) {
+          if (_contextShuffleIndices[i] >= safeIdx) {
+            _contextShuffleIndices[i]++;
+          }
+        }
+        final insertShufflePos = (_contextIndex + 1).clamp(0, _contextShuffleIndices.length);
+        _contextShuffleIndices.insert(insertShufflePos, safeIdx);
+      } else if (safeIdx <= _contextIndex) {
         _contextIndex++;
       }
     }
@@ -174,14 +179,18 @@ extension QueueMutationExt on AudioQueueHandler {
         _contextQueue.removeAt(ctxIdx);
         if (_isShuffleEnabled) {
           final posInShuffle = _contextShuffleIndices.indexOf(ctxIdx);
-          if (posInShuffle != -1) _contextShuffleIndices.removeAt(posInShuffle);
+          if (posInShuffle != -1) {
+            _contextShuffleIndices.removeAt(posInShuffle);
+            if (posInShuffle < _contextIndex) {
+              _contextIndex--;
+            }
+          }
           for (int i = 0; i < _contextShuffleIndices.length; i++) {
             if (_contextShuffleIndices[i] > ctxIdx) {
               _contextShuffleIndices[i]--;
             }
           }
-        }
-        if (ctxIdx < _contextIndex) {
+        } else if (ctxIdx < _contextIndex) {
           _contextIndex--;
         }
       }
@@ -243,9 +252,18 @@ extension QueueMutationExt on AudioQueueHandler {
           final oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
           final oldShufflePos = _contextShuffleIndices.indexOf(oldCtxIdx);
           if (oldShufflePos != -1) {
-            final targetShufflePos = (newIndex - _userQueue.length).clamp(0, _contextShuffleIndices.length - 1);
+            final deltaFromCur = newIndex - curIdx - _userQueue.length;
+            final targetShufflePos = (_contextIndex + deltaFromCur)
+                .clamp(0, _contextShuffleIndices.length - 1);
             final removed = _contextShuffleIndices.removeAt(oldShufflePos);
             _contextShuffleIndices.insert(targetShufflePos, removed);
+            if (oldShufflePos == _contextIndex) {
+              _contextIndex = targetShufflePos;
+            } else if (oldShufflePos < _contextIndex && targetShufflePos >= _contextIndex) {
+              _contextIndex--;
+            } else if (oldShufflePos > _contextIndex && targetShufflePos <= _contextIndex) {
+              _contextIndex++;
+            }
           }
         } else {
           final oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);

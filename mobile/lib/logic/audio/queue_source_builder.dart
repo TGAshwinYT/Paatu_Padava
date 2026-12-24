@@ -10,7 +10,11 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
       }
     }
 
-    final next = PartySyncCoordinator.isActive ? null : nextTrack;
+    final token = _sessionToken;
+    final preloadTok = ++_preloadToken;
+    final next = (PartySyncCoordinator.isActive || SleepTimerService.instance.stopAtEndOfTrack)
+        ? null
+        : nextTrack;
     if (next == null || _isDisposed) {
       unawaited(_crossfadeEngine.invalidateStandby());
       final currentPlayingIdx = getSafeCurrentIndex() ?? 0;
@@ -23,14 +27,13 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
       }
       return;
     }
-    final token = _sessionToken;
 
     AppLogger.log('AudioQueueHandler', 'Preloading upcoming track: "${next.title}" [id=${next.id}]');
 
     final wasMissingOrExpired = next.streamUrl == null || next.streamUrl!.isEmpty || streamResolver.isExpired(next.id);
     if (wasMissingOrExpired) {
       final url = await _resolveStreamUrl(next.toSong());
-      if (token != _sessionToken || _isDisposed) return;
+      if (preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
       if (url != null && url.isNotEmpty) {
         _updateTrackStreamUrl(next.id, url);
       } else {
@@ -39,17 +42,17 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
       }
     }
 
-    if (token != _sessionToken || _isDisposed) return;
+    if (preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
 
     final song = next.toSong();
     final source = await _buildAudioSource(song, allowNetworkResolve: false);
-    if (source == null || token != _sessionToken || _isDisposed) return;
+    if (source == null || preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
 
     if (SettingsManager.crossfadeSeconds > 0 &&
         SettingsManager.isDualPlayerCrossfadeEnabled &&
         !PartySyncCoordinator.isActive) {
       await _crossfadeEngine.preloadStandby(songId: next.id, source: source);
-      if (token != _sessionToken || _isDisposed) return;
+      if (preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
       if (_crossfadeEngine.isStandbyReady) {
         final currentPlayingIdx = getSafeCurrentIndex() ?? 0;
         while (_playlistSource.length > currentPlayingIdx + 1) {
@@ -141,11 +144,21 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
   }
 
   Future<void> _invalidateUpcomingPlaylistSource() async {
+    _preloadToken++;
     _playlistBaseIndex = currentIndex;
-    while (_playlistSource.length > 1) {
+    if (_playlistSource.length <= 1) return;
+    int currentPlaying = 0;
+    try {
+      currentPlaying = player.currentIndex ?? 0;
+    } catch (e) {
+      AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+    }
+    final keepCount = (currentPlaying + 1).clamp(1, _playlistSource.length);
+    while (_playlistSource.length > keepCount) {
       try {
         await _playlistSource.removeAt(_playlistSource.length - 1);
-      } catch (_) {
+      } catch (e) {
+        AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
         break;
       }
     }

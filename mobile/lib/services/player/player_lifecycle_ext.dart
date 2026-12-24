@@ -10,6 +10,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
           'title': active?.title ?? 'Paatu Padava',
           'artist': active?.artist ?? 'Tap to play',
           'isPlaying': playing,
+          'coverUrl': active?.localCoverPath ?? active?.coverUrl ?? '',
         }).catchError((_) {});
       } catch (e) {
         AppLogger.debug('PlayerHandler', 'Handled exception: $e');
@@ -85,6 +86,11 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
         _lastThrottledEmitMs = now;
         _throttledPositionController!.add(effectivePos);
       }
+    }
+
+    if (isPlaying && now - _lastSessionPersistMs >= 10000) {
+      _lastSessionPersistMs = now;
+      _queueHandler.persistCurrentSession();
     }
   }
 

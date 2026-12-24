@@ -17,11 +17,16 @@ extension PlayerControlsExt on PaatuAudioHandler {
         _queueHandler.currentSong != null &&
         _queueHandler.queue.isNotEmpty) {
       final resumePos = _queueHandler.takePendingRestorePosition();
+      final wasShuffled = _queueHandler.isShuffleEnabled;
       await _queueHandler.loadQueue(
         _queueHandler.queue,
         initialIndex: _queueHandler.currentIndex,
         autoPlay: true,
+        preserveUserQueue: true,
       );
+      if (wasShuffled) {
+        await _queueHandler.setShuffleEnabled(true);
+      }
       if (resumePos != null && resumePos > Duration.zero) {
         await _player.seek(resumePos);
       }
@@ -109,28 +114,52 @@ extension PlayerControlsExt on PaatuAudioHandler {
 
   Future<void> _toggleLoopModeImpl() async {
     final current = _player.loopMode;
+    final LoopMode next;
     if (current == LoopMode.off) {
-      await _player.setLoopMode(LoopMode.all);
+      next = LoopMode.all;
     } else if (current == LoopMode.all) {
-      await _player.setLoopMode(LoopMode.one);
+      next = LoopMode.one;
     } else {
-      await _player.setLoopMode(LoopMode.off);
+      next = LoopMode.off;
     }
+    await _player.setLoopMode(next);
+    final standby = _playerFacade.standbyPlayer;
+    if (standby != null) {
+      try {
+        await standby.setLoopMode(next);
+      } catch (e, st) {
+        AppLogger.recordError(e, st, context: 'toggleLoopMode standby sync');
+        await _queueHandler.crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
+      }
+    }
+    _queueHandler.persistCurrentSession();
   }
 
   Future<void> _setRepeatModeImpl(AudioServiceRepeatMode repeatMode) async {
+    final LoopMode next;
     switch (repeatMode) {
       case AudioServiceRepeatMode.none:
-        await _player.setLoopMode(LoopMode.off);
+        next = LoopMode.off;
         break;
       case AudioServiceRepeatMode.one:
-        await _player.setLoopMode(LoopMode.one);
+        next = LoopMode.one;
         break;
       case AudioServiceRepeatMode.all:
       case AudioServiceRepeatMode.group:
-        await _player.setLoopMode(LoopMode.all);
+        next = LoopMode.all;
         break;
     }
+    await _player.setLoopMode(next);
+    final standby = _playerFacade.standbyPlayer;
+    if (standby != null) {
+      try {
+        await standby.setLoopMode(next);
+      } catch (e, st) {
+        AppLogger.recordError(e, st, context: 'setRepeatMode standby sync');
+        await _queueHandler.crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
+      }
+    }
+    _queueHandler.persistCurrentSession();
     _broadcastState();
   }
 

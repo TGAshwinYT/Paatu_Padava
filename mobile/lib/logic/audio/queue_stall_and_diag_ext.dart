@@ -16,6 +16,8 @@ extension QueueStallAndDiagExt on AudioQueueHandler {
 
       final fallbackUrl = SaavnBitrateHelper.getNextFallbackUrl(currentUrl);
       if (fallbackUrl != null && fallbackUrl != currentUrl && !_isDisposed) {
+        final token = _sessionToken;
+        final trackId = current.id;
         _hasDownscaledCurrentTrack = true;
         final currentPos = player.position;
         AppLogger.log(
@@ -26,7 +28,10 @@ extension QueueStallAndDiagExt on AudioQueueHandler {
         _updateTrackStreamUrl(current.id, fallbackUrl);
 
         final downscaledSource = await _buildAudioSource(current, allowNetworkResolve: false, preserveBitrate: true);
-        if (downscaledSource != null && !_isDisposed) {
+        if (downscaledSource != null &&
+            !_isDisposed &&
+            token == _sessionToken &&
+            _currentTrack?.id == trackId) {
           try {
             _playlistSource = ConcatenatingAudioSource(
               children: [downscaledSource],
@@ -77,13 +82,21 @@ Future<String> _diagnosePlaybackErrorImpl(Song song, dynamic error, StackTrace? 
       final uri = Uri.parse(url);
       final host = uri.host.toLowerCase();
       final isGoogleVideo = host.contains('googlevideo.com');
-      final probeHeaders = <String, String>{
-        if (isGoogleVideo) 'User-Agent': YouTubeClient.vrUserAgent,
-        'Range': 'bytes=0-1024',
-        'Accept': '*/*',
-      };
+      final clen = int.tryParse(uri.queryParameters['clen'] ?? '') ?? 0;
+      final useChunkProbe =
+          isGoogleVideo && !url.contains('.m3u8') && clen > 65536;
+      final probeUri = useChunkProbe
+          ? YouTubeChunkProxy.buildChunkUri(url, 65536, 65537)
+          : uri;
+      final probeHeaders = useChunkProbe
+          ? YouTubeChunkProxy.buildChunkHeaders(url, 65536, 65537)
+          : <String, String>{
+              if (isGoogleVideo) 'User-Agent': YouTubeClient.userAgentForUrl(url),
+              'Range': 'bytes=0-1024',
+              'Accept': '*/*',
+            };
 
-      final response = await http.get(uri, headers: probeHeaders).timeout(const Duration(seconds: 3));
+      final response = await http.get(probeUri, headers: probeHeaders).timeout(const Duration(seconds: 3));
       if (response.statusCode == 403) {
         return 'ExoPlayer HTTP 403 Forbidden: Google CDN rejected request (confirmed via live probe on $host).';
       } else if (response.statusCode == 416) {

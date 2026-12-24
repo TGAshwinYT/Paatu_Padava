@@ -108,6 +108,7 @@ class AudioQueueHandler {
   bool _isPreparing = false;
   bool get isPreparing => _isPreparing;
   int _activeLoadToken = 0;
+  int _preloadToken = 0;
   Timer? _preloadDebounceTimer;
 
   void _schedulePreload() {
@@ -151,6 +152,7 @@ class AudioQueueHandler {
   int _sessionToken = 0;
   int _activeLoadSessionToken = 0;
   bool _isLoading = false;
+  bool get isPreparingOrLoading => _isPreparing || _isLoading;
   bool _isDisposed = false;
   bool isPartyDrivenLoad = false;
   int _fadeToken = 0;
@@ -202,11 +204,17 @@ class AudioQueueHandler {
     } catch (e) {
       AppLogger.debug('AudioQueueHandler', 'persistCurrentSession position read failed: $e');
     }
+    final repeatStr = switch (_effectiveLoopMode) {
+      LoopMode.one => 'one',
+      LoopMode.all => 'all',
+      LoopMode.off => 'off',
+    };
     PlaybackPersistenceService.saveState(
       queue: queue,
       index: currentIndex,
       positionMs: posMs,
       shuffleEnabled: isShuffleEnabled,
+      repeatMode: repeatStr,
     );
   }
   bool _isRecovering = false;

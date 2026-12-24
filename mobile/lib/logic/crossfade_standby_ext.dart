@@ -74,6 +74,7 @@ extension CrossfadeStandbyExt on CrossfadeEngine {
         _standbyPlaylistSource = playlistSource;
 
         await standby.setVolume(0.0);
+        await standby.setLoopMode(_activePlayer.loopMode);
         if (attempt != _preloadAttemptToken ||
             _state == CrossfadeState.crossfading) {
           return;

@@ -67,6 +67,7 @@ extension QueueLoaderExt on AudioQueueHandler {
 
     cancelIdleTimer();
     final token = ++_sessionToken;
+    _preloadToken++;
     _activeLoadSessionToken = token;
     _isLoading = true;
     isPartyDrivenLoad = isPartyDriven;
@@ -110,14 +111,7 @@ extension QueueLoaderExt on AudioQueueHandler {
 
       NextTrackStrategyFactory.resetSession(initialAnchor: _currentTrack?.toSong());
 
-      _syncState();
-
       final activeSong = _currentTrack!.toSong();
-      if (!isPartyDrivenLoad) {
-        onSongChanged?.call(activeSong);
-        persistCurrentSession();
-      }
-
       final currentRequestId = ++_loadRequestId;
       if (activeSong.streamUrl == null || activeSong.streamUrl!.isEmpty || streamResolver.isExpired(activeSong.id)) {
         final resolvedUrl = await _resolveStreamUrl(activeSong);
@@ -148,18 +142,30 @@ extension QueueLoaderExt on AudioQueueHandler {
             )
           : null;
 
+      if (currentRequestId != _loadRequestId || token != _sessionToken) return;
       if (activeSrc != null) {
+        _syncState();
+        if (!isPartyDrivenLoad) {
+          onSongChanged?.call(activeSong);
+          persistCurrentSession();
+        }
         sources.add(activeSrc);
         if (!PartySyncCoordinator.isActive) {
           final next = nextTrack;
           if (next != null) {
             final nextSrc = await _buildAudioSource(next.toSong(), allowNetworkResolve: true);
-            if (nextSrc != null && token == _sessionToken) {
+            if (currentRequestId != _loadRequestId || token != _sessionToken) return;
+            if (nextSrc != null) {
               sources.add(nextSrc);
             }
           }
         }
       } else {
+        _syncState();
+        if (!isPartyDrivenLoad) {
+          onSongChanged?.call(activeSong);
+          persistCurrentSession();
+        }
         AppLogger.log('AudioQueueHandler', 'Active song "${activeSong.title}" could not be resolved.');
         _consecutivePlaybackErrors++;
         if (_consecutivePlaybackErrors >= AudioQueueHandler._maxConsecutivePlaybackErrors) {
@@ -198,6 +204,11 @@ extension QueueLoaderExt on AudioQueueHandler {
       }
 
       if (sources.isEmpty) {
+        _syncState();
+        if (!isPartyDrivenLoad) {
+          onSongChanged?.call(activeSong);
+          persistCurrentSession();
+        }
         AppLogger.log('AudioQueueHandler', 'No playable tracks found in audio source window.');
         return;
       }

@@ -253,6 +253,10 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
       }
 
       if (tracks.isNotEmpty) {
+        if (_queueHandler.currentSong?.id != current.id) {
+          AppLogger.log('PlayerHandler', 'handleAutoplayQueueEnd aborted: active song changed from "${current.title}"');
+          return;
+        }
         final toAdd = tracks.take(_autoplayWindowSize).toList();
         await _queueHandler.addAutoSuggestions(toAdd, autoAdvanceIfCompleted: false);
         if (_queueHandler.hasNext) {

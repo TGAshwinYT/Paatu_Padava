@@ -118,8 +118,17 @@ class DownloadManager {
   }) async {
     final uri = Uri.parse(url);
     final file = File(savePath);
-    final fileExists = file.existsSync();
-    final existingBytes = fileExists ? file.lengthSync() : 0;
+    final metaFile = File('$savePath.url');
+    final resumeKey = '${uri.host}${uri.path}:${uri.queryParameters['itag'] ?? ''}:${uri.queryParameters['clen'] ?? ''}';
+    var existingBytes = file.existsSync() ? file.lengthSync() : 0;
+    if (existingBytes > 0) {
+      final savedKey = metaFile.existsSync() ? metaFile.readAsStringSync().trim() : '';
+      if (savedKey != resumeKey) {
+        file.deleteSync();
+        existingBytes = 0;
+      }
+    }
+    metaFile.writeAsStringSync(resumeKey);
 
     final request = await _httpClient.getUrl(uri);
     headers?.forEach((k, v) => request.headers.set(k, v));
@@ -147,6 +156,7 @@ class DownloadManager {
         : response.contentLength;
 
     int received = isPartial ? existingBytes : 0;
+    bool downloadCompleted = false;
 
     try {
       await for (final chunk in response) {
@@ -160,8 +170,18 @@ class DownloadManager {
           onReceiveProgress(received, total);
         }
       }
+      if (cancelToken?.isCancelled != true) {
+        downloadCompleted = true;
+      }
     } finally {
       await sink.close();
+      if (downloadCompleted && metaFile.existsSync()) {
+        try {
+          metaFile.deleteSync();
+        } catch (e) {
+          AppLogger.debug('DownloadManager', 'Sidecar cleanup notice for ${metaFile.path}: $e');
+        }
+      }
     }
   }
 

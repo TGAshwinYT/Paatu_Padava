@@ -5,6 +5,18 @@ extension QueuePlaybackExt on AudioQueueHandler {
     if (PartySyncCoordinator.isHost) return;
     if (SleepTimerService.instance.stopAtEndOfTrack) {
       _isTransitioning = false;
+      try {
+        unawaited(player.pause().catchError((Object e) {
+          AppLogger.debug('AudioQueueHandler', 'End-of-track pause notice: $e');
+        }));
+        if (_playlistSource.length > 0) {
+          unawaited(player.seek(Duration.zero, index: 0).catchError((Object e) {
+            AppLogger.debug('AudioQueueHandler', 'End-of-track seek notice: $e');
+          }));
+        }
+      } catch (e) {
+        AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+      }
       SleepTimerService.instance.triggerSleepNow();
       return;
     }
@@ -19,7 +31,8 @@ extension QueuePlaybackExt on AudioQueueHandler {
         _userQueue.removeAt(0);
       }
 
-      if (_userQueue.isNotEmpty) {
+      if (_userQueue.isNotEmpty &&
+          (expectedId == null || _userQueue.first.id == expectedId)) {
         final next = _userQueue.removeAt(0);
         if (_currentTrack != null) {
           final previous = _currentTrack!;
@@ -35,34 +48,77 @@ extension QueuePlaybackExt on AudioQueueHandler {
         }
         _currentTrack = next;
         _currentTrackIsFromUserQueue = true;
-      } else {
-        final hasNextContext = _isShuffleEnabled
-            ? (_contextIndex + 1 < _contextShuffleIndices.length)
-            : (_contextIndex + 1 < _contextQueue.length);
-
-        if (hasNextContext) {
-          _contextIndex++;
-          final next = _isShuffleEnabled
-              ? _contextQueue[_contextShuffleIndices[_contextIndex]]
-              : _contextQueue[_contextIndex];
-          if (_currentTrack != null) {
-            final previous = _currentTrack!;
-            NextTrackStrategyFactory.recordTransition(
-              previous.toSong(),
-              next.toSong(),
-              isPositive: true,
-            );
-            _playbackHistory.add(previous);
-            if (!_actuallyPlayedInSession.any((t) => t.id == previous.id)) {
-              _actuallyPlayedInSession.add(previous);
-            }
+      } else if (expectedId != null &&
+          _userQueue.any((t) => t.id == expectedId)) {
+        final idx = _userQueue.indexWhere((t) => t.id == expectedId);
+        final next = _userQueue.removeAt(idx);
+        if (_currentTrack != null) {
+          final previous = _currentTrack!;
+          NextTrackStrategyFactory.recordTransition(
+            previous.toSong(),
+            next.toSong(),
+            isPositive: true,
+          );
+          _playbackHistory.add(previous);
+          if (!_actuallyPlayedInSession.any((t) => t.id == previous.id)) {
+            _actuallyPlayedInSession.add(previous);
           }
-          _currentTrack = next;
-          _currentTrackIsFromUserQueue = false;
         }
+        _currentTrack = next;
+        _currentTrackIsFromUserQueue = true;
+      } else {
+        int? targetContextPos;
+        if (expectedId != null) {
+          if (_isShuffleEnabled) {
+            for (int i = 0; i < _contextShuffleIndices.length; i++) {
+              final rawIdx = _contextShuffleIndices[i];
+              if (rawIdx >= 0 &&
+                  rawIdx < _contextQueue.length &&
+                  _contextQueue[rawIdx].id == expectedId) {
+                targetContextPos = i;
+                break;
+              }
+            }
+          } else {
+            final idx = _contextQueue.indexWhere((t) => t.id == expectedId);
+            if (idx != -1) targetContextPos = idx;
+          }
+        } else {
+          final hasNextContext = _isShuffleEnabled
+              ? (_contextIndex + 1 < _contextShuffleIndices.length)
+              : (_contextIndex + 1 < _contextQueue.length);
+          if (hasNextContext) {
+            targetContextPos = _contextIndex + 1;
+          } else if (_effectiveLoopMode == LoopMode.all && _contextQueue.isNotEmpty) {
+            targetContextPos = 0;
+          }
+        }
+
+        if (targetContextPos == null) {
+          return;
+        }
+        _contextIndex = targetContextPos;
+        final next = _isShuffleEnabled
+            ? _contextQueue[_contextShuffleIndices[_contextIndex]]
+            : _contextQueue[_contextIndex];
+        if (_currentTrack != null) {
+          final previous = _currentTrack!;
+          NextTrackStrategyFactory.recordTransition(
+            previous.toSong(),
+            next.toSong(),
+            isPositive: true,
+          );
+          _playbackHistory.add(previous);
+          if (!_actuallyPlayedInSession.any((t) => t.id == previous.id)) {
+            _actuallyPlayedInSession.add(previous);
+          }
+        }
+        _currentTrack = next;
+        _currentTrackIsFromUserQueue = false;
       }
 
       _sessionToken++;
+      _preloadToken++;
       _playlistBaseIndex = currentIndex;
       _hasRetriedCurrentTrack = false;
       _hasEnforcedInitialVolume = false;
@@ -141,12 +197,24 @@ extension QueuePlaybackExt on AudioQueueHandler {
 
   Future<void> _playTrackEntityImpl(TrackEntity entity) async {
     final token = ++_sessionToken;
+    _preloadToken++;
     final currentRequestId = ++_loadRequestId;
     final activeToken = ++_activeLoadToken;
     _isPreparing = true;
 
     try {
+      bool wasPlayingBeforePause = false;
+      try {
+        wasPlayingBeforePause = player.playing;
+      } catch (e) {
+        AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+      }
       await _crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
+      try {
+        await player.pause();
+      } catch (e) {
+        AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+      }
       var song = entity.toSong();
 
       final verifiedLocalPath = (song.localFilePath != null && File(song.localFilePath!).existsSync())
@@ -174,15 +242,22 @@ extension QueuePlaybackExt on AudioQueueHandler {
       _playlistBaseIndex = currentIndex;
       _hasRetriedCurrentTrack = false;
       _resetTrackMilestones();
-      _syncState();
-      if (!PartySyncCoordinator.isHost) {
-        onSongChanged?.call(song);
-      }
 
       final activeSrc = await _buildAudioSource(song, allowNetworkResolve: true);
       if (token != _sessionToken || activeToken != _activeLoadToken) return;
 
       if (activeSrc == null) {
+        if (wasPlayingBeforePause && _playbackHistory.isNotEmpty) {
+          final prev = _playbackHistory.last;
+          _currentTrack = prev;
+          _syncState();
+          onSongChanged?.call(prev.toSong());
+        } else {
+          _syncState();
+          if (!PartySyncCoordinator.isHost) {
+            onSongChanged?.call(song);
+          }
+        }
         _consecutivePlaybackErrors++;
         AppLogger.log('AudioQueueHandler', 'Failed to build audio source for "${song.title}". (Consecutive failures: $_consecutivePlaybackErrors)');
         if (_consecutivePlaybackErrors >= AudioQueueHandler._maxConsecutivePlaybackErrors) {
@@ -209,7 +284,7 @@ extension QueuePlaybackExt on AudioQueueHandler {
             }
           });
         } else {
-          if (player.playing && _playbackHistory.isNotEmpty) {
+          if (wasPlayingBeforePause && _playbackHistory.isNotEmpty) {
             final prev = _playbackHistory.last;
             _currentTrack = prev;
             _syncState();
@@ -225,6 +300,11 @@ extension QueuePlaybackExt on AudioQueueHandler {
         return;
       }
 
+      _syncState();
+      if (!PartySyncCoordinator.isHost) {
+        onSongChanged?.call(song);
+      }
+
       final sources = <AudioSource>[activeSrc];
 
       if (!PartySyncCoordinator.isActive) {
@@ -232,7 +312,8 @@ extension QueuePlaybackExt on AudioQueueHandler {
         if (next != null) {
           final nextSong = next.toSong();
           final nextSrc = await _buildAudioSource(nextSong, allowNetworkResolve: true);
-          if (nextSrc != null && token == _sessionToken && activeToken == _activeLoadToken) {
+          if (token != _sessionToken || activeToken != _activeLoadToken) return;
+          if (nextSrc != null) {
             sources.add(nextSrc);
           }
         }

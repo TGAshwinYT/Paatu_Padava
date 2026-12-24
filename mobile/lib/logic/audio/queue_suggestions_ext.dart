@@ -10,6 +10,8 @@ extension QueueSuggestionsExt on AudioQueueHandler {
         'Zero-touch network recovery: Connection restored! Re-resolving fresh stream for "${_currentTrack!.title}" at offset ${_networkStallOffset.inSeconds}s',
       );
       _wasStalledByNetwork = false;
+      final token = _sessionToken;
+      final trackId = _currentTrack!.id;
       final current = _currentTrack!.toSong();
       final resumeOffset = _networkStallOffset;
 
@@ -19,11 +21,18 @@ extension QueueSuggestionsExt on AudioQueueHandler {
       YouTubeClient.invalidateStream(current.id);
 
       final freshUrl = await _resolveStreamUrl(current);
-      if (freshUrl != null && freshUrl.isNotEmpty && !_isDisposed) {
+      if (freshUrl != null &&
+          freshUrl.isNotEmpty &&
+          !_isDisposed &&
+          token == _sessionToken &&
+          _currentTrack?.id == trackId) {
         current.streamUrl = freshUrl;
         _updateTrackStreamUrl(current.id, freshUrl);
         final freshSource = await _buildAudioSource(current, allowNetworkResolve: false);
-        if (freshSource != null && !_isDisposed) {
+        if (freshSource != null &&
+            !_isDisposed &&
+            token == _sessionToken &&
+            _currentTrack?.id == trackId) {
           try {
             _playlistSource = ConcatenatingAudioSource(
               children: [freshSource],
@@ -102,20 +111,55 @@ extension QueueSuggestionsExt on AudioQueueHandler {
 
   Future<void> _replaceAutoSuggestionsImpl(List<dynamic> newSuggestions) async {
     if (_contextIndex >= 0 && _contextIndex < _contextQueue.length) {
-      final playedContext = _contextQueue.sublist(0, _contextIndex + 1);
-      final originalUpcoming = _contextQueue
-          .sublist(_contextIndex + 1)
-          .where((t) => !t.isSmartRecommended)
-          .toList();
-      _contextQueue.clear();
-      _contextQueue.addAll(playedContext);
-      _contextQueue.addAll(originalUpcoming);
-
-      if (_isShuffleEnabled) {
-        _contextShuffleIndices.clear();
-        for (int i = 0; i < _contextQueue.length; i++) {
-          _contextShuffleIndices.add(i);
+      if (_isShuffleEnabled && _contextShuffleIndices.isNotEmpty) {
+        final removedRecIds = <String>{};
+        final keptOrderIds = <String>[];
+        for (int sPos = 0; sPos < _contextShuffleIndices.length; sPos++) {
+          final rawIdx = _contextShuffleIndices[sPos];
+          if (rawIdx < 0 || rawIdx >= _contextQueue.length) continue;
+          final item = _contextQueue[rawIdx];
+          final isUpcomingRec = sPos > _contextIndex &&
+              item.isSmartRecommended &&
+              item.id != _currentTrack?.id;
+          if (isUpcomingRec) {
+            removedRecIds.add(item.id);
+          } else {
+            keptOrderIds.add(item.id);
+          }
         }
+        _contextQueue.removeWhere((t) => removedRecIds.contains(t.id));
+        final idToNewIdx = <String, int>{};
+        for (int i = 0; i < _contextQueue.length; i++) {
+          idToNewIdx[_contextQueue[i].id] = i;
+        }
+        _contextShuffleIndices.clear();
+        for (final id in keptOrderIds) {
+          final newIdx = idToNewIdx[id];
+          if (newIdx != null && !_contextShuffleIndices.contains(newIdx)) {
+            _contextShuffleIndices.add(newIdx);
+          }
+        }
+        for (int i = 0; i < _contextQueue.length; i++) {
+          if (!_contextShuffleIndices.contains(i)) {
+            _contextShuffleIndices.add(i);
+          }
+        }
+        if (_currentTrack != null && !_currentTrackIsFromUserQueue) {
+          final curRaw = idToNewIdx[_currentTrack!.id];
+          if (curRaw != null) {
+            final shufPos = _contextShuffleIndices.indexOf(curRaw);
+            if (shufPos != -1) _contextIndex = shufPos;
+          }
+        }
+      } else {
+        final playedContext = _contextQueue.sublist(0, _contextIndex + 1);
+        final originalUpcoming = _contextQueue
+            .sublist(_contextIndex + 1)
+            .where((t) => !t.isSmartRecommended)
+            .toList();
+        _contextQueue.clear();
+        _contextQueue.addAll(playedContext);
+        _contextQueue.addAll(originalUpcoming);
       }
     } else if (_contextIndex == -1 && _contextQueue.isNotEmpty) {
       final originalNonRec = _contextQueue.where((t) => !t.isSmartRecommended).toList();

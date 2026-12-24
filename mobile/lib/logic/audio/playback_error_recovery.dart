@@ -72,6 +72,14 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
 
     final token = _sessionToken;
     _isRecovering = true;
+    Duration savedPosition = Duration.zero;
+    try {
+      savedPosition = player.position;
+    } catch (e) {
+      AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+    }
+    final resumePosition =
+        savedPosition > const Duration(seconds: 2) ? savedPosition : Duration.zero;
 
     try {
       // 1. Capture and log the real underlying error
@@ -136,7 +144,10 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                   children: [fallbackSource],
                   useLazyPreparation: true,
                 );
-                await player.setAudioSource(_playlistSource);
+                await player.setAudioSource(
+                  _playlistSource,
+                  initialPosition: resumePosition,
+                );
                 if (token != _sessionToken || _isDisposed) return;
                 await _ensureAudioSessionActive();
                 if (token != _sessionToken || _isDisposed) return;
@@ -249,7 +260,10 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                   children: [freshSource],
                   useLazyPreparation: true,
                 );
-                await player.setAudioSource(_playlistSource);
+                await player.setAudioSource(
+                  _playlistSource,
+                  initialPosition: resumePosition,
+                );
                 if (token != _sessionToken || _isDisposed) return;
                 await _ensureAudioSessionActive();
                 if (token != _sessionToken || _isDisposed) return;
@@ -266,6 +280,10 @@ extension AudioQueueHandlerErrorRecovery on AudioQueueHandler {
                 final targetNorm = getEffectiveVolumeForSong(current);
                 await player.setVolume(targetNorm);
                 _startVolumeWatchdog(current);
+                if (usedAltId != null) {
+                  DefaultStreamResolver.saveResolvedMapping(
+                      current.id, 'youtube:$usedAltId');
+                }
                 _consecutivePlaybackErrors = 0;
                 preloadUpcomingTracks();
                 AppLogger.log('AudioQueueHandler', 'Fallback recovery successful on attempt $attempt/3: "${current.title}" now playing via $resolvedSource');

@@ -149,6 +149,7 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   StreamController<Duration>? _lyricsPositionController;
   int _lastThrottledEmitMs = 0;
   int _lastLyricsEmitMs = 0;
+  int _lastSessionPersistMs = 0;
   VoidCallback? _favListener;
   VoidCallback? _smartShuffleListener;
   VoidCallback? _lyricsPrefListener;

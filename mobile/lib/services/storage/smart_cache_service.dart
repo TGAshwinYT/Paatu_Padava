@@ -23,7 +23,7 @@ class SmartCacheService {
   static const int maxCacheBytes = 150 * 1024 * 1024; // 150 MB smart cache cap (~30 tracks)
   static const int minValidAudioSizeBytes = 100 * 1024; // 100 KB sanity minimum
 
-  static const String _purgeFlagKey = 'smart_cache_v2_verified_purged';
+  static const String _purgeFlagKey = 'smart_cache_v3_verified_purged';
 
   static final HttpClient _httpClient = HttpClient()
     ..connectionTimeout = const Duration(seconds: 10)

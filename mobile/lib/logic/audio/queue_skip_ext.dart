@@ -7,7 +7,7 @@ extension QueueSkipExt on AudioQueueHandler {
       SleepTimerService.instance.triggerSleepNow();
       return;
     }
-    if (!bypassTransitionLock && _isTransitioning) {
+    if (!bypassTransitionLock && !isUserInitiated && _isTransitioning) {
       AppLogger.log('AudioQueueHandler', 'skipToNext ignored: transition currently in progress');
       return;
     }
@@ -88,7 +88,7 @@ extension QueueSkipExt on AudioQueueHandler {
         }
       }
 
-      if (_effectiveLoopMode == LoopMode.one) {
+      if (!isUserInitiated && _effectiveLoopMode == LoopMode.one) {
         if (_currentTrack != null) {
           _isAdvancing = false;
           _crossfadeEngine.reset();

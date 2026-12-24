@@ -135,30 +135,3 @@ Future<String?> _getArtistProfileImageImpl(String artistName) async {
   }
   return null;
 }
-
-Song _synthesizeTrackImpl(
-  SpotifyTrackItem track, {
-  String? effectiveCover,
-  Song? fallbackCandidate,
-}) {
-  final cleanCover = (effectiveCover != null && effectiveCover.isNotEmpty && !CoverArtResolver.isPlaylistCover(effectiveCover))
-      ? effectiveCover
-      : ((track.coverUrl != null && track.coverUrl!.isNotEmpty && !CoverArtResolver.isPlaylistCover(track.coverUrl!))
-          ? CoverArtResolver.upgradeSpotifyCover(track.coverUrl!)
-          : (fallbackCandidate?.coverUrl ?? ''));
-
-  final effectiveId = (fallbackCandidate != null && fallbackCandidate.id.isNotEmpty)
-      ? fallbackCandidate.id
-      : (track.spotifyId != null ? 'yt_spotify_${track.spotifyId}' : 'synth_${DateTime.now().millisecondsSinceEpoch}_${track.title.hashCode}');
-
-  return Song(
-    id: effectiveId,
-    title: Song.sanitize(track.title),
-    artist: Song.sanitize(track.artist),
-    album: track.album != null && track.album!.isNotEmpty ? Song.sanitize(track.album!) : 'Spotify Import',
-    coverUrl: cleanCover,
-    duration: track.durationSeconds > 0 ? track.durationSeconds : (fallbackCandidate?.duration ?? 0),
-    source: 'youtube',
-    streamUrl: fallbackCandidate?.streamUrl ?? '',
-  );
-}

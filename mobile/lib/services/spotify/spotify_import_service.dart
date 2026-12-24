@@ -610,14 +610,6 @@ class SpotifyImportService {
   }) =>
       _matchSingleTrackImpl(track, preferredLanguage: preferredLanguage);
 
-  /// Tier 3 Bloomee Synthesizer: Synthesizes a valid, fully formed playable Song entity from Spotify metadata
-  static Song _synthesizeTrack(
-    SpotifyTrackItem track, {
-    String? effectiveCover,
-    Song? fallbackCandidate,
-  }) =>
-      _synthesizeTrackImpl(track, effectiveCover: effectiveCover, fallbackCandidate: fallbackCandidate);
-
   /// Stable identity of a Spotify track (used to remember what was already imported).
   static String trackKey(SpotifyTrackItem t) => SpotifyTrackKey.keyFor(cleanTrackTitle(t.title), t.artist);
 

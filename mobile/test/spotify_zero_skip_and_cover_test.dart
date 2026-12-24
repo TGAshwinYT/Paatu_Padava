@@ -35,9 +35,9 @@ void main() {
           reason: 'Official label channel (Sony Music South) with video intro should match');
     });
 
-    test('Zero-Skip engine imports 100% of tracks without any skips', () async {
+    test('Unmatched tracks are placed in skippedTracks instead of synthesizing fake IDs', () async {
       final mockMeta = SpotifyPlaylistMetadata(
-        title: 'Test Zero Skip Playlist',
+        title: 'Test Unmatched Playlist',
         totalTracks: 3,
         tracks: [
           const SpotifyTrackItem(
@@ -67,8 +67,8 @@ void main() {
       );
 
       expect(result.totalTracks, equals(3));
-      expect(result.importedSongs.length, equals(3));
-      expect(result.skippedTracks.isEmpty, isTrue, reason: 'Zero tracks should be skipped');
+      expect(result.importedSongs, isEmpty);
+      expect(result.skippedTracks.length, equals(3), reason: 'Unmatched tracks should be recorded in skippedTracks');
       expect(progressEmits, greaterThan(0));
     });
   });

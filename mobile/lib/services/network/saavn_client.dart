@@ -419,24 +419,29 @@ class SaavnClient {
   static final Map<String, Future<List<Song>>> _inFlightTrending = {};
   static final Map<String, ({List<Song> songs, int tsMs})> _trendingCache = {};
 
-  static Future<List<Song>> getTrending({String language = 'Tamil'}) {
+  static Future<List<Song>> getTrending({String language = 'Tamil'}) async {
     final targetLang = language.toLowerCase().trim();
     final cached = _trendingCache[targetLang];
     final now = DateTime.now().millisecondsSinceEpoch;
     if (cached != null && (now - cached.tsMs) < 300000 && cached.songs.isNotEmpty) {
-      return Future.value(cached.songs);
+      return cached.songs;
     }
     final inFlight = _inFlightTrending[targetLang];
     if (inFlight != null) return inFlight;
 
-    final future = _fetchTrendingImpl(language, targetLang).then((songs) {
+    final future = _fetchTrendingImpl(language, targetLang);
+    _inFlightTrending[targetLang] = future;
+    try {
+      final songs = await future;
       if (songs.isNotEmpty) {
         _trendingCache[targetLang] = (songs: songs, tsMs: DateTime.now().millisecondsSinceEpoch);
       }
       return songs;
-    }).whenComplete(() => _inFlightTrending.remove(targetLang));
-    _inFlightTrending[targetLang] = future;
-    return future;
+    } finally {
+      if (identical(_inFlightTrending[targetLang], future)) {
+        _inFlightTrending.remove(targetLang);
+      }
+    }
   }
 
   static Future<List<Song>> _fetchTrendingImpl(String language, String targetLang) async {

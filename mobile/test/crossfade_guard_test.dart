@@ -49,6 +49,11 @@ class _GuardFakeAudioPlayer implements AudioPlayer {
   LoopMode get loopMode => LoopMode.off;
 
   @override
+  Future<void> setLoopMode(LoopMode mode) async {
+    if (!_loopCtrl.isClosed) _loopCtrl.add(mode);
+  }
+
+  @override
   int? get currentIndex => 0;
 
   @override

@@ -88,13 +88,17 @@ class DownloadDedupHelper {
   static bool isExactDuplicateForCleanup(Song a, Song b) {
     if (a.id.isNotEmpty && a.id == b.id) return true;
     if (_hasVariantMismatch(a.title, b.title)) return false;
-    final cleanA = cleanTitleForDedup(a.title).toLowerCase();
-    final cleanB = cleanTitleForDedup(b.title).toLowerCase();
-    if (cleanA.isEmpty || cleanA != cleanB) return false;
-    final artistA = a.artist.trim().toLowerCase();
-    final artistB = b.artist.trim().toLowerCase();
-    if (artistA != artistB) return false;
-    if (a.duration > 0 && b.duration > 0 && (a.duration - b.duration).abs() > 3) {
+    final cleanA = cleanTitleForDedup(a.title);
+    final cleanB = cleanTitleForDedup(b.title);
+    if (!SpotifyTrackKey.sameTrack(
+      titleA: cleanA,
+      artistsA: a.artist,
+      titleB: cleanB,
+      artistsB: b.artist,
+    )) {
+      return false;
+    }
+    if (a.duration > 0 && b.duration > 0 && (a.duration - b.duration).abs() > 5) {
       return false;
     }
     return true;

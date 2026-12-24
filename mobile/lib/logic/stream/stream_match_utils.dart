@@ -185,14 +185,14 @@ class StreamMatchUtils {
         ? targetTitleWords.length
         : candTitleWords.length;
     final bool lengthProportionClose = maxTitleLen == 0 || (minTitleLen / maxTitleLen) >= 0.75;
+    final bool isTokenContained = containsWholeTokens(normTargetTitle, normCandTitle) ||
+        containsWholeTokens(normCandTitle, normTargetTitle);
     final bool isDirectTitleMatch = isExactTitleMatch ||
-        (lengthProportionClose &&
-            (containsWholeTokens(normTargetTitle, normCandTitle) ||
-                containsWholeTokens(normCandTitle, normTargetTitle)));
+        (lengthProportionClose && isTokenContained);
 
     if (target.duration > 0 && candidate.duration > 0) {
       final diff = (candidate.duration - target.duration).abs();
-      final allowedTolerance = (isDirectTitleMatch && (target.source == 'youtube' || candidate.source == 'youtube')) ? 45 : 20;
+      final allowedTolerance = ((isDirectTitleMatch || isTokenContained) && (target.source == 'youtube' || candidate.source == 'youtube')) ? 45 : 20;
       if (diff > allowedTolerance) {
         return false;
       }
@@ -205,6 +205,7 @@ class StreamMatchUtils {
     final bool hasTargetArtist = normTargetArtist.isNotEmpty && !genericArtists.contains(normTargetArtist);
     final bool hasCandArtist = normCandArtist.isNotEmpty && !genericArtists.contains(normCandArtist);
 
+    bool isArtistMatch = true;
     if (hasTargetArtist && hasCandArtist) {
       final targetArtistWords = normTargetArtist.split(' ').where((w) => w.length > 2).toSet();
       final candArtistWords = normCandArtist.split(' ').where((w) => w.length > 2).toSet();
@@ -226,25 +227,25 @@ class StreamMatchUtils {
       final rawCandLower = candidate.title.toLowerCase();
       final bool artistInRawTarget = rawTargetLower.contains(normCandArtist) || rawCandLower.contains(normTargetArtist);
 
-      final bool isArtistMatch = artistsDirectlyMatch || artistTokenOverlap || artistInCrossTitle || artistInRawTarget;
+      isArtistMatch = artistsDirectlyMatch || artistTokenOverlap || artistInCrossTitle || artistInRawTarget;
 
       if (!isArtistMatch) {
         final bool hasBothDurations = target.duration > 0 && candidate.duration > 0;
         final int durDiff = hasBothDurations
             ? (target.duration - candidate.duration).abs()
             : -1;
-        final bool isChannelArtist = ArtistSanitizer.isRecordLabelOrChannel(target.artist);
+        final bool isTargetFromYouTube = target.source == 'youtube' || ArtistSanitizer.isRecordLabelOrChannel(target.artist);
+        final bool isCatalogWithCloseDur = target.source == 'catalog' && durDiff <= 15;
         final bool canBypassArtist = isExactTitleMatch &&
-            isChannelArtist &&
             hasBothDurations &&
-            durDiff <= 45;
+            ((isTargetFromYouTube && durDiff <= 45) || isCatalogWithCloseDur);
         if (!canBypassArtist) {
           return false;
         }
       }
     }
 
-    if (isDirectTitleMatch) {
+    if (isDirectTitleMatch || (isArtistMatch && isTokenContained)) {
       return true;
     }
 

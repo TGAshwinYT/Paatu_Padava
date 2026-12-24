@@ -94,7 +94,9 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
         nextTrack != null &&
         !_crossfadeEngine.isStandbyReady &&
         !PartySyncCoordinator.isActive) {
-      unawaited(preloadUpcomingTracks());
+      unawaited(preloadUpcomingTracks().catchError((Object e) {
+        AppLogger.debug('AudioQueueHandler', 'Crossfade setting preload notice: $e');
+      }));
     }
   }
 
@@ -140,6 +142,8 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
           if (!_crossfadeEngine.isStandbyReady && !_isDisposed) {
             _hasAttemptedStandbyPreload = false;
           }
+        }).catchError((Object e) {
+          AppLogger.debug('AudioQueueHandler', 'Standby preload notice: $e');
         }));
       }
       if (_crossfadeEngine.canStartDualCrossfade(nextSongId: incomingEntity.id) &&
@@ -182,10 +186,14 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
               final completed = player.processingState == ProcessingState.completed ||
                   (dur != null && dur > Duration.zero && player.position >= dur);
               if (completed) {
-                unawaited(_onTrackCompleted(currentSong));
+                unawaited(_onTrackCompleted(currentSong).catchError((Object e, StackTrace st) {
+                  AppLogger.recordError(e, st, context: 'crossfade fallback _onTrackCompleted');
+                }));
               }
             }
-          }());
+          }().catchError((Object e, StackTrace st) {
+            AppLogger.recordError(e, st, context: 'dual crossfade unawaited task');
+          }));
           return;
         }
       }

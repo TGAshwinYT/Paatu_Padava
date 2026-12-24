@@ -102,7 +102,9 @@ class CatalogDatabase {
               if (!hasLanguage) {
                 await db.execute('ALTER TABLE artists ADD COLUMN language TEXT');
               }
-            } catch (_) {}
+            } catch (e) {
+              AppLogger.debug('CatalogDatabase', 'Upgrade column check notice: $e');
+            }
           }
           await CatalogSchema.createTables(db);
         },

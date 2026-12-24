@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../platform/audio_platform.dart';
+import '../platform/app_logger.dart';
 import '../storage/settings_manager.dart';
 import 'device_connect_coordinator.dart';
 import 'ear_balance_route_resolver.dart';
@@ -128,7 +129,9 @@ class EarBalanceController {
       if (audioHandler.playbackState.value.playing) {
         await audioHandler.pause();
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.debug('EarBalanceController', 'Pause before calibration notice: $e');
+    }
 
     final player = AudioPlayer(handleInterruptions: false);
     _calibrationPlayer = player;
@@ -137,7 +140,8 @@ class EarBalanceController {
       await player.setLoopMode(LoopMode.one);
       await player.play();
       return true;
-    } catch (_) {
+    } catch (e) {
+      AppLogger.debug('EarBalanceController', 'Calibration tone start failed: $e');
       await stopCalibrationTone();
       return false;
     }
@@ -150,16 +154,22 @@ class EarBalanceController {
     if (player != null) {
       try {
         await player.stop();
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.debug('EarBalanceController', 'Calibration stop notice: $e');
+      }
       try {
         await player.dispose();
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.debug('EarBalanceController', 'Calibration dispose notice: $e');
+      }
     }
   }
 
   void dispose() {
     _routeDebounce?.cancel();
-    unawaited(stopCalibrationTone());
+    unawaited(stopCalibrationTone().catchError((Object e) {
+      AppLogger.debug('EarBalanceController', 'Dispose stop notice: $e');
+    }));
     _initialized = false;
   }
 }

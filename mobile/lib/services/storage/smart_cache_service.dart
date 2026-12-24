@@ -200,7 +200,9 @@ class SmartCacheService {
       if (file.existsSync()) file.deleteSync();
       final sidecar = File('${file.path}.size');
       if (sidecar.existsSync()) sidecar.deleteSync();
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.debug('SmartCacheService', 'Corrupt entry cleanup notice: $e');
+    }
   }
 
   /// Triggered whenever the active track or queue updates:
@@ -304,7 +306,9 @@ class SmartCacheService {
           if (expectedSize > 0) {
             try {
               await File('${targetFile.path}.size').writeAsString('$expectedSize');
-            } catch (_) {}
+            } catch (e) {
+              AppLogger.debug('SmartCacheService', 'Size sidecar write notice: $e');
+            }
             _expectedSizeBytes[sanitizedId] = expectedSize;
           }
           _cachedAudioMap[sanitizedId] = targetFile;

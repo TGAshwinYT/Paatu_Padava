@@ -252,7 +252,7 @@ class YouTubeChunkProxy {
               }
               try {
                 await streamed.stream.drain<void>();
-              } catch (_) {}
+              } catch (e) { AppLogger.debug('YouTubeChunkProxy', 'Drain notice: $e'); }
               if (!entry.refreshUsed && entry.onRefreshUrl != null) {
                 entry.refreshUsed = true;
                 final refreshed = await entry.onRefreshUrl!.call();
@@ -292,7 +292,7 @@ class YouTubeChunkProxy {
                   level: LogLevel.warn);
               try {
                 await streamed.stream.drain<void>();
-              } catch (_) {}
+              } catch (e) { AppLogger.debug('YouTubeChunkProxy', 'Retry drain notice: $e'); }
               if (!retriedChunk) {
                 retriedChunk = true;
                 AppLogger.log('YouTubeChunkProxy', 'retry used for range $offset-$chunkEnd');
@@ -376,13 +376,13 @@ class YouTubeChunkProxy {
         try {
           request.response.statusCode = HttpStatus.badGateway;
           request.response.headers.set(HttpHeaders.contentLengthHeader, 0);
-        } catch (_) {}
+        } catch (e2) { AppLogger.debug('YouTubeChunkProxy', 'Error response notice: $e2'); }
       }
     } finally {
       await _drainQuietlyImpl(prefetchedNext);
       try {
         await request.response.close();
-      } catch (_) {}
+      } catch (e) { AppLogger.debug('YouTubeChunkProxy', 'Response close notice: $e'); }
     }
   }
 

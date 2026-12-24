@@ -144,7 +144,9 @@ Future<void> _drainQuietlyImpl(Future<_PrefetchResult>? pending) async {
     if (res.response != null) {
       await res.response!.stream.drain<void>();
     }
-  } catch (_) {}
+  } catch (e) {
+    AppLogger.debug('YouTubeChunkProxy', 'Prefetch drain notice: $e');
+  }
 }
 
 Future<http.StreamedResponse> _sendChunkRequestImpl(
@@ -181,7 +183,9 @@ Future<int> _resolveMissingContentLengthImpl(
     final streamed = await client.send(req).timeout(YouTubeChunkProxy._headerTimeout);
     try {
       await streamed.stream.drain<void>().timeout(YouTubeChunkProxy._bodyIdleTimeout);
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.debug('YouTubeChunkProxy', 'Probe drain notice: $e');
+    }
     final total = _parseContentRangeTotalImpl(streamed.headers['content-range']);
     if (total != null && total > 0) {
       entry.contentLength = total;

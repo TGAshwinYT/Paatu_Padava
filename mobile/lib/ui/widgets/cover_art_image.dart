@@ -5,6 +5,7 @@ import '../../domain/models/song.dart';
 import '../../services/network/cover_art_resolver.dart';
 import '../../services/storage/catalog_database.dart';
 import '../../services/storage/download_manager.dart';
+import '../../services/platform/app_logger.dart';
 
 /// Reusable high-performance cover art widget for Paatu Padava.
 ///
@@ -159,7 +160,9 @@ class _CoverArtImageState extends State<CoverArtImage> {
             }
             return;
           }
-        } catch (_) {}
+        } catch (e) {
+          AppLogger.debug('CoverArtImage', 'Local cover lookup notice: $e');
+        }
       }
     }
   }

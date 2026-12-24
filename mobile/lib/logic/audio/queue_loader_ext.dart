@@ -347,7 +347,8 @@ extension QueueLoaderExt on AudioQueueHandler {
     _currentTrack = prev;
     _currentTrackIsFromUserQueue = prev.isUserEnqueued;
     if (!prev.isUserEnqueued) {
-      final ctxIdx = _contextQueue.indexWhere((t) => t.id == prev.id);
+      var ctxIdx = _contextQueue.indexWhere((t) => identical(t, prev));
+      if (ctxIdx == -1) ctxIdx = _contextQueue.indexWhere((t) => t.id == prev.id);
       if (ctxIdx != -1) {
         _contextIndex = _isShuffleEnabled ? (_contextShuffleIndices.indexOf(ctxIdx).clamp(0, _contextShuffleIndices.length)) : ctxIdx;
       }

@@ -90,7 +90,9 @@ class _FullPlayerScreenState extends State<FullPlayerScreen>
 
   Future<void> _handleArtworkDoubleTap(Song song) async {
     HapticFeedback.lightImpact();
-    final isLiked = await FavoritesManager.toggleFavorite(song);
+    // N3: Double-tap only adds a like (never unlikes an already-liked song).
+    final alreadyLiked = FavoritesManager.isFavorite(song.id);
+    final isLiked = alreadyLiked ? true : await FavoritesManager.toggleFavorite(song);
 
     if (mounted) {
       _heartDismissTimer?.cancel();

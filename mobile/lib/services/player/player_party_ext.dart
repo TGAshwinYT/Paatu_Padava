@@ -7,6 +7,9 @@ extension PlayerPartyExt on PaatuAudioHandler {
       skipToNext();
       return;
     }
+    if (mediaItem.value?.id == song.id && _cachedFavSongId == song.id) {
+      return;
+    }
     AppLogger.log('PlayerHandler', 'Active track changed: "${song.title}" (${song.artist}) [id=${song.id}]');
     mediaItem.add(song.toMediaItem());
     _syncWidgetState(song: song);

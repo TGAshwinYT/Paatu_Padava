@@ -34,9 +34,12 @@ Future<Song?> _matchSingleTrackImpl(
     for (final candidate in localCandidates) {
       if (candidate.source == 'youtube' && YouTubeClient.isKnownUnplayable(candidate.id)) continue;
       if (SpotifyImportService._isUnwantedType(candidate.title, cleanTitle)) continue;
-      final cCleanTitle = SpotifyImportService.cleanTrackTitle(candidate.title);
-      final titleSim = SpotifyImportService.computeTitleSimilarity(cleanTitle, cCleanTitle);
-      if (titleSim >= 85) {
+      final score = SpotifyImportService.scoreCandidate(
+        target: track,
+        candidate: candidate,
+        movieHint: movieHint,
+      );
+      if (score >= 85) {
         var matched = candidate;
         if (effectiveCover != null &&
             effectiveCover.isNotEmpty &&
@@ -157,17 +160,9 @@ Future<Song?> _matchSingleTrackImpl(
       }
       return bestYt;
     }
-
-    if (ytResults.isNotEmpty) {
-      return SpotifyImportService._synthesizeTrack(
-        track,
-        effectiveCover: effectiveCover,
-        fallbackCandidate: ytResults.first,
-      );
-    }
   } catch (e) {
     AppLogger.log('SpotifyImportService', 'YouTube match search notice: $e');
   }
 
-  return SpotifyImportService._synthesizeTrack(track, effectiveCover: effectiveCover);
+  return null;
 }

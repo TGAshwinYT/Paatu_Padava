@@ -416,10 +416,32 @@ class SaavnClient {
     return search('$language Top Hits', language: language);
   }
 
-  static Future<List<Song>> getTrending({String language = 'Tamil'}) async {
+  static final Map<String, Future<List<Song>>> _inFlightTrending = {};
+  static final Map<String, ({List<Song> songs, int tsMs})> _trendingCache = {};
+
+  static Future<List<Song>> getTrending({String language = 'Tamil'}) {
+    final targetLang = language.toLowerCase().trim();
+    final cached = _trendingCache[targetLang];
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if (cached != null && (now - cached.tsMs) < 300000 && cached.songs.isNotEmpty) {
+      return Future.value(cached.songs);
+    }
+    final inFlight = _inFlightTrending[targetLang];
+    if (inFlight != null) return inFlight;
+
+    final future = _fetchTrendingImpl(language, targetLang).then((songs) {
+      if (songs.isNotEmpty) {
+        _trendingCache[targetLang] = (songs: songs, tsMs: DateTime.now().millisecondsSinceEpoch);
+      }
+      return songs;
+    }).whenComplete(() => _inFlightTrending.remove(targetLang));
+    _inFlightTrending[targetLang] = future;
+    return future;
+  }
+
+  static Future<List<Song>> _fetchTrendingImpl(String language, String targetLang) async {
     try {
       final songs = await search('$language Hit Songs', limit: 30, language: language);
-      final targetLang = language.toLowerCase().trim();
       // Strictly filter out tracks where track['language'] != selectedLanguage for regional charts
       final languageFiltered = songs.where((s) {
         if (s.language != null && s.language!.isNotEmpty) {

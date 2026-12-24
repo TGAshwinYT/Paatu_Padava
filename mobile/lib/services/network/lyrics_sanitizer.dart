@@ -225,33 +225,47 @@ class LyricsSanitizer {
     return primary;
   }
 
-  /// Returns true if a LRCLIB candidate's trackName/artistName has reasonable
+  /// Returns true if a LRCLIB candidate's trackName/artistName has strong
   /// overlap with any of [titleCandidates] (and [primaryArtist] when known).
   static bool isCandidateTitleCompatible(
     Map<String, dynamic> candidate,
-    List<String> titleCandidates,
-  ) {
+    List<String> titleCandidates, {
+    String primaryArtist = '',
+  }) {
     final candTitle = (candidate['trackName'] as String? ??
             candidate['name'] as String? ??
             '')
         .toLowerCase();
     if (candTitle.isEmpty) return true;
-    final candTokens = candTitle
-        .split(RegExp(r'[^a-z0-9\u0B80-\u0BFF\u0900-\u097F]+'))
-        .where((t) => t.length >= 2)
-        .toSet();
+    final tokenRegex = RegExp(r'[^a-z0-9\u0B80-\u0BFF\u0C00-\u0C7F\u0900-\u097F]+');
+    final candTokens = candTitle.split(tokenRegex).where((t) => t.length >= 2).toSet();
     if (candTokens.isEmpty) return true;
 
+    bool titleMatches = false;
     for (final q in titleCandidates) {
-      final qTokens = q
-          .toLowerCase()
-          .split(RegExp(r'[^a-z0-9\u0B80-\u0BFF\u0900-\u097F]+'))
-          .where((t) => t.length >= 2)
-          .toSet();
+      final qTokens = q.toLowerCase().split(tokenRegex).where((t) => t.length >= 2).toSet();
       if (qTokens.isEmpty) continue;
       final overlap = candTokens.intersection(qTokens).length;
-      if (overlap > 0) return true;
+      final required = qTokens.length <= 2 ? qTokens.length : (qTokens.length * 0.6).ceil();
+      if (overlap >= required) {
+        titleMatches = true;
+        break;
+      }
     }
-    return false;
+    if (!titleMatches) return false;
+
+    final candArtist = (candidate['artistName'] as String? ?? '').toLowerCase();
+    final normTargetArtist = primaryArtist.trim().toLowerCase();
+    if (normTargetArtist.isNotEmpty && candArtist.isNotEmpty) {
+      if (candArtist.contains(normTargetArtist) || normTargetArtist.contains(candArtist)) {
+        return true;
+      }
+      final targetTokens = normTargetArtist.split(tokenRegex).where((t) => t.length >= 2).toSet();
+      final candArtistTokens = candArtist.split(tokenRegex).where((t) => t.length >= 2).toSet();
+      if (targetTokens.isNotEmpty && candArtistTokens.isNotEmpty) {
+        if (targetTokens.intersection(candArtistTokens).isEmpty) return false;
+      }
+    }
+    return true;
   }
 }

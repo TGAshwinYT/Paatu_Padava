@@ -68,11 +68,16 @@ class SyncManager {
       debugPrint('[SyncManager] Starting parallel library sync for user ${supaUser.id}...');
 
       final failures = <String>[];
+      Future<void> runDomain(String name, Future<void> work, int timeoutSec) =>
+          work.timeout(Duration(seconds: timeoutSec)).catchError((Object e) {
+            failures.add(name);
+            AppLogger.warn('SyncManager', '$name sync failed: $e');
+          });
       await Future.wait([
-        _syncTasteAndArtists(client, supaUser).timeout(const Duration(seconds: 5)).catchError((_) { failures.add('taste'); }),
-        _syncPlaylists(client, supaUser).timeout(const Duration(seconds: 6)).catchError((_) { failures.add('playlists'); }),
-        FavoritesManager.syncWithCloud().timeout(const Duration(seconds: 5)).catchError((_) { failures.add('favorites'); }),
-        HistoryManager.syncCloudHistory().timeout(const Duration(seconds: 5)).catchError((_) { failures.add('history'); }),
+        runDomain('taste', _syncTasteAndArtists(client, supaUser), 12),
+        runDomain('playlists', _syncPlaylists(client, supaUser), 15),
+        runDomain('favorites', FavoritesManager.syncWithCloud(), 12),
+        runDomain('history', HistoryManager.syncCloudHistory(), 12),
       ]);
       if (failures.isNotEmpty) {
         syncErrorNotifier.value = 'Partial sync (${failures.join(', ')})';

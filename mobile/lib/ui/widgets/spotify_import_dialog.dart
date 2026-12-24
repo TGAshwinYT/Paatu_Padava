@@ -254,7 +254,6 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
       },
     );
 
-    if (!mounted) return;
     if (_isCancelled) {
       if (result.importedSongs.isNotEmpty && saveAsPlaylist) {
         if (target != null) {
@@ -268,6 +267,7 @@ class _SpotifyImportDialogState extends State<SpotifyImportDialog> {
           );
         }
       }
+      if (!mounted) return;
       return;
     }
 

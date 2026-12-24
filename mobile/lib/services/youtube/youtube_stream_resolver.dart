@@ -110,17 +110,14 @@ Future<String?> _raceInnertubeConfigs(
 
         if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) return null;
 
-        if (response.statusCode == 403 ||
-            response.statusCode == 429 ||
-            response.body.toLowerCase().contains('not a bot')) {
+        if (response.statusCode == 403 || response.statusCode == 429) {
           final snippet = response.body.replaceAll(RegExp(r'\s+'), ' ').trim();
           final preview = snippet.length > 200 ? snippet.substring(0, 200) : snippet;
           AppLogger.log('YouTubeClient', 'InnerTube $clientName rejected (${response.statusCode}) for $cleanId (${sw.elapsedMilliseconds}ms): $preview');
           if (noPot) YouTubeVisitorId.clear();
           final skippedPotDemotion = !noPot && !hadPotToken && (clientName == 'WEB_REMIX' || clientName.startsWith('IOS'));
           if (clientName.isNotEmpty && !skippedPotDemotion) {
-            final reason = (response.statusCode == 403 || response.statusCode == 429) ? 'HTTP ${response.statusCode}' : 'Bot challenge';
-            DynamicScraperConfigService.reportClientFailure(clientName, reason);
+            DynamicScraperConfigService.reportClientFailure(clientName, 'HTTP ${response.statusCode}');
           }
           return null;
         }
@@ -146,9 +143,13 @@ Future<String?> _raceInnertubeConfigs(
               playStatus == 'VIDEO_UNAVAILABLE' ||
               playStatus == 'ERROR') {
             final reason = playability?['reason']?.toString() ?? playStatus;
-            if (_isRemovedOrPrivateReasonImpl(reason)) {
-              removedOrPrivateVotes++;
+            if (playStatus == 'LOGIN_REQUIRED' && reason.toLowerCase().contains('not a bot')) {
+              if (noPot) YouTubeVisitorId.clear();
+              if (clientName.isNotEmpty && (noPot || hadPotToken || (clientName != 'WEB_REMIX' && !clientName.startsWith('IOS')))) {
+                DynamicScraperConfigService.reportClientFailure(clientName, 'Bot challenge');
+              }
             }
+            if (_isRemovedOrPrivateReasonImpl(reason)) removedOrPrivateVotes++;
             AppLogger.log('YouTubeClient',
                 'InnerTube ${config['name']}: playabilityStatus=$playStatus ($reason) for $cleanId');
             return null;

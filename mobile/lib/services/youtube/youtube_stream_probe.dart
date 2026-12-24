@@ -9,8 +9,8 @@ bool _isRemovedOrPrivateReasonImpl(String reason) {
       lower.contains('private') ||
       lower.contains('terminated') ||
       lower.contains('copyright') ||
-      lower.contains('unavailable') ||
-      lower.contains('not available');
+      lower.contains('deleted') ||
+      lower.contains('account associated with this video');
 }
 
 void _recordFailedCandidateUrlImpl(String cleanId, String url) {

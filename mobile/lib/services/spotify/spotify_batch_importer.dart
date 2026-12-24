@@ -90,36 +90,38 @@ Future<SpotifyImportResult> _importPlaylistWithProgressImpl({
           preferredLanguage: preferredLanguage,
         ).timeout(
           const Duration(milliseconds: 5000),
-          onTimeout: () => SpotifyImportService._synthesizeTrack(track, effectiveCover: track.coverUrl),
+          onTimeout: () => null,
         );
 
-        final effective = matched ?? SpotifyImportService._synthesizeTrack(track, effectiveCover: track.coverUrl);
-        matchedSlots[i] = effective;
-        handledKeySlots[i] = SpotifyImportService.trackKey(track);
-        completedCount++;
-        emitProgress(completedCount, completedCount / total, 'Matched "$cleanTitle"', effective);
+        if (matched != null) {
+          matchedSlots[i] = matched;
+          handledKeySlots[i] = SpotifyImportService.trackKey(track);
+          completedCount++;
+          emitProgress(completedCount, completedCount / total, 'Matched "$cleanTitle"', matched);
+        } else {
+          skippedSlots[i] = track;
+          completedCount++;
+          emitProgress(completedCount, completedCount / total, 'Skipped "$cleanTitle" (no match)', null);
+        }
       } catch (e) {
-        final fallback = SpotifyImportService._synthesizeTrack(track, effectiveCover: track.coverUrl);
-        matchedSlots[i] = fallback;
-        handledKeySlots[i] = SpotifyImportService.trackKey(track);
+        skippedSlots[i] = track;
         completedCount++;
-        emitProgress(completedCount, completedCount / total, 'Matched "$cleanTitle"', fallback);
+        emitProgress(completedCount, completedCount / total, 'Skipped "$cleanTitle" (error)', null);
       }
 
       await Future.delayed(const Duration(milliseconds: 15));
     }
   });
 
-  final masterWatchdog = Duration(seconds: (total * 2).clamp(25, 240));
+  final masterWatchdog = Duration(seconds: (total * 6).clamp(30, 3600));
   await Future.wait(workers).timeout(
     masterWatchdog,
     onTimeout: () {
       debugPrint('[SpotifyImportService] Master watchdog triggered after ${masterWatchdog.inSeconds}s');
       for (int i = 0; i < total; i++) {
-        matchedSlots[i] ??= SpotifyImportService._synthesizeTrack(
-          metadata.tracks[i],
-          effectiveCover: metadata.tracks[i].coverUrl,
-        );
+        if (matchedSlots[i] == null && !isPresentSlots[i] && skippedSlots[i] == null) {
+          skippedSlots[i] = metadata.tracks[i];
+        }
       }
       return [];
     },

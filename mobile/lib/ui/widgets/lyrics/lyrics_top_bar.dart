@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/models/song.dart';
 import '../../../domain/models/lyrics_state.dart';
@@ -213,25 +214,27 @@ class LyricsTopBar extends StatelessWidget {
               if (isLrc && onToggleSyncAdjuster != null)
                 const SizedBox(width: 2),
 
-              // Karaoke Sing-Along Mode Toggle Button (🎤)
-              ValueListenableBuilder<bool>(
-                valueListenable: audioHandler.isKaraokeModeNotifier,
-                builder: (context, isKaraoke, _) {
-                  return IconButton(
-                    icon: Icon(
-                      isKaraoke ? Icons.mic_external_on_rounded : Icons.mic_none_rounded,
-                      color: isKaraoke ? const Color(0xFF06B6D4) : Colors.white70,
-                      size: 22,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                    padding: const EdgeInsets.all(6),
-                    visualDensity: VisualDensity.compact,
-                    tooltip: isKaraoke ? 'Exit Karaoke Mode' : 'Enter Karaoke Sing-Along Mode',
-                    onPressed: () => audioHandler.toggleKaraokeMode(),
-                  );
-                },
-              ),
-              const SizedBox(width: 2),
+              // Karaoke Sing-Along Mode Toggle Button (Android-only native DSP)
+              if (defaultTargetPlatform == TargetPlatform.android) ...[
+                ValueListenableBuilder<bool>(
+                  valueListenable: audioHandler.isKaraokeModeNotifier,
+                  builder: (context, isKaraoke, _) {
+                    return IconButton(
+                      icon: Icon(
+                        isKaraoke ? Icons.mic_external_on_rounded : Icons.mic_none_rounded,
+                        color: isKaraoke ? const Color(0xFF06B6D4) : Colors.white70,
+                        size: 22,
+                      ),
+                      constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                      padding: const EdgeInsets.all(6),
+                      visualDensity: VisualDensity.compact,
+                      tooltip: isKaraoke ? 'Exit Karaoke Mode' : 'Enter Karaoke Sing-Along Mode',
+                      onPressed: () => audioHandler.toggleKaraokeMode(),
+                    );
+                  },
+                ),
+                const SizedBox(width: 2),
+              ],
 
               // Always-visible Fullscreen Toggle (⛶)
               IconButton(

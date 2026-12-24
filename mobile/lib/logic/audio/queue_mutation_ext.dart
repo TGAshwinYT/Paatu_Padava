@@ -110,6 +110,13 @@ extension QueueMutationExt on AudioQueueHandler {
     return ctxOffset.clamp(0, _contextQueue.length);
   }
 
+  /// Removes a track from session playback history without touching the active queue.
+  void removePlayedAt(int historyIndex) {
+    if (historyIndex < 0 || historyIndex >= _playbackHistory.length) return;
+    _playbackHistory.removeAt(historyIndex);
+    _syncState();
+  }
+
   Future<void> _setShuffleEnabledImpl(bool enable) async {
     if (_isShuffleEnabled == enable) return;
     if (_contextQueue.isEmpty) {
@@ -185,7 +192,8 @@ extension QueueMutationExt on AudioQueueHandler {
         _userQueue.removeWhere((t) => t.id == target.id);
       }
     } else if (!isRemovingCurrent) {
-      final ctxIdx = _contextQueue.indexWhere((t) => t.id == target.id);
+      var ctxIdx = _contextQueue.indexWhere((t) => identical(t, target));
+      if (ctxIdx == -1) ctxIdx = _contextQueue.indexWhere((t) => t.id == target.id);
       if (ctxIdx != -1) {
         _contextQueue.removeAt(ctxIdx);
         if (_isShuffleEnabled) {
@@ -206,7 +214,8 @@ extension QueueMutationExt on AudioQueueHandler {
         }
       }
     } else if (!_currentTrackIsFromUserQueue) {
-      final ctxIdx = _contextQueue.indexWhere((t) => t.id == target.id);
+      var ctxIdx = _contextQueue.indexWhere((t) => identical(t, target));
+      if (ctxIdx == -1) ctxIdx = _contextQueue.indexWhere((t) => t.id == target.id);
       if (ctxIdx != -1) {
         _contextQueue.removeAt(ctxIdx);
         if (_isShuffleEnabled) {
@@ -275,7 +284,8 @@ extension QueueMutationExt on AudioQueueHandler {
       } else {
         final curIdx = currentIndex;
         if (_isShuffleEnabled && _contextShuffleIndices.isNotEmpty) {
-          final oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
+          var oldCtxIdx = _contextQueue.indexWhere((t) => identical(t, movingItem));
+          if (oldCtxIdx == -1) oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
           final oldShufflePos = _contextShuffleIndices.indexOf(oldCtxIdx);
           if (oldShufflePos != -1) {
             final deltaFromCur = newIndex - curIdx - _userQueue.length;
@@ -292,7 +302,8 @@ extension QueueMutationExt on AudioQueueHandler {
             }
           }
         } else {
-          final oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
+          var oldCtxIdx = _contextQueue.indexWhere((t) => identical(t, movingItem));
+          if (oldCtxIdx == -1) oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
           if (oldCtxIdx != -1) {
             final removed = _contextQueue.removeAt(oldCtxIdx);
             final safeNewCtxIdx = _combinedToContextIndex(newIndex);

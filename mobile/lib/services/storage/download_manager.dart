@@ -473,6 +473,24 @@ class DownloadManager {
     try {
       _clearDownloadError(song.id);
 
+      // N1: Honor "Download on Wi-Fi only" setting before starting download
+      if (SettingsManager.isDownloadWifiOnlyEnabled) {
+        final onWifi = await ConnectivityService.isWifi();
+        if (!onWifi) {
+          _recordDownloadError(
+            song.id,
+            AppError(
+              category: AppErrorCategory.offline,
+              userMessage: 'Connect to Wi-Fi to download "${song.title}" (Wi-Fi Only is enabled).',
+              actionLabel: 'Retry',
+              actionType: AppActionType.retry,
+              errorCode: 'ERR_DOWNLOAD_WIFI_ONLY',
+            ),
+          );
+          return false;
+        }
+      }
+
       // 1. Resolve Audio URL via unified DefaultStreamResolver for 4-stage fallback resilience
       String? audioUrl = song.streamUrl;
       if (audioUrl == null || audioUrl.isEmpty || DefaultStreamResolver.isStreamExpired(song.id)) {
@@ -514,9 +532,21 @@ class DownloadManager {
         audioUrl = SaavnBitrateHelper.toBitrate(audioUrl, q);
       }
 
-      // 2. Prepare Storage Directory
+      // 2. Prepare Storage Directory (N2: honor custom download path when configured)
       final dir = await getApplicationDocumentsDirectory();
-      final audioDir = Directory('${dir.path}/offline_audio');
+      Directory audioDir = Directory('${dir.path}/offline_audio');
+      final customPath = SettingsManager.downloadPath.trim();
+      if (customPath.isNotEmpty && customPath != 'Internal Storage') {
+        final candidateDir = Directory(customPath);
+        try {
+          if (!candidateDir.existsSync()) {
+            candidateDir.createSync(recursive: true);
+          }
+          audioDir = candidateDir;
+        } catch (_) {
+          audioDir = Directory('${dir.path}/offline_audio');
+        }
+      }
       if (!audioDir.existsSync()) {
         audioDir.createSync(recursive: true);
       }

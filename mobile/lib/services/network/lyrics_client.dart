@@ -207,6 +207,13 @@ class LyricsClient {
     return result;
   }
 
+  /// Saves user-selected or manually pasted lyrics for [trackId] with highest priority.
+  void saveCustomLyrics(String trackId, String rawLyrics, DualLyrics dual, {int durationSeconds = 0}) {
+    final state = LyricsState.loaded(rawLyrics, dualLyrics: dual);
+    _putMemoryCache(trackId, state);
+    _savePersistentCache(trackId, rawLyrics, dual, durationSeconds: durationSeconds);
+  }
+
   /// Parses raw LRC string into sorted [LyricLine]s with [IndicRomanizer] support
   /// and dynamic BGM instrumental gap detection for Intro, Interludes, and Outro (>6s pauses).
   /// CRITICAL: Zero timestamp stretching/skew multipliers are applied!
@@ -248,7 +255,7 @@ class LyricsClient {
           final min = int.tryParse(m.group(1)!) ?? 0;
           final sec = double.tryParse(m.group(2)!) ?? 0.0;
           final rawMs = ((min * 60 + sec) * 1000).toInt();
-          final effectiveMs = math.max(0, rawMs + headerOffsetMs);
+          final effectiveMs = math.max(0, rawMs - headerOffsetMs);
           parsed.add(LyricLine(
             timestamp: Duration(milliseconds: effectiveMs),
             text: text,
@@ -501,7 +508,7 @@ class LyricsClient {
           final syncedMatches = valid.where((c) {
             final lrc = (c['syncedLyrics'] as String?)?.trim() ?? '';
             if (lrc.isEmpty) return false;
-            if (!LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates)) {
+            if (!LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates, primaryArtist: primaryArtist)) {
               return false;
             }
             if (durationSeconds >= 60) {
@@ -702,8 +709,7 @@ class LyricsClient {
       final dual = buildDualLyrics(autoTimedLrc);
       final state = LyricsState.loaded(autoTimedLrc, dualLyrics: dual);
       _putMemoryCache(trackId, state);
-      _savePersistentCache(trackId, autoTimedLrc, dual, durationSeconds: durationSeconds);
-      AppLogger.log('LyricsClient', 'Resolved LRCLIB plain lyrics for "$title" into auto-timed LRC');
+      AppLogger.log('LyricsClient', 'Resolved LRCLIB plain lyrics for "$title" into auto-timed LRC (session-only)');
       return state;
     }
 
@@ -720,7 +726,9 @@ class LyricsClient {
       final dual = buildDualLyrics(autoTimedLrc);
       final state = LyricsState.loaded(autoTimedLrc, dualLyrics: dual);
       _putMemoryCache(trackId, state);
-      _savePersistentCache(trackId, autoTimedLrc, dual, durationSeconds: durationSeconds);
+      if (isLrc(saavnPlain)) {
+        _savePersistentCache(trackId, autoTimedLrc, dual, durationSeconds: durationSeconds);
+      }
       AppLogger.log('LyricsClient', 'Resolved JioSaavn plain lyrics for "$title"');
       return state;
     }
@@ -735,8 +743,7 @@ class LyricsClient {
       final dual = buildDualLyrics(autoTimedLrc);
       final state = LyricsState.loaded(autoTimedLrc, dualLyrics: dual);
       _putMemoryCache(trackId, state);
-      _savePersistentCache(trackId, autoTimedLrc, dual, durationSeconds: durationSeconds);
-      AppLogger.log('LyricsClient', 'Resolved Lyrics.ovh plain lyrics for "$title"');
+      AppLogger.log('LyricsClient', 'Resolved Lyrics.ovh plain lyrics for "$title" (session-only)');
       return state;
     }
 

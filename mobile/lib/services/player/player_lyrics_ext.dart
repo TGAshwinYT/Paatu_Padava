@@ -37,6 +37,15 @@ extension PlayerLyricsExt on PaatuAudioHandler {
     final selected = dual.getLyricsForLanguage(lyricsLanguageNotifier.value);
     currentLyricsNotifier.value = selected;
     lyricsStateNotifier.value = LyricsState.loaded(selected, dualLyrics: dual);
+    final curSong = currentSong;
+    if (curSong != null && curSong.id.isNotEmpty) {
+      LyricsClient.instance.saveCustomLyrics(
+        curSong.id,
+        rawLyrics,
+        dual,
+        durationSeconds: curSong.duration,
+      );
+    }
   }
 
   Future<void> adjustLyricsOffset(int deltaMs) async {
@@ -111,6 +120,8 @@ extension PlayerLyricsExt on PaatuAudioHandler {
       return;
     }
 
+    currentLyricsNotifier.value = null;
+    dualLyricsNotifier.value = null;
     lyricsStateNotifier.value = const LyricsState.loading();
     try {
       final state = await SongRepository.getLyricsForSong(song);

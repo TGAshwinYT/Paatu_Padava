@@ -5,6 +5,7 @@ import '../../domain/models/track_entity.dart';
 import '../../services/storage/favorites_manager.dart';
 import 'cover_art_image.dart';
 import '../../services/audio/player_handler.dart';
+import '../../logic/audio_queue_handler.dart';
 import '../theme/app_dimensions.dart';
 import 'queue/queue_sheet_header.dart';
 import 'queue/queue_tuner_bar.dart';
@@ -206,7 +207,7 @@ class _QueueSheetState extends State<QueueSheet> {
                             final song = entry.value;
                             final actualIdx = entry.key;
                             return _buildSongTile(
-                              key: ValueKey('user_q_${song.id}_${song.canonicalSongKey}'),
+                              key: ValueKey('user_q_${song.id}_$actualIdx'),
                               song: song,
                               index: actualIdx,
                               dragIndex: idx,
@@ -301,7 +302,7 @@ class _QueueSheetState extends State<QueueSheet> {
                             final song = entry.value;
                             final actualIdx = entry.key;
                             return _buildSongTile(
-                              key: ValueKey('sug_q_${song.id}_${song.canonicalSongKey}'),
+                              key: ValueKey('sug_q_${song.id}_$actualIdx'),
                               song: song,
                               index: actualIdx,
                               dragIndex: idx,
@@ -652,7 +653,11 @@ class _QueueSheetState extends State<QueueSheet> {
           ),
         ),
         onDismissed: (_) {
-          audioHandler.removeAt(index);
+          if (isPlayed) {
+            audioHandler.queueHandler.removePlayedAt(index);
+          } else {
+            audioHandler.removeAt(index);
+          }
           ScaffoldMessenger.of(context).hideCurrentSnackBar();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(

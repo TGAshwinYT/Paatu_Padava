@@ -99,52 +99,16 @@ class _LibraryScreenState extends State<LibraryScreen> {
   }
 
   void _showCreatePlaylistDialog() {
-    final textController = TextEditingController();
     showDialog<void>(
       context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: AppColors.surfaceElevated,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('New Playlist', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
-        content: TextField(
-          controller: textController,
-          autofocus: true,
-          style: GoogleFonts.outfit(color: Colors.white),
-          decoration: InputDecoration(
-            hintText: 'Give your playlist a name',
-            hintStyle: GoogleFonts.outfit(color: Colors.white38),
-            filled: true,
-            fillColor: AppColors.bgDark,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.surfaceBorder)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.neonViolet, width: 1.5)),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: Text('Cancel', style: GoogleFonts.outfit(color: Colors.white60)),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.neonViolet,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-            ),
-            onPressed: () async {
-              final title = textController.text.trim();
-              if (title.isNotEmpty) {
-                Navigator.pop(dialogCtx);
-                final playlist = await PlaylistManager.createPlaylist(title);
-                if (mounted) {
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => PlaylistScreen(playlistId: playlist.id)));
-                }
-              }
-            },
-            child: Text('Create', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
-          ),
-        ],
+      builder: (_) => _CreatePlaylistDialog(
+        onCreated: (playlist) {
+          if (mounted) {
+            Navigator.push(context, MaterialPageRoute(builder: (_) => PlaylistScreen(playlistId: playlist.id)));
+          }
+        },
       ),
-    ).whenComplete(textController.dispose);
+    );
   }
 
   Widget _buildCover(UserPlaylist playlist) {
@@ -742,5 +706,67 @@ class _LibraryScreenState extends State<LibraryScreen> {
         },
       ),
     ];
+  }
+}
+
+class _CreatePlaylistDialog extends StatefulWidget {
+  final ValueChanged<UserPlaylist> onCreated;
+  const _CreatePlaylistDialog({required this.onCreated});
+
+  @override
+  State<_CreatePlaylistDialog> createState() => _CreatePlaylistDialogState();
+}
+
+class _CreatePlaylistDialogState extends State<_CreatePlaylistDialog> {
+  final TextEditingController _textController = TextEditingController();
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surfaceElevated,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Text('New Playlist', style: GoogleFonts.outfit(color: Colors.white, fontWeight: FontWeight.bold)),
+      content: TextField(
+        controller: _textController,
+        autofocus: true,
+        style: GoogleFonts.outfit(color: Colors.white),
+        decoration: InputDecoration(
+          hintText: 'Give your playlist a name',
+          hintStyle: GoogleFonts.outfit(color: Colors.white38),
+          filled: true,
+          fillColor: AppColors.bgDark,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.surfaceBorder)),
+          focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: AppColors.neonViolet, width: 1.5)),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text('Cancel', style: GoogleFonts.outfit(color: Colors.white60)),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.neonViolet,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          ),
+          onPressed: () async {
+            final title = _textController.text.trim();
+            if (title.isNotEmpty) {
+              Navigator.pop(context);
+              final playlist = await PlaylistManager.createPlaylist(title);
+              widget.onCreated(playlist);
+            }
+          },
+          child: Text('Create', style: GoogleFonts.outfit(fontWeight: FontWeight.bold)),
+        ),
+      ],
+    );
   }
 }

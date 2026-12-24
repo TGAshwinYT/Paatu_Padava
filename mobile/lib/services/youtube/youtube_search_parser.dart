@@ -6,6 +6,7 @@ import '../../domain/models/song.dart';
 import '../platform/app_logger.dart';
 import '../platform/artist_sanitizer.dart';
 import 'youtube_title_cleaner.dart';
+import 'unplayable_track_store.dart';
 
 /// Parses YouTube InnerTube search responses (WEB & WEB_REMIX) and executes
 /// direct YouTube Music track searches.
@@ -60,7 +61,9 @@ class YouTubeSearchParser {
           final vr = node['videoRenderer'];
           if (vr is Map<String, dynamic>) {
             final videoId = vr['videoId']?.toString() ?? '';
-            if (videoId.isNotEmpty && !seenIds.contains(videoId)) {
+            if (videoId.isNotEmpty &&
+                !seenIds.contains(videoId) &&
+                !UnplayableTrackStore.isUnplayable(videoId)) {
               seenIds.add(videoId);
 
               String firstRunText(dynamic container) {
@@ -145,7 +148,12 @@ class YouTubeSearchParser {
         videoId = nav?['videoId']?.toString();
       }
 
-      if (videoId == null || videoId.isEmpty || seenIds.contains(videoId)) return;
+      if (videoId == null ||
+          videoId.isEmpty ||
+          seenIds.contains(videoId) ||
+          UnplayableTrackStore.isUnplayable(videoId)) {
+        return;
+      }
       seenIds.add(videoId);
 
       final flexCols = item['flexColumns'] as List<dynamic>? ?? [];

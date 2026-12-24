@@ -32,6 +32,7 @@ Future<Song?> _matchSingleTrackImpl(
   try {
     final localCandidates = await CatalogDatabase.searchCatalog(cleanTitle, limit: 5);
     for (final candidate in localCandidates) {
+      if (candidate.source == 'youtube' && YouTubeClient.isKnownUnplayable(candidate.id)) continue;
       if (SpotifyImportService._isUnwantedType(candidate.title, cleanTitle)) continue;
       final cCleanTitle = SpotifyImportService.cleanTrackTitle(candidate.title);
       final titleSim = SpotifyImportService.computeTitleSimilarity(cleanTitle, cCleanTitle);
@@ -124,7 +125,9 @@ Future<Song?> _matchSingleTrackImpl(
   }
 
   try {
-    final ytResults = await YouTubeClient.search('$cleanTitle $primaryArtist audio', limit: 6);
+    final ytResults = (await YouTubeClient.search('$cleanTitle $primaryArtist audio', limit: 6))
+        .where((c) => !YouTubeClient.isKnownUnplayable(c.id))
+        .toList();
     final List<MapEntry<Song, int>> scoredYt = [];
     for (final candidate in ytResults) {
       if (SpotifyImportService._isUnwantedType(candidate.title, cleanTitle)) continue;

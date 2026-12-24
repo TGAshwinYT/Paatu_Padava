@@ -22,6 +22,7 @@ import 'services/platform/battery_optimization_service.dart';
 import 'services/storage/blacklist_manager.dart';
 import 'services/storage/catalog_database.dart';
 import 'services/network/cover_art_resolver.dart';
+import 'services/youtube/unplayable_track_store.dart';
 import 'services/network/dynamic_scraper_config_service.dart';
 import 'services/network/innertube_config_service.dart';
 import 'services/storage/sync_manager.dart';
@@ -177,6 +178,7 @@ Future<void> _initDeferredServices() async {
       DownloadManager.init(),
       PlaylistManager.init(),
       CoverArtResolver.init(),
+      UnplayableTrackStore.init(),
       Hive.openBox('home_feed_cache'),
       AuthManager.initLocalCache(),
       BlacklistManager.init(),

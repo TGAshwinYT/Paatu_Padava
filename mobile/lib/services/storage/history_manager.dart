@@ -9,6 +9,7 @@ import '../network/api_client.dart';
 import 'playlist_manager.dart';
 import '../auth/supabase_service.dart';
 import '../platform/app_logger.dart';
+import '../youtube/unplayable_track_store.dart';
 
 /// Unified Listening History Manager for Paatu Paadava matching Spotify and YouTube Music specifications.
 /// Manages timestamped [HistoryEntry] storage, 24-hour deduplication hoisting,
@@ -72,8 +73,11 @@ class HistoryManager {
       deduped.removeRange(maxHistoryLimit, deduped.length);
     }
 
-    historyEntriesNotifier.value = List.unmodifiable(deduped);
-    historyNotifier.value = List.unmodifiable(deduped.map((e) => e.track.toSong()).toList());
+    final playable = deduped
+        .where((e) => !(e.track.source == 'youtube' && UnplayableTrackStore.isUnplayable(e.track.id)))
+        .toList();
+    historyEntriesNotifier.value = List.unmodifiable(playable);
+    historyNotifier.value = List.unmodifiable(playable.map((e) => e.track.toSong()).toList());
   }
 
   /// Internal session reload and automatic continuous session grouping
@@ -408,6 +412,8 @@ class HistoryManager {
             ? (DateTime.tryParse(playedAtStr)?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch)
             : DateTime.now().millisecondsSinceEpoch;
         if (clearedAtMs > 0 && epochMs <= clearedAtMs) continue;
+        final rowSource = row['source']?.toString() ?? 'saavn';
+        if (rowSource == 'youtube' && UnplayableTrackStore.isUnplayable(songId)) continue;
         if (songId.isNotEmpty && !localIds.contains(songId)) {
           final track = TrackEntity(
             id: songId,

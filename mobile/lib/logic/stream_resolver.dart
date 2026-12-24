@@ -9,6 +9,7 @@ import '../services/platform/app_logger.dart';
 import '../services/youtube_client.dart';
 import '../services/network/saavn_client.dart';
 import '../services/storage/download_manager.dart';
+import '../services/storage/playlist_track_replacer.dart';
 import '../services/network/dynamic_scraper_config_service.dart';
 import 'stream/stream_cache_store.dart';
 import 'stream/stream_match_utils.dart';
@@ -560,6 +561,12 @@ class DefaultStreamResolver implements StreamResolver {
               if (altUrl != null && altUrl.isNotEmpty) {
                 ytUrl = altUrl;
                 resolvedId = altId;
+                if (YouTubeClient.isKnownUnplayable(ytVideoId)) {
+                  unawaited(PlaylistTrackReplacer.replaceTrackInLocalPlaylists(
+                    ytVideoId,
+                    song.copyWith(id: altId, source: 'youtube', streamUrl: ''),
+                  ));
+                }
               }
             }
           }

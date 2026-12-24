@@ -300,6 +300,11 @@ Future<String?> _resolveAndVerifyStreamImpl(String cleanId, {Duration? timeout})
   }
 
   for (int attempt = 1; attempt <= 2; attempt++) {
+    if (YouTubeClient.isKnownUnplayable(cleanId)) {
+      AppLogger.log('YouTubeClient',
+          'Skipping YouTubeExplode attempt $attempt for $cleanId — marked permanently unplayable (${YouTubeClient.unplayableReason(cleanId)}).');
+      break;
+    }
     final rem = remainingBudget();
     if (rem <= const Duration(milliseconds: 1500)) {
       AppLogger.log('YouTubeClient', 'Skipping YouTubeExplode attempt $attempt for $cleanId — budget exhausted (${rem.inMilliseconds}ms left)');

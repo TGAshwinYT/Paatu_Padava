@@ -11,6 +11,7 @@ import 'platform/app_logger.dart';
 import 'platform/artist_sanitizer.dart';
 import 'network/dynamic_scraper_config_service.dart';
 import 'youtube/youtube_visitor_id.dart';
+import 'youtube/unplayable_track_store.dart';
 import 'network/innertube_config_service.dart';
 import 'youtube/youtube_chunk_proxy.dart';
 import 'youtube/youtube_header_utils.dart';
@@ -33,31 +34,21 @@ class YouTubeClient {
     return _ytInstance!;
   }
 
-  /// Bounded set of video IDs confirmed permanently unplayable via YouTube InnerTube
-  /// (geo-blocked, age-restricted, deleted, or members-only content).
-  /// Capped at 200 entries — oldest evicted first. Survives the app session
-  /// so the same video never re-attempts the full multi-tier resolution stack.
-  static final _permanentFailCache = <String, String>{};
-  static const int _permanentFailCacheMax = 200;
-
   /// Marks [videoId] as permanently unplayable on YouTube with the given [reason].
-  /// Signals [StreamResolver] to skip YouTube and go directly to Saavn/Audius.
+  /// Persists in [UnplayableTrackStore] (7-day TTL) so [StreamResolver], Search,
+  /// Autoplay, and Spotify Importer skip it automatically.
   static void markPermanentlyUnplayable(String videoId, String reason) {
-    if (_permanentFailCache.containsKey(videoId)) return;
-    if (_permanentFailCache.length >= _permanentFailCacheMax) {
-      _permanentFailCache.remove(_permanentFailCache.keys.first);
-    }
-    _permanentFailCache[videoId] = reason;
+    UnplayableTrackStore.markUnplayable(videoId, reason);
     AppLogger.log('YouTubeClient', 'Marked $videoId as permanently unplayable: $reason');
   }
 
   /// Returns true if [videoId] is known to be permanently unplayable via YouTube.
   static bool isKnownUnplayable(String videoId) =>
-      _permanentFailCache.containsKey(videoId);
+      UnplayableTrackStore.isUnplayable(videoId);
 
   /// Returns the unplayability reason for [videoId], or null if not cached.
   static String? unplayableReason(String videoId) =>
-      _permanentFailCache[videoId];
+      UnplayableTrackStore.reason(videoId);
 
   /// Closes any idle YouTube HTTP sockets and resets client instance safely
   static void closeIdleClient() {

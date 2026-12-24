@@ -255,9 +255,13 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
           'Prepopulated googlevideo URL failed chunk-0 probe for ${song.id}; re-resolving',
         );
         final refreshed = await _refreshYouTubeUrlForProxy(song, streamUrl);
-        streamUrl = (refreshed != null && refreshed.isNotEmpty)
-            ? refreshed
-            : await _resolveStreamUrl(song.copyWith(streamUrl: ''));
+        if (refreshed != null && refreshed.isNotEmpty) {
+          streamUrl = refreshed;
+        } else if (YouTubeClient.isKnownUnplayable(song.id)) {
+          return null;
+        } else {
+          streamUrl = await _resolveStreamUrl(song.copyWith(streamUrl: ''));
+        }
         if (streamUrl == null || streamUrl.isEmpty) {
           return null;
         }

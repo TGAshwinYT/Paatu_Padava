@@ -79,6 +79,7 @@ extension QueueSuggestionsExt on AudioQueueHandler {
       }
       final key = t.cleanTitleKey;
       if (key.isNotEmpty && existingTitleKeys.contains(key)) continue;
+      if (t.source == 'youtube' && YouTubeClient.isKnownUnplayable(t.id)) continue;
       if (QueueCooldownManager.isCoolingDown(t.toSong())) continue;
       if (key.isNotEmpty) existingTitleKeys.add(key);
       deduplicated.add(t);

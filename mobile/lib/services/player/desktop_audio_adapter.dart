@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_media_kit/just_audio_media_kit.dart';
+import 'package:just_audio_platform_interface/just_audio_platform_interface.dart';
 import '../platform/app_logger.dart';
 import '../audio/equalizer_service.dart';
 import '../audio/active_player_facade.dart';
@@ -11,8 +13,25 @@ import '../audio/active_player_facade.dart';
 class DesktopAudioAdapter {
   DesktopAudioAdapter._();
 
+  static bool isMediaKitActive = false;
+
   static bool get isDesktop =>
       !kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS);
+
+  /// Initializes `just_audio_media_kit` (libmpv) on Android so streaming URLs
+  /// use mpv's native HTTP range/reconnect pipeline instead of ExoPlayer.
+  static void ensureMediaKitAndroidInitialized() {
+    if (kIsWeb || !Platform.isAndroid || isMediaKitActive) return;
+    final previousPlatform = JustAudioPlatform.instance;
+    try {
+      JustAudioMediaKit.ensureInitialized(android: true);
+      isMediaKitActive = true;
+      AppLogger.log('DesktopAudioAdapter', 'JustAudioMediaKit (libmpv) initialized for Android.');
+    } catch (e, st) {
+      JustAudioPlatform.instance = previousPlatform;
+      AppLogger.recordError(e, st, context: 'JustAudioMediaKit Android init');
+    }
+  }
 
   /// `audio_session` is only implemented on Android, iOS, and macOS.
   static bool get supportsAudioSession =>
@@ -25,8 +44,11 @@ class DesktopAudioAdapter {
     bool androidApplyAudioAttributes = true,
     bool isStandby = false,
   }) {
-    if (isDesktop) {
-      return AudioPlayer(handleInterruptions: handleInterruptions);
+    if (isDesktop || isMediaKitActive) {
+      return AudioPlayer(
+        handleInterruptions: handleInterruptions,
+        androidApplyAudioAttributes: false,
+      );
     }
     return AudioPlayer(
       handleInterruptions: handleInterruptions,
@@ -54,7 +76,7 @@ class DesktopAudioAdapter {
   /// Binds Android's hardware 5-band equalizer to [ActivePlayerFacade] so it
   /// reattaches automatically when active/standby players swap roles.
   static void bindEqualizerFacade(ActivePlayerFacade facade) {
-    if (isDesktop) return;
+    if (isDesktop || isMediaKitActive) return;
     int? initialSessionId;
     try {
       initialSessionId = facade.activePlayer.androidAudioSessionId;
@@ -72,7 +94,7 @@ class DesktopAudioAdapter {
 
   /// Binds Android's hardware 5-band equalizer only on mobile platforms.
   static void bindEqualizer(AudioPlayer player) {
-    if (isDesktop) return;
+    if (isDesktop || isMediaKitActive) return;
     int? initialSessionId;
     try {
       initialSessionId = player.androidAudioSessionId;

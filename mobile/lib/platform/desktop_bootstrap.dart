@@ -9,6 +9,7 @@ import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:windows_single_instance/windows_single_instance.dart';
 import '../services/platform/app_logger.dart';
+import '../services/player/desktop_audio_adapter.dart';
 
 /// Desktop-only bootstrapper for Windows/Linux/macOS lifecycle, storage paths,
 /// audio backend initialization, single-instance guard, and system tray.
@@ -78,6 +79,7 @@ class DesktopBootstrap with WindowListener, TrayListener {
         linux: Platform.isLinux,
         macOS: Platform.isMacOS,
       );
+      DesktopAudioAdapter.isMediaKitActive = true;
       AppLogger.log('DesktopBootstrap', 'JustAudioMediaKit initialized.');
     } catch (e, stack) {
       AppLogger.recordError(e, stack, context: 'JustAudioMediaKit.ensureInitialized');

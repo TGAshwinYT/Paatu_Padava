@@ -29,6 +29,7 @@ import 'services/party/party_sync_coordinator.dart';
 import 'services/storage/recent_containers_manager.dart';
 import 'logic/stream_resolver.dart';
 import 'platform/desktop_bootstrap.dart';
+import 'services/player/desktop_audio_adapter.dart';
 import 'ui/theme/app_theme.dart';
 import 'ui/screens/main_navigation.dart';
 
@@ -92,6 +93,9 @@ Future<void> _bootstrapApp({bool isTest = false}) async {
       }
     } else {
       await Hive.initFlutter();
+      if (!isTest) {
+        DesktopAudioAdapter.ensureMediaKitAndroidInitialized();
+      }
     }
     try {
       await SettingsManager.init();

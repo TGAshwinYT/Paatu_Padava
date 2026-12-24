@@ -451,7 +451,10 @@ class DefaultStreamResolver implements StreamResolver {
     final cleanTitle = extractCleanTitleOnly(song.title).trim();
     if (cleanTitle.isEmpty) return null;
     final fetcher = searchFn ??
-        ((String q, {int limit = 6}) => YouTubeClient.search(q, limit: limit));
+        ((String q, {int limit = 6}) async =>
+            (await YouTubeClient.searchTracks(q, limit: limit))
+                .map((t) => t.toSong())
+                .toList());
 
     final queries = <String>[
       if (song.primaryArtist.trim().isNotEmpty) '$cleanTitle ${song.primaryArtist} audio',
@@ -459,36 +462,42 @@ class DefaultStreamResolver implements StreamResolver {
       '$cleanTitle song',
     ];
 
-    const variantTags = [
-      'slowed',
-      'reverb',
-      'sped up',
-      'nightcore',
-      '8d',
-      'lofi',
-      'lo-fi',
-      'karaoke',
-      'instrumental',
-    ];
-    final targetLower = song.title.toLowerCase();
+    final bool primaryDead = YouTubeClient.isKnownUnplayable(failedVideoId);
+    final normTarget = StreamMatchUtils.normalizeForComparison(cleanTitle);
+    final targetWords = normTarget.split(' ').where((w) => w.length > 2).toSet();
 
     for (final query in queries) {
       final candidates = await fetcher(query, limit: 6)
           .timeout(const Duration(seconds: 4), onTimeout: () => const <Song>[]);
+      Song? relaxedMatch;
       for (final c in candidates) {
         if (c.id.length != 11 || c.id == failedVideoId) continue;
         if (YouTubeClient.isKnownUnplayable(c.id)) continue;
-        final candLower = c.title.toLowerCase();
-        if (variantTags.any((t) => candLower.contains(t) && !targetLower.contains(t))) {
+        if (StreamMatchUtils.hasVariantMismatch(c.title, song.title) ||
+            StreamMatchUtils.hasCrossScriptMismatch(song.title, c.title)) {
           continue;
         }
-        if (!verifyAudioMatch(c, song)) continue;
         if (song.duration > 0 &&
             c.duration > 0 &&
             (c.duration - song.duration).abs() > 45) {
           continue;
         }
-        return c.id;
+        if (verifyAudioMatch(c, song)) {
+          return c.id;
+        }
+        if (primaryDead && relaxedMatch == null && targetWords.isNotEmpty) {
+          final normCand = StreamMatchUtils.normalizeForComparison(c.title);
+          final candWords = normCand.split(' ').where((w) => w.length > 2).toSet();
+          final overlap = targetWords.intersection(candWords).length / targetWords.length;
+          final wholeTokenMatch = normTarget.isNotEmpty &&
+              RegExp('(?:^|\\s)${RegExp.escape(normTarget)}(?:\\s|\$)').hasMatch(normCand);
+          if (wholeTokenMatch || overlap >= 0.75) {
+            relaxedMatch = c;
+          }
+        }
+      }
+      if (relaxedMatch != null) {
+        return relaxedMatch.id;
       }
     }
     return null;
@@ -530,7 +539,11 @@ class DefaultStreamResolver implements StreamResolver {
               'Stage C skipped primary $ytVideoId — known unplayable (${YouTubeClient.unplayableReason(ytVideoId)}).');
         }
 
-        final altBudget = budgetRemaining(const Duration(seconds: 6));
+        final altBudget = budgetRemaining(
+          YouTubeClient.isKnownUnplayable(ytVideoId)
+              ? const Duration(seconds: 8)
+              : const Duration(seconds: 6),
+        );
         if ((ytUrl == null || ytUrl.isEmpty) && altBudget > const Duration(seconds: 2)) {
           final altId = await findAlternateYouTubeVideoId(
             song,

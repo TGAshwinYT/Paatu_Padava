@@ -238,7 +238,17 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
         streamUrl.contains('googlevideo.com') &&
         !streamUrl.contains('.m3u8') &&
         YouTubeChunkProxy.getProbePrefix(streamUrl) == null) {
-      final probeOk = await YouTubeClient.probeStreamUrl(streamUrl);
+      final prepopUri = Uri.tryParse(streamUrl);
+      final prepopClient = prepopUri?.queryParameters['c'] ?? '';
+      final isPrepopDemoted = prepopClient.isNotEmpty &&
+          !InnerTubeConfigService.healthyClientConfigs
+              .any((c) => c['name']?.toString() == prepopClient);
+      final probeOk = (YouTubeClient.isLinkExpired(streamUrl) || isPrepopDemoted)
+          ? false
+          : await YouTubeClient.probeStreamUrl(
+              streamUrl,
+              timeout: const Duration(milliseconds: 1800),
+            );
       if (!probeOk) {
         AppLogger.log(
           'AudioQueueHandler',

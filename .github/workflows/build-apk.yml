@@ -2,6 +2,12 @@ name: Build Release (Android, iOS & Windows)
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: 'Force skip tests (otherwise skipped automatically when CI passed for this commit)'
+        required: false
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -14,9 +20,42 @@ jobs:
   prepare-private-release:
     name: Prepare Private Release Target
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+      ci_passed: ${{ steps.ci_check.outputs.ci_passed }}
     steps:
+      - name: Check CI Status for Commit
+        id: ci_check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ inputs.skip_tests }}" = "true" ]; then
+            echo "ci_passed=true" >> "$GITHUB_OUTPUT"
+            echo "⏭️ skip_tests input is true; skipping redundant tests in Build Release."
+            exit 0
+          fi
+          RESP=$(curl -sSf -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/ci.yml/runs?head_sha=${{ github.sha }}&per_page=10") || RESP="{}"
+          PASSED=$(python3 -c '
+          import json, sys
+          try:
+            data = json.loads(sys.stdin.read() or "{}")
+          except Exception:
+            data = {}
+          runs = data.get("workflow_runs") or []
+          ok = any(r.get("status") == "completed" and r.get("conclusion") == "success" for r in runs)
+          print("true" if ok else "false")
+          ' <<< "$RESP")
+          echo "ci_passed=$PASSED" >> "$GITHUB_OUTPUT"
+          if [ "$PASSED" = "true" ]; then
+            echo "✅ CI (ci.yml) already passed for ${{ github.sha }}; Build Release will skip redundant tests."
+          else
+            echo "ℹ️ No passing CI run found for ${{ github.sha }}; Build Release will run tests."
+          fi
+
       - name: Validate Private Release Secret & Tag
         id: meta
         env:
@@ -74,6 +113,7 @@ jobs:
           abis: 'arm64-v8a,armeabi-v7a'
 
       - name: Run Rust Core Tests
+        if: needs.prepare-private-release.outputs.ci_passed != 'true'
         working-directory: rust_core
         run: cargo test
 
@@ -82,15 +122,17 @@ jobs:
         run: flutter pub get
 
       - name: Analyze Flutter Code
+        if: needs.prepare-private-release.outputs.ci_passed != 'true'
         working-directory: mobile
         run: flutter analyze 2>&1 | tee analyze.txt
 
       - name: Run Unit Tests
+        if: needs.prepare-private-release.outputs.ci_passed != 'true'
         working-directory: mobile
         run: flutter test --exclude-tags golden
 
       - name: Upload Analysis Log
-        if: always()
+        if: always() && needs.prepare-private-release.outputs.ci_passed != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: flutter-analyze-output

@@ -18,6 +18,7 @@ import '../services/storage/settings_manager.dart';
 import '../services/youtube_client.dart';
 import '../services/youtube/youtube_chunk_proxy.dart';
 import '../services/network/dynamic_scraper_config_service.dart';
+import '../services/network/innertube_config_service.dart';
 import '../services/storage/playback_persistence_service.dart';
 import '../services/platform/error_handler.dart';
 import '../services/audio/player_handler.dart';

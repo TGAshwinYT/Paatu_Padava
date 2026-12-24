@@ -19,6 +19,7 @@ dependencies:
 
   # Audio & Background Playback Engine
   just_audio: ^0.9.36
+  just_audio_platform_interface: ^4.2.0
   audio_service: ^0.18.12
   audio_session: ^0.1.18
 
@@ -52,8 +53,9 @@ dependencies:
   sqlite3_flutter_libs: ^0.5.28
   flutter_rust_bridge: 2.13.0
 
-  # Desktop Support (Windows, Linux, macOS)
+  # MediaKit Audio Engine (Android, Windows, Linux, macOS)
   just_audio_media_kit: ^2.0.0
+  media_kit_libs_android_audio: ^1.0.9
   media_kit_libs_windows_audio: ^1.0.9
   media_kit_libs_linux: ^1.2.1
   media_kit_libs_macos_audio: ^1.0.9

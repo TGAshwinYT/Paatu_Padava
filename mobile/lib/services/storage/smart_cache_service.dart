@@ -57,6 +57,7 @@ class SmartCacheService {
   Directory? _smartCacheDir;
   bool _isInitialized = false;
   Timer? _stabilityTimer;
+  int _queueGeneration = 0;
 
   /// In-memory reactive counter of cached songs for UI/diagnostic visibility
   final ValueNotifier<int> cachedSongsCountNotifier = ValueNotifier<int>(0);
@@ -206,12 +207,19 @@ class SmartCacheService {
   /// Holds predictive caching for 12s until the current song is stable, then caches [preloadCount] (default 1) track.
   void onQueueUpdated(Song? activeSong, List<Song> upcomingQueue, {int preloadCount = 1}) {
     _stabilityTimer?.cancel();
+    final gen = ++_queueGeneration;
     if (upcomingQueue.isEmpty) return;
 
     _stabilityTimer = Timer(const Duration(seconds: 12), () {
       unawaited(() async {
         try {
           if (!ConnectivityService.currentIsOnline) return;
+          if (DefaultStreamResolver.isResolving) {
+            await DefaultStreamResolver.waitForIdleResolution(
+              maxWait: const Duration(seconds: 4),
+            );
+          }
+          if (gen != _queueGeneration) return;
           if (SettingsManager.smartCacheWifiOnlyNotifier.value) {
             final isWifi = await ConnectivityService.isWifi();
             if (!isWifi) return;

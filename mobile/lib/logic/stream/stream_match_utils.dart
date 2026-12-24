@@ -134,20 +134,18 @@ class StreamMatchUtils {
     RegExp(r'\bmashup\b'),
   ];
 
-  static bool verifyMatch(Song candidate, Song target) {
-    final normTargetTitle = normalizeForComparison(target.title);
-    final normCandTitle = normalizeForComparison(candidate.title);
-    if (normTargetTitle.isEmpty || normCandTitle.isEmpty) return false;
-
-    final rawTargetTitleLower = target.title.toLowerCase();
-    final rawCandTitleLower = candidate.title.toLowerCase();
+  static bool hasVariantMismatch(String titleA, String titleB) {
+    final lowerA = titleA.toLowerCase();
+    final lowerB = titleB.toLowerCase();
     for (final pattern in _variantTagPatterns) {
-      if (pattern.hasMatch(rawTargetTitleLower) != pattern.hasMatch(rawCandTitleLower)) {
-        return false;
+      if (pattern.hasMatch(lowerA) != pattern.hasMatch(lowerB)) {
+        return true;
       }
     }
+    return false;
+  }
 
-    // Prevent cross-script mismatches (e.g. Tamil query matching Devanagari track)
+  static bool hasCrossScriptMismatch(String targetTitle, String candTitle) {
     final scriptPatterns = <RegExp>[
       RegExp(r'[\u0B80-\u0BFF]'), // Tamil
       RegExp(r'[\u0900-\u097F]'), // Devanagari
@@ -159,14 +157,26 @@ class StreamMatchUtils {
       RegExp(r'[\u0A00-\u0A7F]'), // Gurmukhi
     ];
     for (final targetScript in scriptPatterns) {
-      if (targetScript.hasMatch(target.title) && !targetScript.hasMatch(candidate.title)) {
-        final candHasOtherIndic = scriptPatterns.any(
-          (other) => other != targetScript && other.hasMatch(candidate.title),
-        );
-        if (candHasOtherIndic) {
-          return false;
+      if (targetScript.hasMatch(targetTitle) && !targetScript.hasMatch(candTitle)) {
+        if (scriptPatterns.any((other) => other != targetScript && other.hasMatch(candTitle))) {
+          return true;
         }
       }
+    }
+    return false;
+  }
+
+  static bool verifyMatch(Song candidate, Song target) {
+    final normTargetTitle = normalizeForComparison(target.title);
+    final normCandTitle = normalizeForComparison(candidate.title);
+    if (normTargetTitle.isEmpty || normCandTitle.isEmpty) return false;
+
+    if (hasVariantMismatch(target.title, candidate.title)) {
+      return false;
+    }
+
+    if (hasCrossScriptMismatch(target.title, candidate.title)) {
+      return false;
     }
 
     final targetTitleWords = normTargetTitle.split(' ').where((w) => w.isNotEmpty).toList();

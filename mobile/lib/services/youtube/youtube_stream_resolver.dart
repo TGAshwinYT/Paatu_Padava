@@ -74,8 +74,10 @@ Future<String?> _raceInnertubeConfigs(
           if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) return null;
         }
         PoTokenPair? potPair = YouTubePoTokenService.cachedPair;
+        bool hadPotToken = potPair != null;
         if (potPair == null && (clientName == 'WEB_REMIX' || clientName.startsWith('IOS'))) {
-          potPair = await potFuture.timeout(const Duration(milliseconds: 3500), onTimeout: () => null);
+          potPair = await potFuture.timeout(const Duration(milliseconds: 2500), onTimeout: () => null);
+          hadPotToken = potPair != null && potPair.poToken.isNotEmpty;
           if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) return null;
         }
         final uri = Uri.parse('https://www.youtube.com/youtubei/v1/player?prettyPrint=false');
@@ -106,24 +108,18 @@ Future<String?> _raceInnertubeConfigs(
             .post(uri, headers: headers, body: payload)
             .timeout(const Duration(seconds: 8));
 
-        if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) {
-          return null;
-        }
+        if (completer.isCompleted || DateTime.now().isAfter(raceDeadline)) return null;
 
         if (response.statusCode == 403 ||
             response.statusCode == 429 ||
             response.body.toLowerCase().contains('not a bot')) {
           final snippet = response.body.replaceAll(RegExp(r'\s+'), ' ').trim();
           final preview = snippet.length > 200 ? snippet.substring(0, 200) : snippet;
-          AppLogger.log(
-            'YouTubeClient',
-            'InnerTube $clientName rejected (${response.statusCode}) for $cleanId (${sw.elapsedMilliseconds}ms): $preview',
-          );
+          AppLogger.log('YouTubeClient', 'InnerTube $clientName rejected (${response.statusCode}) for $cleanId (${sw.elapsedMilliseconds}ms): $preview');
           if (noPot) YouTubeVisitorId.clear();
-          if (clientName.isNotEmpty) {
-            final reason = response.statusCode == 403 || response.statusCode == 429
-                ? 'HTTP ${response.statusCode}'
-                : 'Bot challenge';
+          final skippedPotDemotion = !noPot && !hadPotToken && (clientName == 'WEB_REMIX' || clientName.startsWith('IOS'));
+          if (clientName.isNotEmpty && !skippedPotDemotion) {
+            final reason = (response.statusCode == 403 || response.statusCode == 429) ? 'HTTP ${response.statusCode}' : 'Bot challenge';
             DynamicScraperConfigService.reportClientFailure(clientName, reason);
           }
           return null;
@@ -252,8 +248,11 @@ Future<String?> _raceInnertubeConfigs(
   for (final config in primaryConfigs) {
     launchConfig(config);
   }
+  final secondaryDelay = timeout.inMilliseconds > 1500
+      ? const Duration(milliseconds: 900)
+      : Duration.zero;
   for (final config in secondaryConfigs) {
-    launchConfig(config, delay: const Duration(milliseconds: 400));
+    launchConfig(config, delay: secondaryDelay);
   }
 
   try {

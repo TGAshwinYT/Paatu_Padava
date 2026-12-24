@@ -39,8 +39,11 @@ String? _nextVerifiedCandidateUrlImpl(String cleanId) {
   return null;
 }
 
-Future<bool> _probeStreamUrlImpl(String url) async {
-  if (url.isEmpty) return false;
+Future<bool> _probeStreamUrlImpl(
+  String url, {
+  Duration timeout = const Duration(seconds: 3),
+}) async {
+  if (url.isEmpty || YouTubeClient.isLinkExpired(url)) return false;
   try {
     final uri = Uri.parse(url);
     final host = uri.host.toLowerCase();
@@ -67,7 +70,7 @@ Future<bool> _probeStreamUrlImpl(String url) async {
     final client = http.Client();
     try {
       final req = http.Request('GET', probeUri)..headers.addAll(headers);
-      final streamed = await client.send(req).timeout(const Duration(seconds: 5));
+      final streamed = await client.send(req).timeout(timeout);
       var isValid = streamed.statusCode == 200 || streamed.statusCode == 206;
       // Some URLs serve only the first bytes, then 403. Test a later byte too.
       if (isValid && useChunkProbe && clen > probeBytes) {
@@ -75,7 +78,7 @@ Future<bool> _probeStreamUrlImpl(String url) async {
             'GET', YouTubeChunkProxy.buildChunkUri(url, probeBytes, probeBytes + 1))
           ..headers.addAll(
               YouTubeChunkProxy.buildChunkHeaders(url, probeBytes, probeBytes + 1));
-        final res = await client.send(later).timeout(const Duration(seconds: 5));
+        final res = await client.send(later).timeout(timeout);
         isValid = res.statusCode == 200 || res.statusCode == 206;
         if (!isValid) {
           AppLogger.log('YouTubeClient', 'Stream probe rejected at byte $probeBytes: HTTP ${res.statusCode}');
@@ -83,7 +86,7 @@ Future<bool> _probeStreamUrlImpl(String url) async {
       }
       if (isValid && useChunkProbe) {
         final collected = <int>[];
-        await for (final chunk in streamed.stream.timeout(const Duration(seconds: 5))) {
+        await for (final chunk in streamed.stream.timeout(timeout)) {
           if (collected.length < probeBytes) {
             final remaining = probeBytes - collected.length;
             collected.addAll(chunk.length <= remaining ? chunk : chunk.sublist(0, remaining));

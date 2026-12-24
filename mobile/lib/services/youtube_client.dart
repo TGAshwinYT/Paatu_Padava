@@ -505,7 +505,11 @@ class YouTubeClient {
 
   /// Fast HTTP GET probe to verify whether a googlevideo.com or stream URL is playable
   /// and not 403-blocked by Google CDN. Returns true ONLY on HTTP 200 or 206.
-  static Future<bool> probeStreamUrl(String url) => _probeStreamUrlImpl(url);
+  static Future<bool> probeStreamUrl(
+    String url, {
+    Duration timeout = const Duration(seconds: 3),
+  }) =>
+      _probeStreamUrlImpl(url, timeout: timeout);
 
   /// Primary stream resolver for YouTube tracks.
   /// Queries InnerTube (ANDROID_VR & IOS) and YouTubeExplode, verifying via live HTTP probe.

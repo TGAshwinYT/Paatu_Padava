@@ -77,6 +77,13 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
     return;
   }
 
+  // E4: Resume joiner if host is playing and any local interruption pause has ended
+  if (!audioHandler.playbackState.value.playing &&
+      !audioHandler.isAudioInterrupted &&
+      audioHandler.currentSong != null) {
+    unawaited(audioHandler.play());
+  }
+
   final expectedPos = ScheduledPlaybackCalculator.calculateExpectedPositionMs(
     referenceHostEpochMs: refHostEpochMs,
     referenceTrackPositionMs: refPosMs,

@@ -169,26 +169,28 @@ class MusicWidgetProvider : AppWidgetProvider() {
             )
             views.setOnClickPendingIntent(R.id.widget_root, pendingOpen)
 
-            // Button Intents
+            // Button Intents: target AudioService MediaButtonReceiver directly so clicks work even when process is dead
             views.setOnClickPendingIntent(
                 R.id.widget_btn_play_pause,
-                createActionIntent(context, ACTION_PLAY_PAUSE, 101)
+                createMediaButtonPendingIntent(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, 101)
             )
             views.setOnClickPendingIntent(
                 R.id.widget_btn_prev,
-                createActionIntent(context, ACTION_PREV, 102)
+                createMediaButtonPendingIntent(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS, 102)
             )
             views.setOnClickPendingIntent(
                 R.id.widget_btn_next,
-                createActionIntent(context, ACTION_NEXT, 103)
+                createMediaButtonPendingIntent(context, KeyEvent.KEYCODE_MEDIA_NEXT, 103)
             )
 
             return views
         }
 
-        private fun createActionIntent(context: Context, action: String, requestCode: Int): PendingIntent {
-            val intent = Intent(context, MusicWidgetProvider::class.java).apply {
-                this.action = action
+        private fun createMediaButtonPendingIntent(context: Context, keyCode: Int, requestCode: Int): PendingIntent {
+            val mediaReceiver = ComponentName(context, "com.ryanheise.audioservice.MediaButtonReceiver")
+            val intent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+                component = mediaReceiver
+                putExtra(Intent.EXTRA_KEY_EVENT, KeyEvent(KeyEvent.ACTION_DOWN, keyCode))
             }
             return PendingIntent.getBroadcast(
                 context,

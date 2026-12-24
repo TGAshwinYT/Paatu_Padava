@@ -86,8 +86,26 @@ class FavoritesManager {
     });
   }
 
-  /// Asynchronously delete a favorite from Supabase
+  static const String _pendingDeleteKey = 'pending_deleted_favorites';
+
+  static List<String> _getPendingDeletes() {
+    if (!Hive.isBoxOpen('settings')) return const [];
+    final raw = Hive.box('settings').get(_pendingDeleteKey);
+    return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
+  }
+
+  static Future<void> _setPendingDeletes(List<String> ids) async {
+    if (!Hive.isBoxOpen('settings')) return;
+    await Hive.box('settings').put(_pendingDeleteKey, ids);
+  }
+
+  /// Asynchronously delete a favorite from Supabase (with persistent tombstone retry)
   static void _deleteFavoriteFromCloud(String songId) {
+    final pending = _getPendingDeletes().toSet()..add(songId);
+    unawaited(_setPendingDeletes(pending.toList()).catchError((Object e) {
+      AppLogger.debug('FavoritesManager', 'Pending delete persist notice: $e');
+    }));
+
     final supaUser = SupabaseService.currentUser;
     final client = SupabaseService.client;
     if (supaUser == null || client == null) return;
@@ -99,6 +117,8 @@ class FavoritesManager {
             .delete()
             .eq('user_id', supaUser.id)
             .eq('track_id', songId);
+        final remaining = _getPendingDeletes()..remove(songId);
+        await _setPendingDeletes(remaining);
       } catch (e) {
         debugPrint('[FavoritesManager] Cloud favorite delete notice: $e');
       }
@@ -106,6 +126,7 @@ class FavoritesManager {
   }
 
   /// Bi-directional synchronization with Supabase `liked_songs`:
+  /// - Flushes pending offline deletions first.
   /// - Downloads remote favorites not present in local Hive.
   /// - Uploads local favorites created while offline to Supabase.
   static Future<void> syncWithCloud() async {
@@ -116,6 +137,25 @@ class FavoritesManager {
 
     _isSyncing = true;
     try {
+      final pendingDeletes = _getPendingDeletes();
+      if (pendingDeletes.isNotEmpty) {
+        final stillPending = <String>[];
+        for (final trackId in pendingDeletes) {
+          try {
+            await client
+                .from('liked_songs')
+                .delete()
+                .eq('user_id', supaUser.id)
+                .eq('track_id', trackId)
+                .timeout(const Duration(seconds: 5));
+          } catch (_) {
+            stillPending.add(trackId);
+          }
+        }
+        await _setPendingDeletes(stillPending);
+      }
+      final blockedIds = _getPendingDeletes().toSet();
+
       // 1. Fetch remote favorites
       final List<dynamic> remoteData = await client
           .from('liked_songs')
@@ -127,7 +167,7 @@ class FavoritesManager {
 
       for (final item in remoteData) {
         final trackId = (item['track_id'] ?? item['yt_video_id'])?.toString() ?? '';
-        if (trackId.isEmpty) continue;
+        if (trackId.isEmpty || blockedIds.contains(trackId)) continue;
         remoteTrackIds.add(trackId);
 
         if (!_box.containsKey(trackId)) {

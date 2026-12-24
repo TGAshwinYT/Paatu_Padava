@@ -106,6 +106,7 @@ class AuthManager {
   static final ValueNotifier<String?> tokenNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<AuthUser?> authNotifier = ValueNotifier<AuthUser?>(null);
   static final ValueNotifier<int> pendingGuestImportCountNotifier = ValueNotifier<int>(0);
+  static final ValueNotifier<String?> authNoticeNotifier = ValueNotifier<String?>(null);
 
   static AuthUser? get currentUser => authNotifier.value;
   static AuthUser? get user => currentUser;
@@ -162,7 +163,17 @@ class AuthManager {
       }
       final savedUser = _box.get('user_profile');
       if (savedUser is Map) {
-        authNotifier.value = AuthUser.fromJson(savedUser);
+        final parsed = AuthUser.fromJson(savedUser);
+        if (!parsed.isGuest &&
+            SupabaseService.isInitialized &&
+            SupabaseService.client?.auth.currentSession == null) {
+          authNoticeNotifier.value = 'Session expired. Please sign in again.';
+          tokenNotifier.value = null;
+          await SecureStorageService.delete(_secureTokenKey);
+          await loginAsGuest();
+        } else {
+          authNotifier.value = parsed;
+        }
       } else {
         await loginAsGuest();
       }
@@ -239,10 +250,13 @@ class AuthManager {
     final res = await SupabaseService.signIn(email: email, password: password);
     if (res?.user != null) {
       final accessToken = res?.session?.accessToken;
-      tokenNotifier.value = accessToken;
-      if (accessToken != null && accessToken.isNotEmpty) {
-        await SecureStorageService.write(_secureTokenKey, accessToken);
+      if (accessToken == null || accessToken.isEmpty) {
+        authNoticeNotifier.value = 'Please confirm your email before signing in.';
+        return false;
       }
+      authNoticeNotifier.value = null;
+      tokenNotifier.value = accessToken;
+      await SecureStorageService.write(_secureTokenKey, accessToken);
       await _loadCachedUserOrSupabase(res!.user!);
       SyncManager.syncAll();
       return true;
@@ -258,10 +272,13 @@ class AuthManager {
     );
     if (res?.user != null) {
       final accessToken = res?.session?.accessToken;
-      tokenNotifier.value = accessToken;
-      if (accessToken != null && accessToken.isNotEmpty) {
-        await SecureStorageService.write(_secureTokenKey, accessToken);
+      if (accessToken == null || accessToken.isEmpty) {
+        authNoticeNotifier.value = 'Please confirm your email before signing in.';
+        return false;
       }
+      authNoticeNotifier.value = null;
+      tokenNotifier.value = accessToken;
+      await SecureStorageService.write(_secureTokenKey, accessToken);
       await _loadCachedUserOrSupabase(res!.user!);
       SyncManager.syncAll();
       return true;
@@ -273,10 +290,13 @@ class AuthManager {
     final res = await SupabaseService.signInWithGoogle();
     if (res?.user != null) {
       final accessToken = res?.session?.accessToken;
-      tokenNotifier.value = accessToken;
-      if (accessToken != null && accessToken.isNotEmpty) {
-        await SecureStorageService.write(_secureTokenKey, accessToken);
+      if (accessToken == null || accessToken.isEmpty) {
+        authNoticeNotifier.value = 'Please confirm your email before signing in.';
+        return false;
       }
+      authNoticeNotifier.value = null;
+      tokenNotifier.value = accessToken;
+      await SecureStorageService.write(_secureTokenKey, accessToken);
       await _loadCachedUserOrSupabase(res!.user!);
       SyncManager.syncAll();
       return true;
@@ -300,7 +320,31 @@ class AuthManager {
   }
 
   static Future<void> logout() async {
+    final prevUserId = currentUser?.id;
+    if (prevUserId != null && prevUserId.isNotEmpty && prevUserId != 'guest') {
+      try {
+        await SyncManager.syncAll().timeout(const Duration(seconds: 4));
+      } catch (e) {
+        AppLogger.debug('AuthManager', 'Pre-logout sync flush notice: $e');
+      }
+    }
     await loginAsGuest();
+    if (prevUserId != null && prevUserId.isNotEmpty && prevUserId != 'guest') {
+      for (final boxName in const [
+        'favorite_songs',
+        'history_box',
+        'pending_history_box',
+        'history_sessions_box',
+      ]) {
+        try {
+          if (Hive.isBoxOpen(boxName)) {
+            await Hive.box(boxName).clear();
+          }
+        } catch (e) {
+          AppLogger.debug('AuthManager', 'Logout box clear ($boxName) notice: $e');
+        }
+      }
+    }
     await SupabaseService.signOut();
   }
 

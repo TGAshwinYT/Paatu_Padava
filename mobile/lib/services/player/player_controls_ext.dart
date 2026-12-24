@@ -17,21 +17,17 @@ extension PlayerControlsExt on PaatuAudioHandler {
         _queueHandler.currentSong != null &&
         _queueHandler.queue.isNotEmpty) {
       final resumePos = _queueHandler.takePendingRestorePosition();
-      final wasShuffled = _queueHandler.isShuffleEnabled;
-      await _queueHandler.loadQueue(
-        _queueHandler.queue,
-        initialIndex: _queueHandler.currentIndex,
-        autoPlay: true,
-        preserveUserQueue: true,
-      );
-      if (wasShuffled) {
-        await _queueHandler.setShuffleEnabled(true);
-      }
-      if (resumePos != null && resumePos > Duration.zero) {
-        await _player.seek(resumePos);
-      }
+      await _queueHandler.prepareCurrentTrackAndPlay(resumePos: resumePos);
       _broadcastState();
       return;
+    }
+    if (_player.processingState == ProcessingState.completed) {
+      if (_queueHandler.hasNext) {
+        await _queueHandler.skipToNext(isUserInitiated: true);
+        _broadcastState();
+        return;
+      }
+      await _player.seek(Duration.zero);
     }
     if (_queueHandler.crossfadeEngine.isCrossfading) {
       await _queueHandler.crossfadeEngine.resumeCrossfade();

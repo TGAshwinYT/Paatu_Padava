@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../core/app_config.dart';
+import '../../domain/models/song.dart';
 import '../../services/platform/app_logger.dart';
 import '../../services/auth/auth_manager.dart';
 import '../../services/auth/secure_storage_service.dart';
@@ -250,7 +251,14 @@ class StreamProxyClient {
                 ? (data['results'] as List)
                 : (data is List ? data : []);
             if (items.isNotEmpty) {
-              final normTarget = StreamMatchUtils.normalizeForComparison(cleanTitle);
+              final targetSong = Song(
+                id: trackId,
+                title: cleanTitle,
+                artist: '',
+                album: '',
+                duration: 0,
+                coverUrl: '',
+              );
               Map? verified;
               for (final item in items) {
                 if (item is! Map) continue;
@@ -259,14 +267,15 @@ class StreamProxyClient {
                   verified = item;
                   break;
                 }
-                final itemTitle = StreamMatchUtils.normalizeForComparison(
-                  (item['title'] ?? item['name'] ?? '').toString(),
+                final candSong = Song(
+                  id: itemId,
+                  title: (item['title'] ?? item['name'] ?? '').toString(),
+                  artist: (item['artist'] ?? '').toString(),
+                  album: '',
+                  duration: (item['duration'] as num?)?.toInt() ?? 0,
+                  coverUrl: '',
                 );
-                if (normTarget.isNotEmpty &&
-                    itemTitle.isNotEmpty &&
-                    (itemTitle == normTarget ||
-                        itemTitle.contains(normTarget) ||
-                        normTarget.contains(itemTitle))) {
+                if (StreamMatchUtils.verifyMatch(candSong, targetSong)) {
                   verified ??= item;
                 }
               }

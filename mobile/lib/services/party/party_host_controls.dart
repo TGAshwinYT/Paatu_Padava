@@ -1,5 +1,33 @@
 part of 'party_sync_coordinator.dart';
 
+/// Builds a compact windowed slice of up to [maxItems] tracks centered around
+/// [currentIndex] so queue indices stay accurate past index 30 and UDP packets
+/// stay below MTU limits.
+({List<Map<String, dynamic>> items, int adjustedIndex}) _buildWindowedCompactQueue(
+  List<Song> queue,
+  int currentIndex, {
+  String? activeSongId,
+  int maxItems = 30,
+}) {
+  if (queue.isEmpty) return (items: const [], adjustedIndex: 0);
+  final clampedIdx = currentIndex.clamp(0, queue.length - 1);
+  final start = queue.length <= maxItems
+      ? 0
+      : (clampedIdx - 5).clamp(0, queue.length - maxItems);
+  final end = (start + maxItems).clamp(0, queue.length);
+  final items = queue.sublist(start, end).map((s) {
+    final m = Map<String, dynamic>.from(s.toMap());
+    m.remove('lyrics');
+    m.remove('encryptedMediaUrl');
+    m.remove('coverUrl');
+    if (s.id != activeSongId) {
+      m.remove('streamUrl');
+    }
+    return m;
+  }).toList();
+  return (items: items, adjustedIndex: clampedIdx - start);
+}
+
 Future<void> _notifyHostPlayImpl(
   Song song, {
   int positionMs = 0,
@@ -22,22 +50,26 @@ Future<void> _notifyHostPlayImpl(
       DefaultStreamResolver.getCachedStream(song.id) ??
       audioHandler.currentSong?.streamUrl;
 
+  final queueWindow = queue != null
+      ? _buildWindowedCompactQueue(queue, currentIndex ?? 0, activeSongId: song.id)
+      : null;
+
   final preparePayload = {
     'cmdId': cmdId,
     'epoch': epoch,
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'song': song.toMap(),
     'songId': song.id,
     'streamUrl': directUrl,
     'positionMs': positionMs,
-    'currentIndex': currentIndex ?? 0,
-    'queue': queue?.take(30).map((s) => s.toMap()).toList(),
+    'currentIndex': queueWindow?.adjustedIndex ?? 0,
+    'queue': queueWindow?.items,
   };
 
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_prepare',
-    payload: preparePayload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_prepare',
+    preparePayload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_prepare', preparePayload);
 
@@ -79,7 +111,6 @@ Future<void> _notifyHostPlayImpl(
     'prepareCmdId': cmdId,
     'epoch': epoch,
     'seq': ++PartySyncCoordinator._currentHostSeq,
-    'token': PartySyncCoordinator._sessionSecret,
     'song': song.toMap(),
     'songId': song.id,
     'streamUrl': directUrl,
@@ -87,14 +118,15 @@ Future<void> _notifyHostPlayImpl(
     'referenceHostEpochMs': startAtEpochMs,
     'referencePositionMs': positionMs,
     'startAtEpochMs': startAtEpochMs,
-    'currentIndex': currentIndex ?? 0,
+    'currentIndex': queueWindow?.adjustedIndex ?? (currentIndex ?? 0),
     'isPlaying': true,
   };
 
   final playSeq = playPayload['seq'];
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_play',
-    payload: playPayload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_play',
+    playPayload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_play', playPayload);
   PartySyncCoordinator._pendingPlayResendTimer?.cancel();
@@ -138,13 +170,13 @@ Future<void> _notifyHostPauseImpl() async {
   final payload = {
     'cmdId': PartySyncCoordinator._uuid.v4(),
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'positionMs': pos,
   };
 
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_pause',
-    payload: payload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_pause',
+    payload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_pause', payload);
 }
@@ -155,13 +187,13 @@ Future<void> _notifyHostSeekImpl(Duration position) async {
   final payload = {
     'cmdId': PartySyncCoordinator._uuid.v4(),
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'positionMs': position.inMilliseconds,
   };
 
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_seek',
-    payload: payload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_seek',
+    payload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_seek', payload);
 }
@@ -184,7 +216,6 @@ Future<void> _notifyHostResumeImpl() async {
   final payload = {
     'cmdId': PartySyncCoordinator._uuid.v4(),
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'song': curSong?.toMap(),
     'songId': curSong?.id,
     'positionMs': pos,
@@ -194,14 +225,14 @@ Future<void> _notifyHostResumeImpl() async {
     'isPlaying': true,
   };
 
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_play',
-    payload: payload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_play',
+    payload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_play', {
     'cmdId': payload['cmdId'],
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'songId': curSong?.id,
     'positionMs': pos,
     'referenceHostEpochMs': startAtEpochMs,
@@ -239,7 +270,6 @@ void _broadcastCurrentStateImpl() {
   final directUrl = currentSong?.streamUrl ?? DefaultStreamResolver.getCachedStream(currentSong?.id ?? '');
   final payload = {
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'isPlaying': isPlaying,
     'songId': currentSong?.id,
     'song': currentSong?.toMap(),
@@ -252,14 +282,14 @@ void _broadcastCurrentStateImpl() {
     'lanPort': PartyLanAccelerator.defaultPort,
   };
 
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_heartbeat',
-    payload: payload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_heartbeat',
+    payload,
   );
 
   PartyLanAccelerator.sendSyncEvent('sync_heartbeat', {
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'isPlaying': isPlaying,
     'songId': currentSong?.id,
     'song': currentSong?.toMap(),
@@ -304,16 +334,16 @@ Future<void> _notifyHostLookaheadPrepareImpl(
   final payload = {
     'cmdId': cmdId,
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
     'song': song.toMap(),
     'songId': song.id,
     'streamUrl': directUrl,
     'currentIndex': currentIndex ?? 0,
   };
 
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_prepare_next',
-    payload: payload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_prepare_next',
+    payload,
   );
   PartyLanAccelerator.sendSyncEvent('sync_prepare_next', payload);
 }
@@ -323,38 +353,20 @@ void _notifyHostQueueUpdatedImpl(List<Song> queue, int currentIndex) {
   final curSong = audioHandler.currentSong;
   final isPlaying = audioHandler.playbackState.value.playing;
   final seq = ++PartySyncCoordinator._currentHostSeq;
+  final queueWindow = _buildWindowedCompactQueue(queue, currentIndex, activeSongId: curSong?.id);
 
-  final fullQueue = queue.take(30).map((s) => s.toMap()).toList();
   final payload = {
     'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
-    'queue': fullQueue,
-    'currentIndex': currentIndex,
+    'queue': queueWindow.items,
+    'currentIndex': queueWindow.adjustedIndex,
     'activeSongId': curSong?.id,
     'isPlaying': isPlaying,
   };
 
-  PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-    event: 'sync_queue',
-    payload: payload,
+  PartySyncCoordinator._sendCloudBroadcast(
+    PartySyncCoordinator._partyChannel,
+    'sync_queue',
+    payload,
   );
-
-  final compactQueue = queue.take(30).map((s) {
-    final m = Map<String, dynamic>.from(s.toMap());
-    m.remove('lyrics');
-    m.remove('encryptedMediaUrl');
-    m.remove('coverUrl');
-    if (s.id != curSong?.id) {
-      m.remove('streamUrl');
-    }
-    return m;
-  }).toList();
-  PartyLanAccelerator.sendSyncEvent('sync_queue', {
-    'seq': seq,
-    'token': PartySyncCoordinator._sessionSecret,
-    'queue': compactQueue,
-    'currentIndex': currentIndex,
-    'activeSongId': curSong?.id,
-    'isPlaying': isPlaying,
-  });
+  PartyLanAccelerator.sendSyncEvent('sync_queue', payload);
 }

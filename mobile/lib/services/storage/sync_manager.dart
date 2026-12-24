@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../domain/models/track_entity.dart';
@@ -66,24 +67,20 @@ class SyncManager {
 
       debugPrint('[SyncManager] Starting parallel library sync for user ${supaUser.id}...');
 
-      // Execute all independent sync domains concurrently via Future.wait
+      final failures = <String>[];
       await Future.wait([
-        _syncTasteAndArtists(client, supaUser).timeout(const Duration(seconds: 5)).catchError((e) {
-          debugPrint('[SyncManager] Taste/Artists sync notice: $e');
-        }),
-        _syncPlaylists(client, supaUser).timeout(const Duration(seconds: 6)).catchError((e) {
-          debugPrint('[SyncManager] Playlists sync notice: $e');
-        }),
-        FavoritesManager.syncWithCloud().timeout(const Duration(seconds: 5)).catchError((e) {
-          debugPrint('[SyncManager] Favorites sync notice: $e');
-        }),
-        HistoryManager.syncCloudHistory().timeout(const Duration(seconds: 5)).catchError((e) {
-          debugPrint('[SyncManager] History sync notice: $e');
-        }),
+        _syncTasteAndArtists(client, supaUser).timeout(const Duration(seconds: 5)).catchError((_) { failures.add('taste'); }),
+        _syncPlaylists(client, supaUser).timeout(const Duration(seconds: 6)).catchError((_) { failures.add('playlists'); }),
+        FavoritesManager.syncWithCloud().timeout(const Duration(seconds: 5)).catchError((_) { failures.add('favorites'); }),
+        HistoryManager.syncCloudHistory().timeout(const Duration(seconds: 5)).catchError((_) { failures.add('history'); }),
       ]);
-
-      syncStatusNotifier.value = SyncStatus.synced;
-      debugPrint('[SyncManager] Parallel library sync completed successfully.');
+      if (failures.isNotEmpty) {
+        syncErrorNotifier.value = 'Partial sync (${failures.join(', ')})';
+        syncStatusNotifier.value = SyncStatus.error;
+      } else {
+        syncErrorNotifier.value = null;
+        syncStatusNotifier.value = SyncStatus.synced;
+      }
     } catch (e) {
       debugPrint('[SyncManager] Sync failed: $e');
       syncErrorNotifier.value = ErrorHandler.resolve(e).userMessage;
@@ -124,6 +121,46 @@ class SyncManager {
   /// Concurrently syncs and reconciles playlists and tracks
   static Future<void> _syncPlaylists(SupabaseClient client, User supaUser) async {
     if (!AuthManager.isLoggedIn) return;
+    final pendingDeletes = _getPendingPlaylistDeletes();
+    if (pendingDeletes.isNotEmpty) {
+      final stillPending = <String>[];
+      for (final pid in pendingDeletes) {
+        try {
+          await client
+              .from('playlists')
+              .delete()
+              .eq('id', pid)
+              .eq('user_id', supaUser.id);
+        } catch (_) {
+          stillPending.add(pid);
+        }
+      }
+      await _setPendingPlaylistDeletes(stillPending);
+    }
+    final blockedPlaylistIds = _getPendingPlaylistDeletes().toSet();
+
+    final pendingTrackDeletes = _getPendingTrackDeletes();
+    if (pendingTrackDeletes.isNotEmpty) {
+      final stillPendingTracks = <String>[];
+      for (final entry in pendingTrackDeletes) {
+        final sep = entry.indexOf('::');
+        if (sep <= 0) continue;
+        final pid = entry.substring(0, sep);
+        final tid = entry.substring(sep + 2);
+        try {
+          await client
+              .from('playlist_tracks')
+              .delete()
+              .eq('playlist_id', pid)
+              .eq('track_id', tid);
+        } catch (_) {
+          stillPendingTracks.add(entry);
+        }
+      }
+      await _setPendingTrackDeletes(stillPendingTracks);
+    }
+    final blockedTrackKeys = _getPendingTrackDeletes().toSet();
+
     List<dynamic> remotePlaylists = [];
     try {
       remotePlaylists = await client
@@ -144,6 +181,7 @@ class SyncManager {
 
     for (final pl in remotePlaylists) {
       final plId = pl['id']?.toString() ?? '';
+      if (plId.isEmpty || blockedPlaylistIds.contains(plId)) continue;
       final plTitle = TrackEntity.sanitize(pl['title'], fallback: 'Untitled Playlist');
       final createdAtStr = pl['created_at']?.toString();
       final createdAtMs = createdAtStr != null
@@ -171,7 +209,9 @@ class SyncManager {
         id: plId,
         title: plTitle,
         createdAt: createdAtMs,
-        tracks: tracks,
+        tracks: tracks
+            .where((t) => !blockedTrackKeys.contains('$plId::${t.id}'))
+            .toList(),
         isCollaborative: pl['is_collaborative'] == true,
         inviteCode: pl['invite_code']?.toString(),
         ownerId: pl['user_id']?.toString(),
@@ -218,9 +258,12 @@ class SyncManager {
               : local.copyWith(ownerId: userId);
           onNeedsCloudPush?.call(normalized);
           reconciledMap[local.id] = normalized;
+        } else if (local.isCollaborative) {
+          reconciledMap[local.id] = local;
         }
       } else {
         final remotePl = reconciledMap[local.id]!;
+        final localById = {for (final t in local.tracks) t.id: t};
         final remoteTrackIds = remotePl.tracks.map((t) => t.id).toSet();
 
         final missingOnCloud = local.tracks.where((t) => !remoteTrackIds.contains(t.id)).toList();
@@ -228,7 +271,19 @@ class SyncManager {
           onTrackMissingOnCloud?.call(local.id, track);
         }
 
-        final mergedTracks = List<Song>.from(remotePl.tracks);
+        final mergedTracks = <Song>[
+          for (final rt in remotePl.tracks)
+            localById.containsKey(rt.id)
+                ? rt.copyWith(
+                    album: rt.album.isNotEmpty ? rt.album : localById[rt.id]!.album,
+                    duration: rt.duration > 0 ? rt.duration : localById[rt.id]!.duration,
+                    coverUrl: rt.coverUrl.isNotEmpty ? rt.coverUrl : localById[rt.id]!.coverUrl,
+                    streamUrl: (rt.streamUrl?.isNotEmpty ?? false) ? rt.streamUrl : localById[rt.id]!.streamUrl,
+                    language: (rt.language?.isNotEmpty ?? false) ? rt.language : localById[rt.id]!.language,
+                    addedBy: rt.addedBy ?? localById[rt.id]!.addedBy,
+                  )
+                : rt,
+        ];
         for (final t in local.tracks) {
           if (!remoteTrackIds.contains(t.id)) {
             mergedTracks.add(t);
@@ -416,13 +471,30 @@ class SyncManager {
     return true;
   }
 
-  /// Removes a song from a playlist, updating local Hive and Supabase
+  static const String _pendingTrackDeletesKey = 'pending_deleted_playlist_tracks';
+
+  static List<String> _getPendingTrackDeletes() {
+    if (!Hive.isBoxOpen('settings')) return const [];
+    final raw = Hive.box('settings').get(_pendingTrackDeletesKey);
+    return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
+  }
+
+  static Future<void> _setPendingTrackDeletes(List<String> keys) async {
+    if (!Hive.isBoxOpen('settings')) return;
+    await Hive.box('settings').put(_pendingTrackDeletesKey, keys);
+  }
+
+  /// Removes a song from a playlist, updating local Hive and Supabase with tombstone retry
   static Future<void> removeSongFromPlaylist(String playlistId, String songId) async {
     final pl = PlaylistManager.getPlaylist(playlistId);
     if (pl == null) return;
 
     pl.tracks.removeWhere((t) => t.id == songId);
     await PlaylistManager.savePlaylistDirectly(pl);
+
+    final key = '$playlistId::$songId';
+    final pending = _getPendingTrackDeletes().toSet()..add(key);
+    await _setPendingTrackDeletes(pending.toList());
 
     final supaUser = SupabaseService.currentUser;
     final client = SupabaseService.client;
@@ -433,6 +505,8 @@ class SyncManager {
             .delete()
             .eq('playlist_id', playlistId)
             .eq('track_id', songId);
+        final remaining = _getPendingTrackDeletes()..remove(key);
+        await _setPendingTrackDeletes(remaining);
       } catch (e) {
         debugPrint('[SyncManager] Remote track delete notice: $e');
       }
@@ -462,9 +536,24 @@ class SyncManager {
     }
   }
 
-  /// Deletes a playlist with user-scoped defense in depth and cascading cloud deletion
+  static const String _pendingPlaylistDeletesKey = 'pending_deleted_playlists';
+
+  static List<String> _getPendingPlaylistDeletes() {
+    if (!Hive.isBoxOpen('settings')) return const [];
+    final raw = Hive.box('settings').get(_pendingPlaylistDeletesKey);
+    return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
+  }
+
+  static Future<void> _setPendingPlaylistDeletes(List<String> ids) async {
+    if (!Hive.isBoxOpen('settings')) return;
+    await Hive.box('settings').put(_pendingPlaylistDeletesKey, ids);
+  }
+
+  /// Deletes a playlist with user-scoped defense in depth and persistent tombstone retry
   static Future<void> deletePlaylist(String playlistId) async {
     await PlaylistManager.deletePlaylistDirectly(playlistId);
+    final pending = _getPendingPlaylistDeletes().toSet()..add(playlistId);
+    await _setPendingPlaylistDeletes(pending.toList());
 
     final supaUser = SupabaseService.currentUser;
     final client = SupabaseService.client;
@@ -475,6 +564,8 @@ class SyncManager {
             .delete()
             .eq('id', playlistId)
             .eq('user_id', supaUser.id);
+        final remaining = _getPendingPlaylistDeletes()..remove(playlistId);
+        await _setPendingPlaylistDeletes(remaining);
       } catch (e) {
         debugPrint('[SyncManager] Remote delete notice: $e');
       }
@@ -495,7 +586,7 @@ class SyncManager {
             'user_id': userId,
             'title': pl.title,
             'cover_url': pl.coverUrl,
-          }, onConflict: 'user_id, title')
+          }, onConflict: 'id')
           .select('id')
           .single();
       final targetPlaylistId = upserted['id']?.toString() ?? pl.id;

@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../logic/party_sync_engine.dart';
+import '../../logic/audio_queue_handler.dart';
 import '../../logic/stream_resolver.dart';
 import '../../domain/models/song.dart';
 import '../../platform/sync_platform.dart';
@@ -137,6 +138,7 @@ class PartySyncCoordinator {
   static final Set<String> _processedCmdIds = {};
   static final Set<String> _ackedPeersForCmd = {};
   static Completer<void>? _peerReadyCompleter;
+  static Completer<bool>? _hostAckCompleter;
   static String? _pendingPrepareCmdId;
   static String? get pendingPrepareCmdId => _pendingPrepareCmdId;
   static List<String> _localIps = [];
@@ -187,9 +189,69 @@ class PartySyncCoordinator {
     return sha256.convert(utf8.encode(normalized)).toString();
   }
 
+  static Map<String, dynamic> _signCloudPayload(Map<String, dynamic> payload) {
+    final clean = Map<String, dynamic>.from(payload)..remove('token');
+    if (_sessionSecret.isEmpty) return clean;
+    final ts = (clean['sigTs'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
+    clean['sigTs'] = ts;
+    final unsigned = Map<String, dynamic>.from(clean)..remove('sig');
+    clean['sig'] = PartyLanAccelerator.computePacketSignature(
+      partyCode ?? '',
+      'msg',
+      ts,
+      unsigned,
+      _sessionSecret,
+    );
+    return clean;
+  }
+
+  static void _sendCloudBroadcast(
+    RealtimeChannel? channel,
+    String event,
+    Map<String, dynamic> payload,
+  ) {
+    if (channel == null) return;
+    channel.sendBroadcastMessage(
+      event: event,
+      payload: _signCloudPayload(payload),
+    );
+  }
+
+  static void _notifyHostAckReceived() {
+    if (_hostAckCompleter != null && !_hostAckCompleter!.isCompleted) {
+      _hostAckCompleter!.complete(true);
+    }
+  }
+
+  static void _clearPreloadedQueueSources() {
+    if (!isAudioHandlerInitialized) return;
+    unawaited(audioHandler.queueHandler.clearPreloadedNextSources().catchError((Object e) {
+      AppLogger.debug('PartySyncCoordinator', 'Could not clear preloaded sources: $e');
+    }));
+  }
+
   static bool _isValidSessionPayload(Map<String, dynamic> payload) {
     if (_sessionSecret.isEmpty) return false;
-    return PartyLanAccelerator.constantTimeEquals(payload['token']?.toString(), _sessionSecret);
+    final sig = payload['sig']?.toString();
+    final ts = (payload['sigTs'] as num?)?.toInt();
+    if (sig == null || sig.isEmpty || ts == null) return false;
+    final now = DateTime.now().millisecondsSinceEpoch;
+    if ((now - ts).abs() > 300000) return false;
+    final unsigned = Map<String, dynamic>.from(payload)
+      ..remove('sig')
+      ..remove('token');
+    final expectedSig = PartyLanAccelerator.computePacketSignature(
+      partyCode ?? '',
+      'msg',
+      ts,
+      unsigned,
+      _sessionSecret,
+    );
+    final valid = PartyLanAccelerator.constantTimeEquals(sig, expectedSig);
+    if (valid && role == PartyRole.joiner) {
+      _notifyHostAckReceived();
+    }
+    return valid;
   }
 
   /// Host: Starts a new Party playback session
@@ -284,11 +346,10 @@ class PartySyncCoordinator {
 
     final payload = {
       'cmdId': _uuid.v4(),
-      'token': _sessionSecret,
       'song': song.toMap(),
       'requestedBy': localDeviceName,
     };
-    _partyChannel?.sendBroadcastMessage(event: 'sync_queue_add', payload: payload);
+    _sendCloudBroadcast(_partyChannel, 'sync_queue_add', payload);
     PartyLanAccelerator.sendDirect('sync_queue_add', payload);
     return true;
   }

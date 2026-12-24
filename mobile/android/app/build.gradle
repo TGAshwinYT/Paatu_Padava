@@ -88,11 +88,18 @@ android {
 
     buildTypes {
         release {
-            signingConfig (hasReleaseKey ? signingConfigs.release : signingConfigs.debug)
+            signingConfig signingConfigs.release
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { graph ->
+    def runningRelease = graph.allTasks.any { it.name.toLowerCase().contains('release') }
+    if (runningRelease && !hasReleaseKey) {
+        throw new GradleException("Release signing key not configured. Provide key.properties or KEYSTORE_PATH/STORE_PASSWORD/KEY_ALIAS/KEY_PASSWORD.")
     }
 }
 

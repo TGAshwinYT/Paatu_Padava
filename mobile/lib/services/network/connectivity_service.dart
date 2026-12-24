@@ -68,6 +68,15 @@ class ConnectivityService {
               name.contains('eth')) {
             return 'wifi';
           }
+          // On iOS/macOS, Wi-Fi and wired Ethernet use en0/en* (cellular uses pdp_ip*).
+          if (!kIsWeb &&
+              (Platform.isIOS || Platform.isMacOS) &&
+              name.startsWith('en') &&
+              !name.contains('utun') &&
+              !name.contains('awdl') &&
+              !name.contains('llw')) {
+            return 'wifi';
+          }
           if (name.contains('rmnet') ||
               name.contains('ccmni') ||
               name.contains('pdp') ||
@@ -200,7 +209,6 @@ class ConnectivityService {
         str.contains('broken pipe') ||
         str.contains('no route to host') ||
         str.contains('network error') ||
-        str.contains('403 forbidden') ||
         str.contains('timed out') ||
         str.contains('handshakeexception');
   }

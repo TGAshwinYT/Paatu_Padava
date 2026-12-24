@@ -27,7 +27,7 @@ extension QueueLoaderExt on AudioQueueHandler {
       _ => LoopMode.off,
     };
     try {
-      player.setLoopMode(loopMode);
+      player.setLoopMode(loopMode == LoopMode.one ? LoopMode.one : LoopMode.off);
     } catch (e) {
       AppLogger.debug('QueueLoaderExt', 'setLoopMode($loopMode) failed during restore: $e');
     }
@@ -88,6 +88,7 @@ extension QueueLoaderExt on AudioQueueHandler {
 
       if (token != _sessionToken) return;
 
+      final wasShuffled = _isShuffleEnabled;
       _contextQueue.clear();
       _contextQueue.addAll(orderedTracks);
       _contextShuffleIndices.clear();
@@ -106,6 +107,17 @@ extension QueueLoaderExt on AudioQueueHandler {
 
       _contextIndex = safeInitialIndex;
       _currentTrack = orderedTracks[safeInitialIndex];
+      if (wasShuffled && orderedTracks.length > 1) {
+        _isShuffleEnabled = true;
+        final indices = List<int>.generate(orderedTracks.length, (i) => i)
+          ..remove(safeInitialIndex)
+          ..shuffle();
+        _contextShuffleIndices
+          ..clear()
+          ..add(safeInitialIndex)
+          ..addAll(indices);
+        _contextIndex = 0;
+      }
       _lastCompletedSeedSong = _currentTrack?.toSong();
       _currentTrackIsFromUserQueue = false;
 
@@ -317,6 +329,38 @@ extension QueueLoaderExt on AudioQueueHandler {
         _isLoading = false;
         isPartyDrivenLoad = false;
       }
+    }
+  }
+
+  /// Prepares and plays the existing [_currentTrack] from an idle player without
+  /// clearing playback history, user queue, or shuffle state.
+  Future<void> prepareCurrentTrackAndPlay({Duration? resumePos}) async {
+    final active = _currentTrack;
+    if (active == null) return;
+    await _playTrackEntity(active);
+    if (resumePos != null && resumePos > Duration.zero) {
+      await player.seek(resumePos);
+    }
+  }
+
+  void restoreTrackFromFailure(TrackEntity prev) {
+    _currentTrack = prev;
+    _currentTrackIsFromUserQueue = prev.isUserEnqueued;
+    if (!prev.isUserEnqueued) {
+      final ctxIdx = _contextQueue.indexWhere((t) => t.id == prev.id);
+      if (ctxIdx != -1) {
+        _contextIndex = _isShuffleEnabled ? (_contextShuffleIndices.indexOf(ctxIdx).clamp(0, _contextShuffleIndices.length)) : ctxIdx;
+      }
+    }
+    _syncState();
+    onSongChanged?.call(prev.toSong());
+  }
+
+  /// Removes any preloaded next-track sources beyond the active item (e.g. when entering Party Mode).
+  Future<void> clearPreloadedNextSources() async {
+    _crossfadeEngine.reset();
+    if (_playlistSource.length > 1) {
+      await _playlistSource.removeRange(1, _playlistSource.length);
     }
   }
 }

@@ -20,10 +20,6 @@ class SecureStorageService {
       return await _storage.read(key: key);
     } on MissingPluginException {
       return _fallbackStore[key];
-    } on PlatformException {
-      return _fallbackStore[key];
-    } catch (_) {
-      return _fallbackStore[key];
     }
   }
 
@@ -31,10 +27,6 @@ class SecureStorageService {
     try {
       await _storage.write(key: key, value: value);
     } on MissingPluginException {
-      _fallbackStore[key] = value;
-    } on PlatformException {
-      _fallbackStore[key] = value;
-    } catch (_) {
       _fallbackStore[key] = value;
     }
   }

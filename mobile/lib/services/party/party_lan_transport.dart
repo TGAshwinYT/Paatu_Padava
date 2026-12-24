@@ -106,7 +106,10 @@ bool _verifyIncomingPacketImpl(
   if (ts == null || sig == null || sig.isEmpty) return false;
 
   final now = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
-  if ((now - ts).abs() > PartyLanAccelerator.maxClockSkewMs) return false;
+  final isClockSyncPacket = event == 'ping' || event == 'pong';
+  if (!isClockSyncPacket && (now - ts).abs() > PartyLanAccelerator.maxClockSkewMs) {
+    return false;
+  }
 
   final payloadMap = Map<String, dynamic>.from(json['payload'] as Map);
   final expectedSig = _computePacketSignatureImpl(code, event, ts, payloadMap, expectedRoomToken);

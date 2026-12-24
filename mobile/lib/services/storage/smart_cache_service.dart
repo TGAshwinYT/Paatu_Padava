@@ -20,7 +20,10 @@ class SmartCacheService {
   SmartCacheService._();
   static final SmartCacheService instance = SmartCacheService._();
 
-  static const int maxCacheBytes = 150 * 1024 * 1024; // 150 MB smart cache cap (~30 tracks)
+  static int get maxCacheBytes {
+    final configuredBytes = SettingsManager.maxCacheSizeMb * 1024 * 1024;
+    return (configuredBytes ~/ 2).clamp(50 * 1024 * 1024, 1024 * 1024 * 1024);
+  }
   static const int minValidAudioSizeBytes = 100 * 1024; // 100 KB sanity minimum
 
   static const String _purgeFlagKey = 'smart_cache_v3_verified_purged';
@@ -41,7 +44,7 @@ class SmartCacheService {
     final file = File(savePath);
     final sink = file.openWrite();
     try {
-      await response.pipe(sink);
+      await response.pipe(sink).timeout(const Duration(seconds: 25));
     } finally {
       await sink.close();
     }

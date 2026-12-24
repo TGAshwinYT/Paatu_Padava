@@ -166,6 +166,7 @@ class AudioQueueHandler {
       androidApplyAudioAttributes: false,
       isStandby: true,
     ),
+    allowDualCrossfade: () => !(isAudioHandlerInitialized && audioHandler.isKaraokeActive),
   );
   CrossfadeEngine get crossfadeEngine => _crossfadeEngine;
   bool _hasRetriedCurrentTrack = false;
@@ -173,6 +174,7 @@ class AudioQueueHandler {
   Timer? _bufferStallTimer;
   Timer? _volumeWatchdogTimer;
   bool _hasEnforcedInitialVolume = false;
+  bool isDuckingOrFadingVolume = false;
   Duration? _pendingRestorePosition;
 
   void restorePausedSession(
@@ -205,6 +207,11 @@ class AudioQueueHandler {
     } catch (e) {
       AppLogger.debug('AudioQueueHandler', 'persistCurrentSession position read failed: $e');
     }
+    if (posMs == 0 &&
+        _pendingRestorePosition != null &&
+        _pendingRestorePosition!.inMilliseconds > 0) {
+      posMs = _pendingRestorePosition!.inMilliseconds;
+    }
     final repeatStr = switch (_effectiveLoopMode) {
       LoopMode.one => 'one',
       LoopMode.all => 'all',
@@ -228,6 +235,8 @@ class AudioQueueHandler {
     _hasTriggered25PctRecs = false;
     _hasAttemptedStandbyPreload = false;
     _hasSentPartyLookahead = false;
+    _wasStalledByNetwork = false;
+    _networkStallOffset = Duration.zero;
   }
   bool _wasStalledByNetwork = false;
   Duration _networkStallOffset = Duration.zero;
@@ -323,6 +332,8 @@ class AudioQueueHandler {
   int get currentIndex {
     final merged = _buildMergedQueue();
     if (_currentTrack == null || merged.isEmpty) return -1;
+    final exactRef = merged.indexWhere((t) => identical(t, _currentTrack));
+    if (exactRef != -1) return exactRef;
     final idx = merged.indexWhere((t) => t.id == _currentTrack!.id);
     return idx != -1 ? idx : 0;
   }

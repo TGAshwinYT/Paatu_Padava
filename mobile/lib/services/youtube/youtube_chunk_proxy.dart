@@ -20,7 +20,7 @@ class YouTubeChunkProxy {
 
   static const int chunkSizeBytes = 512 * 1024;
   static const int largeChunkSizeBytes = 1024 * 1024;
-  static const int _maxEntries = 32;
+  static const int _maxEntries = 64;
   static const int _maxProbePrefixes = 8;
   static const Duration _headerTimeout = Duration(seconds: 10);
   static const Duration _bodyIdleTimeout = Duration(seconds: 15);
@@ -161,12 +161,13 @@ class YouTubeChunkProxy {
       return;
     }
 
-    final entry = _entries[segments[1]];
+    final entry = _entries.remove(segments[1]);
     if (entry == null) {
       request.response.statusCode = HttpStatus.notFound;
       await request.response.close();
       return;
     }
+    _entries[segments[1]] = entry;
     if (entry.failedForbidden) {
       request.response.statusCode = HttpStatus.forbidden;
       request.response.headers.set(HttpHeaders.contentLengthHeader, 0);

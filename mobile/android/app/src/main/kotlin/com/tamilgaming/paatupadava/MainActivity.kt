@@ -139,7 +139,22 @@ class MainActivity: AudioServiceActivity() {
                         dataSyncWakeLock?.acquire(30 * 60 * 1000L) // 30 min safety timeout
                     } catch (_: Exception) {}
 
-                    updateSyncNotification(title, message, progress, max)
+                    try {
+                        val svcIntent = Intent(this, DataSyncService::class.java).apply {
+                            action = DataSyncService.ACTION_START
+                            putExtra(DataSyncService.EXTRA_TITLE, title)
+                            putExtra(DataSyncService.EXTRA_MESSAGE, message)
+                            putExtra(DataSyncService.EXTRA_PROGRESS, progress)
+                            putExtra(DataSyncService.EXTRA_MAX, max)
+                        }
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            startForegroundService(svcIntent)
+                        } else {
+                            startService(svcIntent)
+                        }
+                    } catch (_: Exception) {
+                        updateSyncNotification(title, message, progress, max)
+                    }
                     result.success(true)
                 }
                 "updateDataSyncProgress" -> {
@@ -147,11 +162,28 @@ class MainActivity: AudioServiceActivity() {
                     val message = call.argument<String>("message") ?: "Processing..."
                     val max = call.argument<Int>("max") ?: 0
                     val progress = call.argument<Int>("progress") ?: 0
-                    updateSyncNotification(title, message, progress, max)
+                    try {
+                        val svcIntent = Intent(this, DataSyncService::class.java).apply {
+                            action = DataSyncService.ACTION_UPDATE
+                            putExtra(DataSyncService.EXTRA_TITLE, title)
+                            putExtra(DataSyncService.EXTRA_MESSAGE, message)
+                            putExtra(DataSyncService.EXTRA_PROGRESS, progress)
+                            putExtra(DataSyncService.EXTRA_MAX, max)
+                        }
+                        startService(svcIntent)
+                    } catch (_: Exception) {
+                        updateSyncNotification(title, message, progress, max)
+                    }
                     result.success(true)
                 }
                 "stopDataSync" -> {
                     isDataSyncActive = false
+                    try {
+                        val svcIntent = Intent(this, DataSyncService::class.java).apply {
+                            action = DataSyncService.ACTION_STOP
+                        }
+                        startService(svcIntent)
+                    } catch (_: Exception) {}
                     val notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
                     notificationManager?.cancel(SYNC_NOTIFICATION_ID)
                     try {
@@ -227,7 +259,18 @@ class MainActivity: AudioServiceActivity() {
                     val title = call.argument<String>("title")
                     val artist = call.argument<String>("artist")
                     val isPlaying = call.argument<Boolean>("isPlaying") ?: false
-                    val coverBytes = call.argument<ByteArray>("coverBytes")
+                    var coverBytes = call.argument<ByteArray>("coverBytes")
+                    if (coverBytes == null) {
+                        val coverUrl = call.argument<String>("coverUrl")
+                        if (!coverUrl.isNullOrEmpty() && !coverUrl.startsWith("http")) {
+                            try {
+                                val f = java.io.File(coverUrl.removePrefix("file://"))
+                                if (f.exists() && f.length() in 1..524288) {
+                                    coverBytes = f.readBytes()
+                                }
+                            } catch (_: Exception) {}
+                        }
+                    }
                     MusicWidgetProvider.updateAllWidgets(applicationContext, title, artist, isPlaying, coverBytes)
                     result.success(true)
                 }

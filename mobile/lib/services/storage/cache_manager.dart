@@ -323,17 +323,19 @@ class CacheManager {
     try {
       final tempDir = await getTemporaryDirectory();
       if (tempDir.existsSync()) {
+        const knownDirs = {'smart_audio_cache', 'cover_cache', 'audio_cache', 'image_cache'};
         final entities = tempDir.listSync(recursive: false);
         for (final entity in entities) {
           try {
-            if (entity is File) {
-              entity.deleteSync();
-            } else if (entity is Directory) {
+            final name = entity.path.split(Platform.pathSeparator).last;
+            if (entity is Directory && knownDirs.contains(name)) {
               entity.deleteSync(recursive: true);
+            } else if (entity is File && (name.endsWith('.tmp') || name.endsWith('.cache'))) {
+              entity.deleteSync();
             }
           } catch (e) {
-      AppLogger.debug('CacheManager', 'Handled exception: $e');
-    }
+            AppLogger.debug('CacheManager', 'Handled exception: $e');
+          }
         }
       }
     } catch (e) {

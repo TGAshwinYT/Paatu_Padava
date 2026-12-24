@@ -113,13 +113,15 @@ class DownloadManager {
     String url,
     String savePath, {
     Map<String, String>? headers,
+    String? stableResumeKey,
     DownloadCancelToken? cancelToken,
     void Function(int received, int total)? onReceiveProgress,
   }) async {
     final uri = Uri.parse(url);
     final file = File(savePath);
     final metaFile = File('$savePath.url');
-    final resumeKey = '${uri.host}${uri.path}:${uri.queryParameters['itag'] ?? ''}:${uri.queryParameters['clen'] ?? ''}';
+    final resumeKey = stableResumeKey ??
+        '${uri.host}${uri.path}:${uri.queryParameters['itag'] ?? ''}:${uri.queryParameters['clen'] ?? ''}';
     var existingBytes = file.existsSync() ? file.lengthSync() : 0;
     if (existingBytes > 0) {
       final savedKey = metaFile.existsSync() ? metaFile.readAsStringSync().trim() : '';
@@ -130,21 +132,31 @@ class DownloadManager {
     }
     metaFile.writeAsStringSync(resumeKey);
 
-    final request = await _httpClient.getUrl(uri);
-    headers?.forEach((k, v) => request.headers.set(k, v));
-
-    // HTTP Range resumption: resume from partial byte offset if available
-    if (existingBytes > 0) {
-      request.headers.set('Range', 'bytes=$existingBytes-');
+    Future<HttpClientResponse> openResponse(int offset) async {
+      final request = await _httpClient.getUrl(uri);
+      headers?.forEach((k, v) => request.headers.set(k, v));
+      if (offset > 0) {
+        request.headers.set('Range', 'bytes=$offset-');
+      }
+      if (cancelToken?.isCancelled == true) {
+        request.abort();
+      }
+      return request.close();
     }
 
-    if (cancelToken?.isCancelled == true) {
-      request.abort();
-      return;
+    if (cancelToken?.isCancelled == true) return;
+    var response = await openResponse(existingBytes);
+    if (response.statusCode == 416 && existingBytes > 0) {
+      try {
+        await response.drain<void>();
+      } catch (e) {
+        AppLogger.debug('DownloadManager', '416 drain notice: $e');
+      }
+      if (file.existsSync()) file.deleteSync();
+      existingBytes = 0;
+      response = await openResponse(0);
     }
-
-    final response = await request.close();
-    if (response.statusCode >= 400 && response.statusCode != 416) {
+    if (response.statusCode != 200 && response.statusCode != 206) {
       throw HttpException('Download failed with status ${response.statusCode}', uri: uri);
     }
 
@@ -161,7 +173,6 @@ class DownloadManager {
     try {
       await for (final chunk in response) {
         if (cancelToken?.isCancelled == true) {
-          request.abort();
           break;
         }
         sink.add(chunk);
@@ -170,7 +181,7 @@ class DownloadManager {
           onReceiveProgress(received, total);
         }
       }
-      if (cancelToken?.isCancelled != true) {
+      if (cancelToken?.isCancelled != true && (total <= 0 || received >= total)) {
         downloadCompleted = true;
       }
     } finally {
@@ -511,7 +522,18 @@ class DownloadManager {
       }
 
       final safeName = song.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-      final filePath = '${audioDir.path}/$safeName.mp3';
+      final lowerAudioUrl = audioUrl.toLowerCase();
+      final audioExt = (lowerAudioUrl.contains('.mp4') ||
+              lowerAudioUrl.contains('.m4a') ||
+              lowerAudioUrl.contains('mime=audio%2fmp4') ||
+              lowerAudioUrl.contains('mime=audio/mp4'))
+          ? 'm4a'
+          : (lowerAudioUrl.contains('.webm') ||
+                  lowerAudioUrl.contains('mime=audio%2fwebm') ||
+                  lowerAudioUrl.contains('mime=audio/webm'))
+              ? 'webm'
+              : 'mp3';
+      final filePath = '${audioDir.path}/$safeName.$audioExt';
       final tempFilePath = '$filePath.download';
 
       // 2b. High-Res Artwork Pre-Resolution
@@ -577,6 +599,8 @@ class DownloadManager {
           downloadUrl,
           tempFilePath,
           headers: ytDownloadHeaders,
+          stableResumeKey:
+              'song:${song.id}:${Uri.tryParse(audioUrl)?.queryParameters['itag'] ?? ''}:${Uri.tryParse(audioUrl)?.queryParameters['clen'] ?? ''}',
           cancelToken: cancelToken,
           onReceiveProgress: (received, total) {
             if (total > 0) expectedTotalBytes = total;
@@ -716,7 +740,7 @@ class DownloadManager {
     if (Hive.isBoxOpen(boxName)) {
       final data = _box.get(songId);
       if (data != null && data is Map) {
-        final path = data['localFilePath']?.toString();
+        final path = getLocalFilePath(songId) ?? data['localFilePath']?.toString();
         if (path != null) {
           final file = File(path);
           if (file.existsSync()) {
@@ -796,7 +820,7 @@ class DownloadManager {
     if (!Hive.isBoxOpen(boxName)) return 0;
     final data = _box.get(songId);
     if (data != null && data is Map) {
-      final path = data['localFilePath']?.toString();
+      final path = getLocalFilePath(songId) ?? data['localFilePath']?.toString();
       if (path != null) {
         final file = File(path);
         if (file.existsSync()) {

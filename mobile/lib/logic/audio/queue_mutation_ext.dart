@@ -84,7 +84,7 @@ extension QueueMutationExt on AudioQueueHandler {
       final userOffset = (index - (curIdx + 1)).clamp(0, _userQueue.length);
       _userQueue.insert(userOffset, entity);
     } else {
-      final safeIdx = index.clamp(0, _contextQueue.length);
+      final safeIdx = _combinedToContextIndex(index);
       _contextQueue.insert(safeIdx, entity);
       if (_isShuffleEnabled) {
         for (int i = 0; i < _contextShuffleIndices.length; i++) {
@@ -102,6 +102,12 @@ extension QueueMutationExt on AudioQueueHandler {
     _invalidateUpcomingPlaylistSource();
     preloadUpcomingTracks();
     onQueueProgress?.call(currentIndex, queue.length);
+  }
+
+  int _combinedToContextIndex(int combinedIndex) {
+    final curIdx = currentIndex;
+    final ctxOffset = (combinedIndex > curIdx) ? (combinedIndex - _userQueue.length) : combinedIndex;
+    return ctxOffset.clamp(0, _contextQueue.length);
   }
 
   Future<void> _setShuffleEnabledImpl(bool enable) async {
@@ -172,8 +178,13 @@ extension QueueMutationExt on AudioQueueHandler {
     AppLogger.log('AudioQueueHandler', 'removeAt index $index: "${target.title}" (isCurrent=$isRemovingCurrent)');
 
     if (target.isUserEnqueued) {
-      _userQueue.removeWhere((t) => t.id == target.id);
-    } else {
+      final userOffset = index - (currentIndex + 1);
+      if (userOffset >= 0 && userOffset < _userQueue.length) {
+        _userQueue.removeAt(userOffset);
+      } else {
+        _userQueue.removeWhere((t) => t.id == target.id);
+      }
+    } else if (!isRemovingCurrent) {
       final ctxIdx = _contextQueue.indexWhere((t) => t.id == target.id);
       if (ctxIdx != -1) {
         _contextQueue.removeAt(ctxIdx);
@@ -192,6 +203,22 @@ extension QueueMutationExt on AudioQueueHandler {
           }
         } else if (ctxIdx < _contextIndex) {
           _contextIndex--;
+        }
+      }
+    } else if (!_currentTrackIsFromUserQueue) {
+      final ctxIdx = _contextQueue.indexWhere((t) => t.id == target.id);
+      if (ctxIdx != -1) {
+        _contextQueue.removeAt(ctxIdx);
+        if (_isShuffleEnabled) {
+          final posInShuffle = _contextShuffleIndices.indexOf(ctxIdx);
+          if (posInShuffle != -1) {
+            _contextShuffleIndices.removeAt(posInShuffle);
+          }
+          for (int i = 0; i < _contextShuffleIndices.length; i++) {
+            if (_contextShuffleIndices[i] > ctxIdx) {
+              _contextShuffleIndices[i]--;
+            }
+          }
         }
       }
     }
@@ -247,7 +274,6 @@ extension QueueMutationExt on AudioQueueHandler {
         }
       } else {
         final curIdx = currentIndex;
-        final baseOffset = curIdx + 1 + _userQueue.length;
         if (_isShuffleEnabled && _contextShuffleIndices.isNotEmpty) {
           final oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
           final oldShufflePos = _contextShuffleIndices.indexOf(oldCtxIdx);
@@ -269,10 +295,7 @@ extension QueueMutationExt on AudioQueueHandler {
           final oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
           if (oldCtxIdx != -1) {
             final removed = _contextQueue.removeAt(oldCtxIdx);
-            final targetCtxOffset = (newIndex >= baseOffset)
-                ? (newIndex - _userQueue.length)
-                : newIndex;
-            final safeNewCtxIdx = targetCtxOffset.clamp(0, _contextQueue.length);
+            final safeNewCtxIdx = _combinedToContextIndex(newIndex);
             _contextQueue.insert(safeNewCtxIdx, removed);
 
             if (oldCtxIdx == _contextIndex) {

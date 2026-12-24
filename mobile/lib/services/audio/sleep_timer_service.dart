@@ -154,7 +154,7 @@ class SleepTimerService extends ChangeNotifier {
 
   /// Extends active timer duration (e.g. +5 minutes)
   void addTime(Duration extra) {
-    if (!_isActive) {
+    if (!_isActive || _targetEndTime == null) {
       setTimer(extra);
       return;
     }

@@ -4,11 +4,12 @@ Future<String?> _startPartyImpl({String? pin}) async {
   final client = SupabaseService.client;
   await PartySyncCoordinator.leaveParty();
   await SyncPlatform.acquireWifiLocks();
+  PartySyncCoordinator._clearPreloadedQueueSources();
 
   final code = PartySyncCoordinator.generatePartyCode();
   final effectivePin = (pin != null && pin.trim().isNotEmpty)
       ? pin.trim()
-      : (1000 + PartySyncCoordinator._random.nextInt(9000)).toString();
+      : (100000 + PartySyncCoordinator._random.nextInt(900000)).toString();
   PartySyncCoordinator._sessionSecret = PartySyncCoordinator.deriveRoomToken(code, effectivePin);
   PartySyncCoordinator._currentHostSeq = 0;
   PartySyncCoordinator._lastProcessedSeq = 0;
@@ -35,152 +36,125 @@ Future<String?> _startPartyImpl({String? pin}) async {
 
   if (client != null) {
     PartySyncCoordinator.syncStatusDescription.value = 'Hosting Party ($code)';
-    final channel = client.channel('party:$code');
+    void subscribeHostChannel() {
+      if (PartySyncCoordinator.role != PartyRole.host) return;
+      final prev = PartySyncCoordinator._partyChannel;
+      if (prev != null) {
+        try {
+          client.removeChannel(prev);
+        } catch (_) {}
+      }
+      final channel = client.channel('party:$code');
 
-    channel.onBroadcast(
-      event: 'ntp_ping',
-      callback: (payload) {
-        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
-        final t1 = DateTime.now().millisecondsSinceEpoch;
-        final t0 = (payload['t0'] as num?)?.toInt();
-        final senderId = payload['senderId']?.toString();
-        final isRolling = payload['isRolling'] == true;
-        if (t0 != null && senderId != null) {
-          final t2 = DateTime.now().millisecondsSinceEpoch;
-          channel.sendBroadcastMessage(
-            event: 'ntp_pong',
-            payload: {
+      channel.onBroadcast(
+        event: 'ntp_ping',
+        callback: (payload) {
+          if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+          final t1 = DateTime.now().millisecondsSinceEpoch;
+          final t0 = (payload['t0'] as num?)?.toInt();
+          final senderId = payload['senderId']?.toString();
+          final isRolling = payload['isRolling'] == true;
+          if (t0 != null && senderId != null) {
+            PartySyncCoordinator._sendCloudBroadcast(channel, 'ntp_pong', {
               't0': t0,
               't1': t1,
-              't2': t2,
+              't2': DateTime.now().millisecondsSinceEpoch,
               'recipientId': senderId,
               'isRolling': isRolling,
-              'token': PartySyncCoordinator._sessionSecret,
-            },
-          );
-        }
-      },
-    );
+            });
+          }
+        },
+      );
 
-    channel.onBroadcast(
-      event: 'peer_join',
-      callback: (payload) {
-        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
-        final peerId = payload['peerId']?.toString();
-        final devName = payload['deviceName']?.toString() ?? 'Guest Phone';
-        final peerLanIps = (payload['lanIps'] as List<dynamic>?)?.map((e) => e.toString()).toList();
-        final peerPort = (payload['lanPort'] as num?)?.toInt() ?? PartyLanAccelerator.defaultPort;
-        if (peerId != null) {
-          PartySyncCoordinator._knownPeers[peerId] = PeerDeviceInfo(
-            id: peerId,
-            deviceName: devName,
-            role: 'Speaker',
-            rttMs: 0,
-            lastSeen: DateTime.now(),
-          );
-          PartySyncCoordinator.connectedPeersNotifier.value =
-              PartySyncCoordinator._knownPeers.values.toList();
-          PartySyncCoordinator.peerCountNotifier.value =
-              PartySyncCoordinator._knownPeers.length;
+      channel.onBroadcast(
+        event: 'peer_join',
+        callback: (payload) {
+          if (PartySyncCoordinator._isValidSessionPayload(payload)) _registerHostPeer(payload, isJoin: true);
+        },
+      );
+      channel.onBroadcast(
+        event: 'peer_presence',
+        callback: (payload) {
+          if (PartySyncCoordinator._isValidSessionPayload(payload)) _registerHostPeer(payload, isJoin: false);
+        },
+      );
+      channel.onBroadcast(
+        event: 'peer_leave',
+        callback: (payload) {
+          if (PartySyncCoordinator._isValidSessionPayload(payload)) _removeHostPeer(payload);
+        },
+      );
+      channel.onBroadcast(
+        event: 'request_state',
+        callback: (payload) {
+          if (PartySyncCoordinator._isValidSessionPayload(payload)) PartySyncCoordinator._broadcastCurrentState();
+        },
+      );
+      channel.onBroadcast(
+        event: 'peer_ready',
+        callback: (payload) {
+          if (PartySyncCoordinator._isValidSessionPayload(payload)) PartySyncCoordinator._handlePeerReady(payload);
+        },
+      );
+      channel.onBroadcast(
+        event: 'sync_queue_add',
+        callback: (payload) {
+          if (PartySyncCoordinator._isValidSessionPayload(payload)) _handleGuestQueueSuggestionImpl(payload);
+        },
+      );
 
-          if (peerLanIps != null && peerLanIps.isNotEmpty) {
-            for (final ip in peerLanIps) {
-              PartyLanAccelerator.registerPeerAddress(peerId, ip, peerPort);
+      channel.subscribe((status, [error]) {
+        AppLogger.debug('PartySyncCoordinator', 'Host channel status: $status');
+        if (status == RealtimeSubscribeStatus.subscribed) {
+          PartySyncCoordinator._reconnectTimer?.cancel();
+          PartySyncCoordinator._reconnectTimer = null;
+          PartySyncCoordinator._reconnectAttempts = 0;
+        } else if (status == RealtimeSubscribeStatus.closed || status == RealtimeSubscribeStatus.timedOut) {
+          if (isAudioHandlerInitialized) {
+            try {
+              audioHandler.setSpeed(1.0);
+            } catch (e) {
+              AppLogger.debug('PartySyncCoordinator', 'Could not reset playback speed: $e');
             }
           }
-        }
-        PartySyncCoordinator._broadcastCurrentState();
-      },
-    );
-
-    channel.onBroadcast(
-      event: 'peer_presence',
-      callback: (payload) {
-        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
-        final peerId = payload['id']?.toString();
-        final devName = payload['deviceName']?.toString() ?? 'Guest Phone';
-        final rtt = (payload['rttMs'] as num?)?.toInt() ?? 0;
-        if (peerId != null && peerId != PartySyncCoordinator._clientId) {
-          PartySyncCoordinator._knownPeers[peerId] = PeerDeviceInfo(
-            id: peerId,
-            deviceName: devName,
-            role: 'Speaker',
-            rttMs: rtt,
-            lastSeen: DateTime.now(),
-          );
-          PartySyncCoordinator.connectedPeersNotifier.value =
-              PartySyncCoordinator._knownPeers.values.toList();
-          PartySyncCoordinator.peerCountNotifier.value =
-              PartySyncCoordinator._knownPeers.length;
-        }
-      },
-    );
-
-    channel.onBroadcast(
-      event: 'peer_leave',
-      callback: (payload) {
-        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
-        final peerId = payload['id']?.toString();
-        if (peerId != null) {
-          PartySyncCoordinator._knownPeers.remove(peerId);
-          PartySyncCoordinator.connectedPeersNotifier.value =
-              PartySyncCoordinator._knownPeers.values.toList();
-          PartySyncCoordinator.peerCountNotifier.value =
-              PartySyncCoordinator._knownPeers.length;
-          PartySyncCoordinator._broadcastCurrentState();
-        }
-      },
-    );
-
-    channel.onBroadcast(
-      event: 'request_state',
-      callback: (payload) {
-        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
-        PartySyncCoordinator._broadcastCurrentState();
-      },
-    );
-
-    channel.onBroadcast(
-      event: 'peer_ready',
-      callback: (payload) {
-        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
-        PartySyncCoordinator._handlePeerReady(payload);
-      },
-    );
-
-    channel.onBroadcast(
-      event: 'sync_queue_add',
-      callback: (payload) {
-        if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
-        _handleGuestQueueSuggestionImpl(payload);
-      },
-    );
-
-    channel.subscribe((status, [error]) {
-      AppLogger.debug('PartySyncCoordinator', 'Host channel status: $status');
-      if (status == RealtimeSubscribeStatus.closed || status == RealtimeSubscribeStatus.timedOut) {
-        if (isAudioHandlerInitialized) {
-          try {
-            audioHandler.setSpeed(1.0);
-          } catch (e) {
-            AppLogger.debug('PartySyncCoordinator', 'Could not reset playback speed: $e');
+          if (PartySyncCoordinator.role == PartyRole.host && PartySyncCoordinator._reconnectTimer == null) {
+            final delayMs = (1500 * (1 << (PartySyncCoordinator._reconnectAttempts++).clamp(0, 4))).clamp(1500, 20000);
+            PartySyncCoordinator._reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
+              PartySyncCoordinator._reconnectTimer = null;
+              subscribeHostChannel();
+            });
           }
         }
-      }
-    });
+      });
 
-    PartySyncCoordinator._partyChannel = channel;
+      PartySyncCoordinator._partyChannel = channel;
+    }
+
+    subscribeHostChannel();
   } else {
     PartySyncCoordinator.syncStatusDescription.value = 'Hosting Party (Wi-Fi Only - $code)';
   }
 
   PartyLanAccelerator.onSyncEventReceived = (event, payload) async {
-    if (event == 'peer_ready') {
-      PartySyncCoordinator._handlePeerReady(payload);
-    } else if (event == 'request_state') {
-      PartySyncCoordinator._broadcastCurrentState();
-    } else if (event == 'sync_queue_add') {
-      _handleGuestQueueSuggestionImpl(payload);
+    switch (event) {
+      case 'peer_join':
+        _registerHostPeer(payload, isJoin: true);
+        break;
+      case 'peer_presence':
+        _registerHostPeer(payload, isJoin: false);
+        break;
+      case 'peer_leave':
+        _removeHostPeer(payload);
+        break;
+      case 'peer_ready':
+        PartySyncCoordinator._handlePeerReady(payload);
+        break;
+      case 'request_state':
+        PartySyncCoordinator._broadcastCurrentState();
+        break;
+      case 'sync_queue_add':
+        _handleGuestQueueSuggestionImpl(payload);
+        break;
     }
   };
   PartyLanAccelerator.startHost(
@@ -238,15 +212,19 @@ Future<void> _leavePartyImpl() async {
   if (PartySyncCoordinator._partyChannel != null) {
     try {
       if (PartySyncCoordinator.isHost) {
-        PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-          event: 'party_ended',
-          payload: {'hostId': PartySyncCoordinator._clientId, 'token': PartySyncCoordinator._sessionSecret},
+        PartySyncCoordinator._sendCloudBroadcast(
+          PartySyncCoordinator._partyChannel,
+          'party_ended',
+          {'hostId': PartySyncCoordinator._clientId},
         );
       } else {
-        PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-          event: 'peer_leave',
-          payload: {'id': PartySyncCoordinator._clientId, 'token': PartySyncCoordinator._sessionSecret},
+        final leavePayload = {'id': PartySyncCoordinator._clientId};
+        PartySyncCoordinator._sendCloudBroadcast(
+          PartySyncCoordinator._partyChannel,
+          'peer_leave',
+          leavePayload,
         );
+        PartyLanAccelerator.sendDirect('peer_leave', leavePayload);
       }
       SupabaseService.client?.removeChannel(PartySyncCoordinator._partyChannel!);
     } catch (e) {

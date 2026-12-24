@@ -288,6 +288,13 @@ class HistoryManager {
             );
             await _sessionsBox.put(newSession.id, newSession.toJson());
           }
+          if (_sessionsBox.length > 100) {
+            final keys = _sessionsBox.keys.toList();
+            final excess = _sessionsBox.length - 100;
+            for (int i = 0; i < excess; i++) {
+              await _sessionsBox.delete(keys[i]);
+            }
+          }
           _refreshSessions();
         }
       }
@@ -332,7 +339,8 @@ class HistoryManager {
       } catch (e) {
         debugPrint('[HistoryManager] Cloud history write failed, queuing for retry: $e');
         try {
-          await _pendingBox?.put(song.id, song.toMap());
+          final key = '${song.id}_${DateTime.now().millisecondsSinceEpoch}';
+          await _pendingBox?.put(key, song.toMap());
         } catch (err) {
           AppLogger.log('HistoryManager', 'Pending box write failed: $err');
         }
@@ -392,8 +400,14 @@ class HistoryManager {
         for (final s in historyNotifier.value) s.id
       };
 
+      final clearedAtMs = (_box.get('history_cleared_at_ms') as num?)?.toInt() ?? 0;
       for (final row in remoteRows.reversed) {
         final songId = row['song_id']?.toString() ?? '';
+        final playedAtStr = row['played_at']?.toString();
+        final epochMs = playedAtStr != null
+            ? (DateTime.tryParse(playedAtStr)?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch)
+            : DateTime.now().millisecondsSinceEpoch;
+        if (clearedAtMs > 0 && epochMs <= clearedAtMs) continue;
         if (songId.isNotEmpty && !localIds.contains(songId)) {
           final track = TrackEntity(
             id: songId,
@@ -404,10 +418,6 @@ class HistoryManager {
             coverUrl: row['cover_url']?.toString() ?? '',
             source: row['source']?.toString() ?? 'saavn',
           );
-          final playedAtStr = row['played_at']?.toString();
-          final epochMs = playedAtStr != null
-              ? (DateTime.tryParse(playedAtStr)?.millisecondsSinceEpoch ?? DateTime.now().millisecondsSinceEpoch)
-              : DateTime.now().millisecondsSinceEpoch;
           final key = 'h_${epochMs}_$songId';
           final entryMap = Map<String, dynamic>.from(track.toMap());
           entryMap['id'] = songId;
@@ -482,13 +492,26 @@ class HistoryManager {
   /// Clears all history entries and continuous listening sessions
   static Future<void> clearHistory() async {
     try {
+      final clearedAtMs = DateTime.now().millisecondsSinceEpoch;
       await _box.clear();
+      await _box.put('history_cleared_at_ms', clearedAtMs);
       if (Hive.isBoxOpen(sessionsBoxName)) {
         await _sessionsBox.clear();
       }
+      await _pendingBox?.clear();
       historyEntriesNotifier.value = [];
       historyNotifier.value = [];
       historySessionsNotifier.value = [];
+
+      final supaUser = SupabaseService.currentUser;
+      final client = SupabaseService.client;
+      if (supaUser != null && client != null) {
+        unawaited(
+          client.from('user_history').delete().eq('user_id', supaUser.id).catchError((Object e) {
+            AppLogger.debug('HistoryManager', 'Remote clearHistory notice: $e');
+          }),
+        );
+      }
     } catch (e, stack) {
       AppLogger.recordError(e, stack, context: 'HistoryManager.clearHistory');
     }

@@ -131,6 +131,8 @@ class PaatuAudioHandler extends BaseAudioHandler with QueueHandler, SeekHandler,
   bool _isAppInBackground = false;
   bool _isAppTaskRemoved = false;
   bool _resumeOnInterruptionEnd = false;
+  bool get isAudioInterrupted => _resumeOnInterruptionEnd;
+  bool get isKaraokeActive => isKaraokeModeNotifier.value && vocalAttenuationNotifier.value > 0.0;
   // Cancelled in _disposeAudioHandlerImpl (player_streams_ext.dart).
   // ignore: cancel_subscriptions
   StreamSubscription? _becomingNoisySub;

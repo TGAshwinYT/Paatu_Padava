@@ -29,12 +29,12 @@ Future<void> _handleRemotePrepareNextImpl(Map<String, dynamic> payload) async {
       'cmdId': payload['cmdId'],
       'songId': song.id,
       'lookahead': true,
-      'token': PartySyncCoordinator._sessionSecret,
     };
     PartyLanAccelerator.sendDirect('peer_ready', ackPayload);
-    PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-      event: 'peer_ready',
-      payload: ackPayload,
+    PartySyncCoordinator._sendCloudBroadcast(
+      PartySyncCoordinator._partyChannel,
+      'peer_ready',
+      ackPayload,
     );
   } catch (e) {
     AppLogger.debug('PartySyncCoordinator', 'handleRemotePrepareNext error: $e');
@@ -123,7 +123,6 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
       'epoch': payload['epoch'],
       'songId': songId ?? song?.id,
       'hasLocalFile': hasLocalFile,
-      'token': PartySyncCoordinator._sessionSecret,
     };
     if (!PartySyncCoordinator._firstBarrierLogged && PartySyncCoordinator._joinStartEpochMs > 0) {
       PartySyncCoordinator._firstBarrierLogged = true;
@@ -134,9 +133,10 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
       );
     }
     PartyLanAccelerator.sendDirect('peer_ready', ackPayload);
-    PartySyncCoordinator._partyChannel?.sendBroadcastMessage(
-      event: 'peer_ready',
-      payload: ackPayload,
+    PartySyncCoordinator._sendCloudBroadcast(
+      PartySyncCoordinator._partyChannel,
+      'peer_ready',
+      ackPayload,
     );
     PartySyncCoordinator.syncStatusDescription.value =
         hasLocalFile ? 'Ready (local file)' : 'Ready (waiting for host)';
@@ -300,4 +300,39 @@ Future<void> _handleRemoteSeekImpl(Map<String, dynamic> payload) async {
     return;
   }
   await audioHandler.seek(Duration(milliseconds: posMs), isPartyDriven: true);
+}
+
+void _registerHostPeer(Map<String, dynamic> payload, {required bool isJoin}) {
+  final peerId = (payload['peerId'] ?? payload['id'])?.toString();
+  if (peerId == null || peerId == PartySyncCoordinator._clientId) return;
+  final devName = payload['deviceName']?.toString() ?? 'Guest Phone';
+  final rtt = (payload['rttMs'] as num?)?.toInt() ?? 0;
+  PartySyncCoordinator._knownPeers[peerId] = PeerDeviceInfo(
+    id: peerId,
+    deviceName: devName,
+    role: 'Speaker',
+    rttMs: rtt,
+    lastSeen: DateTime.now(),
+  );
+  PartySyncCoordinator.connectedPeersNotifier.value = PartySyncCoordinator._knownPeers.values.toList();
+  PartySyncCoordinator.peerCountNotifier.value = PartySyncCoordinator._knownPeers.length;
+  if (isJoin) {
+    final peerLanIps = (payload['lanIps'] as List<dynamic>?)?.map((e) => e.toString()).toList();
+    final peerPort = (payload['lanPort'] as num?)?.toInt() ?? PartyLanAccelerator.defaultPort;
+    if (peerLanIps != null) {
+      for (final ip in peerLanIps) {
+        PartyLanAccelerator.registerPeerAddress(peerId, ip, peerPort);
+      }
+    }
+    PartySyncCoordinator._broadcastCurrentState();
+  }
+}
+
+void _removeHostPeer(Map<String, dynamic> payload) {
+  final peerId = (payload['id'] ?? payload['peerId'])?.toString();
+  if (peerId == null) return;
+  PartySyncCoordinator._knownPeers.remove(peerId);
+  PartySyncCoordinator.connectedPeersNotifier.value = PartySyncCoordinator._knownPeers.values.toList();
+  PartySyncCoordinator.peerCountNotifier.value = PartySyncCoordinator._knownPeers.length;
+  PartySyncCoordinator._broadcastCurrentState();
 }

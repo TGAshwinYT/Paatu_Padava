@@ -45,6 +45,7 @@ class CrossfadeEngine {
   final AudioPlayer primaryPlayer;
   final ActivePlayerFacade? facade;
   final AudioPlayer Function()? standbyFactory;
+  final bool Function()? allowDualCrossfade;
 
   CrossfadeState _state = CrossfadeState.idle;
   Timer? _fadeTimer;
@@ -82,6 +83,7 @@ class CrossfadeEngine {
     required this.primaryPlayer,
     this.facade,
     this.standbyFactory,
+    this.allowDualCrossfade,
   });
 
   AudioPlayer get _activePlayer => facade?.activePlayer ?? primaryPlayer;
@@ -133,6 +135,7 @@ class CrossfadeEngine {
   bool canStartDualCrossfade({required String? nextSongId}) {
     return facade != null &&
         nextSongId != null &&
+        (allowDualCrossfade?.call() ?? true) &&
         _preloadedSongId == nextSongId &&
         _isPreloadedReady &&
         facade!.standbyPlayer != null &&

@@ -141,7 +141,8 @@ extension QueueListenersExt on AudioQueueHandler {
         cancelIdleTimer();
 
         if (state.processingState == ProcessingState.ready &&
-            !_crossfadeEngine.isCrossfading) {
+            !_crossfadeEngine.isCrossfading &&
+            !isDuckingOrFadingVolume) {
           final targetNorm = getEffectiveVolumeForSong(currentSong);
           try {
             player.setVolume(targetNorm);
@@ -164,11 +165,15 @@ extension QueueListenersExt on AudioQueueHandler {
       }
 
       if (!ConnectivityService.currentIsOnline && _currentTrack != null && !DownloadManager.isDownloaded(_currentTrack!.id)) {
-        if (state.processingState == ProcessingState.buffering || state.processingState == ProcessingState.idle || !state.playing) {
+        if (state.playing &&
+            (state.processingState == ProcessingState.buffering ||
+                state.processingState == ProcessingState.idle)) {
           _wasStalledByNetwork = true;
           if (player.position > Duration.zero) {
             _networkStallOffset = player.position;
           }
+        } else if (!state.playing) {
+          _wasStalledByNetwork = false;
         }
       }
 

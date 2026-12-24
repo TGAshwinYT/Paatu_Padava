@@ -230,6 +230,13 @@ class SupabaseService {
     if (!kIsWeb && (Platform.isWindows || Platform.isLinux || Platform.isMacOS)) {
       return DesktopOAuthHelper.signInWithGoogle(c);
     }
+    if (!kIsWeb && Platform.isIOS) {
+      await c.auth.signInWithOAuth(
+        OAuthProvider.google,
+        redirectTo: 'paatupadava://login-callback',
+      );
+      return null;
+    }
 
     try {
       final googleSignIn = GoogleSignIn(
@@ -383,7 +390,8 @@ class SupabaseService {
         'preferred_languages': languages,
       });
 
-      // 2. Insert favorite artists into user_favorite_artists
+      // 2. Sync favorite artists into user_favorite_artists (delete removed, upsert current)
+      await c.from('user_favorite_artists').delete().eq('user_id', targetId);
       if (artistNames.isNotEmpty) {
         final artistRows = artistNames
             .map((name) => {'user_id': targetId, 'artist_name': name})
@@ -457,6 +465,7 @@ class SupabaseService {
       });
     } catch (e) {
       debugPrint('[SupabaseService] recordUserHistory error: $e');
+      rethrow;
     }
   }
 }

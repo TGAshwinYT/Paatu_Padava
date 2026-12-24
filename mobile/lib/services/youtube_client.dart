@@ -20,6 +20,7 @@ import 'youtube/youtube_radio_client.dart';
 import 'youtube/youtube_search_parser.dart';
 import 'youtube/youtube_title_cleaner.dart';
 import '../logic/track_quality_filter.dart';
+import '../logic/stream/stream_match_utils.dart';
 import '../data/repositories/song_repository.dart';
 
 part 'youtube/youtube_stream_probe.dart';
@@ -229,38 +230,7 @@ class YouTubeClient {
 
   /// Verifies candidate YouTube track matches the target song before playback
   static bool verifyCandidateMatch(Song candidate, Song target) {
-    final normTarget = cleanTitle(target.title).toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ').trim();
-    final normCand = cleanTitle(candidate.title).toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ').trim();
-    if (normTarget.isEmpty || normCand.isEmpty) return false;
-
-    // Check duration tolerance (up to 60s for YouTube music videos)
-    if (target.duration > 0 && candidate.duration > 0) {
-      final diff = (candidate.duration - target.duration).abs();
-      if (diff > 60) return false;
-    }
-
-    // Direct containment
-    if (normCand.contains(normTarget) || normTarget.contains(normCand)) {
-      return true;
-    }
-
-    // Secondary check: candidate title may have inverted format (e.g. "Movie | Song Video")
-    final rawCandClean = candidate.title.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ');
-    if (rawCandClean.contains(normTarget)) {
-      return true;
-    }
-
-    // Token overlap: at least 50% of target words in candidate
-    final targetWords = normTarget.split(' ').where((w) => w.length > 2).toSet();
-    final candWords = normCand.split(' ').where((w) => w.length > 2).toSet();
-    if (targetWords.isNotEmpty && candWords.isNotEmpty) {
-      final intersection = targetWords.intersection(candWords);
-      if ((intersection.length / targetWords.length) >= 0.50) {
-        return true;
-      }
-    }
-
-    return false;
+    return StreamMatchUtils.verifyMatch(candidate, target);
   }
 
   static String cleanTitle(String title) => YouTubeTitleCleaner.cleanTitle(title);

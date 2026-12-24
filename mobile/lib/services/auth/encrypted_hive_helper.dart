@@ -30,6 +30,10 @@ class EncryptedHiveHelper {
         return _cachedKey!;
       }
 
+      if (await Hive.boxExists('auth_box') || await Hive.boxExists('favorite_songs')) {
+        throw StateError('Hive encryption key missing while encrypted boxes already exist on disk.');
+      }
+
       final generated = Uint8List.fromList(Hive.generateSecureKey());
       final encoded = base64UrlEncode(generated);
       await SecureStorageService.write(_keyStorageName, encoded);

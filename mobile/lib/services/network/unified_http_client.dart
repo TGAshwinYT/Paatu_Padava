@@ -28,13 +28,14 @@ class UnifiedHttpClient {
     );
   }
 
-  /// Executes an HTTP POST request with 401 silent refresh interceptor, retries, and timeout
+  /// Executes an HTTP POST request with 401 silent refresh interceptor and timeout.
+  /// Defaults to [maxRetries] = 0 because POST requests are generally non-idempotent.
   static Future<http.Response> post(
     Uri url, {
     Map<String, String>? headers,
     Object? body,
     Duration timeout = const Duration(seconds: 10),
-    int maxRetries = 2,
+    int maxRetries = 0,
   }) async {
     return _executeWithAuthInterceptor(
       (h) => _client.post(url, headers: h, body: body).timeout(timeout),

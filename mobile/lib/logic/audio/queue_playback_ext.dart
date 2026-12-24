@@ -2,7 +2,6 @@ part of '../audio_queue_handler.dart';
 
 extension QueuePlaybackExt on AudioQueueHandler {
   void _advanceToNextTrackFromPlayerStreamImpl([String? expectedId]) {
-    if (PartySyncCoordinator.isHost) return;
     if (SleepTimerService.instance.stopAtEndOfTrack) {
       _isTransitioning = false;
       try {
@@ -20,6 +19,7 @@ extension QueuePlaybackExt on AudioQueueHandler {
       SleepTimerService.instance.triggerSleepNow();
       return;
     }
+    if (PartySyncCoordinator.isHost) return;
     if (_isTransitioning || _isDisposed) return;
     if (expectedId != null && _currentTrack?.id == expectedId) return;
     _isTransitioning = true;
@@ -121,6 +121,7 @@ extension QueuePlaybackExt on AudioQueueHandler {
       _preloadToken++;
       _playlistBaseIndex = currentIndex;
       _hasRetriedCurrentTrack = false;
+      _hasDownscaledCurrentTrack = false;
       _hasEnforcedInitialVolume = false;
       _resetTrackMilestones();
       _syncState();
@@ -248,10 +249,7 @@ extension QueuePlaybackExt on AudioQueueHandler {
 
       if (activeSrc == null) {
         if (wasPlayingBeforePause && _playbackHistory.isNotEmpty) {
-          final prev = _playbackHistory.last;
-          _currentTrack = prev;
-          _syncState();
-          onSongChanged?.call(prev.toSong());
+          restoreTrackFromFailure(_playbackHistory.last);
         } else {
           _syncState();
           if (!PartySyncCoordinator.isHost) {

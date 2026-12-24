@@ -57,16 +57,22 @@ void _handleNtpPongImpl(
         selfPeer.copyWith(rttMs: sample.rtt);
     PartySyncCoordinator.connectedPeersNotifier.value =
         PartySyncCoordinator._knownPeers.values.toList();
-    channel?.sendBroadcastMessage(
-      event: 'peer_presence',
-      payload: {
+    PartySyncCoordinator._sendCloudBroadcast(
+      channel,
+      'peer_presence',
+      {
         'id': PartySyncCoordinator._clientId,
         'deviceName': PartySyncCoordinator.localDeviceName,
         'role': 'Speaker',
         'rttMs': sample.rtt,
-        'token': PartySyncCoordinator._sessionSecret,
       },
     );
+    PartyLanAccelerator.sendDirect('peer_presence', {
+      'id': PartySyncCoordinator._clientId,
+      'deviceName': PartySyncCoordinator.localDeviceName,
+      'role': 'Speaker',
+      'rttMs': sample.rtt,
+    });
   }
 }
 
@@ -82,13 +88,13 @@ void _startNtpHandshakeImpl(RealtimeChannel? channel) {
     }
 
     final t0 = DateTime.now().millisecondsSinceEpoch;
-    channel?.sendBroadcastMessage(
-      event: 'ntp_ping',
-      payload: {
+    PartySyncCoordinator._sendCloudBroadcast(
+      channel,
+      'ntp_ping',
+      {
         't0': t0,
         'senderId': PartySyncCoordinator._clientId,
         'isRolling': false,
-        'token': PartySyncCoordinator._sessionSecret,
       },
     );
     PartyLanAccelerator.sendLanNtpPing(t0, PartySyncCoordinator._clientId);
@@ -114,13 +120,13 @@ void _startRollingNtpImpl(RealtimeChannel? channel) {
     final t0 = DateTime.now().millisecondsSinceEpoch;
     final bool sendCloud = (pingsSent % 2 == 0) || !PartyLanAccelerator.isLanActiveNotifier.value;
     if (sendCloud && channel != null) {
-      channel.sendBroadcastMessage(
-        event: 'ntp_ping',
-        payload: {
+      PartySyncCoordinator._sendCloudBroadcast(
+        channel,
+        'ntp_ping',
+        {
           't0': t0,
           'senderId': PartySyncCoordinator._clientId,
           'isRolling': true,
-          'token': PartySyncCoordinator._sessionSecret,
         },
       );
     }

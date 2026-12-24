@@ -114,6 +114,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
       );
       _becomingNoisySub = session.becomingNoisyEventStream.listen((_) async {
         AppLogger.log('PlayerHandler', 'ACTION_AUDIO_BECOMING_NOISY (headset/BT unplugged) -> auto-pausing immediately');
+        _resumeOnInterruptionEnd = false;
         await pause();
       });
 
@@ -122,6 +123,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
         if (event.begin) {
           switch (event.type) {
             case AudioInterruptionType.duck:
+              _queueHandler.isDuckingOrFadingVolume = true;
               final baseVolume = _queueHandler.getEffectiveVolumeForSong(currentSong);
               await _fadeVolumeTo((baseVolume * 0.22).clamp(0.0, 1.0), duration: const Duration(milliseconds: 180));
               break;
@@ -136,6 +138,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
             case AudioInterruptionType.duck:
               final restoreVolume = _queueHandler.getEffectiveVolumeForSong(currentSong);
               await _fadeVolumeTo(restoreVolume, duration: const Duration(milliseconds: 320));
+              _queueHandler.isDuckingOrFadingVolume = false;
               break;
             case AudioInterruptionType.pause:
             case AudioInterruptionType.unknown:

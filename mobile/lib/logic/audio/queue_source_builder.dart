@@ -286,19 +286,6 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
         : null;
     song.streamUrl = streamUrl;
 
-    if (!bypassLocalCache && !_hasRetriedCurrentTrack) {
-      try {
-        final tempDir = await getTemporaryDirectory();
-        final sanitizedId = song.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-        final cacheFile = File('${tempDir.path}/audio_$sanitizedId.mp4');
-        if (cacheFile.existsSync() && cacheFile.lengthSync() > 100000) {
-          return AudioSource.file(cacheFile.path, tag: song.toMediaItem());
-        }
-      } catch (e) {
-        AppLogger.debug('AudioQueueHandler', 'Temp cache lookup notice: $e');
-      }
-    }
-
     final playableUrl = await YouTubeChunkProxy.wrapIfNeeded(
       streamUrl,
       onRefreshUrl: () => _refreshYouTubeUrlForProxy(song, streamUrl!),

@@ -31,16 +31,8 @@ class SearchCache {
   static SearchResults? get(String query, {String? language}) {
     final scope = _buildScopeSuffix(language);
     final key = '${query.trim().toLowerCase()}__$scope';
-    var resolvedKey = key;
-    var entry = _cache[resolvedKey];
-    if (entry == null) {
-      final soundKey = _buildSoundCacheKey(query, scope);
-      final alias = soundKey.isNotEmpty ? _soundKeyAliases[soundKey] : null;
-      if (alias != null) {
-        resolvedKey = alias;
-        entry = _cache[resolvedKey];
-      }
-    }
+    final resolvedKey = key;
+    final entry = _cache[resolvedKey];
     if (entry != null) {
       if (entry.isExpired) {
         _cache.remove(resolvedKey);

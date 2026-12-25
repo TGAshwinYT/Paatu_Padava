@@ -14,6 +14,7 @@ import '../services/storage/history_manager.dart';
 import '../services/platform/app_logger.dart';
 import '../services/storage/blacklist_manager.dart';
 import '../services/storage/catalog_database.dart';
+import '../services/network/connectivity_service.dart';
 import 'markov_cosine_radio_strategy.dart';
 
 abstract class NextTrackStrategy {
@@ -135,20 +136,22 @@ List<Song> getLocalFallbackTracks(
   try {
     pool.addAll(DownloadManager.getDownloadedSongs());
   } catch (e) {
+    AppLogger.debug('NextTrackStrategy', 'Handled exception: $e');
+  }
+
+  if (ConnectivityService.isOnline.value) {
+    try {
+      pool.addAll(FavoritesManager.getFavorites());
+    } catch (e) {
       AppLogger.debug('NextTrackStrategy', 'Handled exception: $e');
     }
 
-  try {
-    pool.addAll(FavoritesManager.getFavorites());
-  } catch (e) {
+    try {
+      pool.addAll(HistoryManager.getHistory());
+    } catch (e) {
       AppLogger.debug('NextTrackStrategy', 'Handled exception: $e');
     }
-
-  try {
-    pool.addAll(HistoryManager.getHistory());
-  } catch (e) {
-      AppLogger.debug('NextTrackStrategy', 'Handled exception: $e');
-    }
+  }
 
   final targetLanguage = targetLang ??
       seedSong.language?.toLowerCase() ??
@@ -302,7 +305,7 @@ class SpotifyStyleStrategy implements NextTrackStrategy {
         exclusions.add(s.canonicalBaseKey);
         if (s.cleanTitleKey.isNotEmpty) exclusions.add(s.cleanTitleKey);
       }
-      final recentHistory = history.length > 50 ? history.sublist(history.length - 50) : history;
+      final recentHistory = history.take(50).toList();
       for (final s in recentHistory) {
         exclusions.add(s.id);
         exclusions.add(s.canonicalBaseKey);
@@ -623,7 +626,7 @@ class YtMusicStyleStrategy implements NextTrackStrategy {
         exclusions.add(s.canonicalBaseKey);
         if (s.cleanTitleKey.isNotEmpty) exclusions.add(s.cleanTitleKey);
       }
-      final recentHistory = history.length > 50 ? history.sublist(history.length - 50) : history;
+      final recentHistory = history.take(50).toList();
       for (final s in recentHistory) {
         exclusions.add(s.id);
         exclusions.add(s.canonicalBaseKey);
@@ -842,7 +845,7 @@ class UnifiedSmartRadioStrategy implements NextTrackStrategy {
         exclusions.add(s.canonicalBaseKey);
         if (s.cleanTitleKey.isNotEmpty) exclusions.add(s.cleanTitleKey);
       }
-      final recentHistory = history.length > 50 ? history.sublist(history.length - 50) : history;
+      final recentHistory = history.take(50).toList();
       for (final s in recentHistory) {
         exclusions.add(s.id);
         exclusions.add(s.canonicalBaseKey);

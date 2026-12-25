@@ -285,7 +285,7 @@ class RadioEngine {
     for (final q in queue) {
       addExclusion(q);
     }
-    final recentHistory = history.length > 50 ? history.sublist(history.length - 50) : history;
+    final recentHistory = history.take(50).toList();
     for (final h in recentHistory) {
       addExclusion(h);
     }

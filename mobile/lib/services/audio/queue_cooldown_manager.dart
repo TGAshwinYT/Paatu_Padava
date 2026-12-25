@@ -28,7 +28,7 @@ class QueueCooldownManager {
     if (primaryArtist.isEmpty) return '';
     return primaryArtist
         .toLowerCase()
-        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '')
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }

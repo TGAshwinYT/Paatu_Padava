@@ -229,11 +229,6 @@ class MoodPlaylistGenerator {
           addCandidate(s);
         }
       }
-      if (candidates.isEmpty && localPool.isNotEmpty) {
-        for (final s in localPool.take(5)) {
-          addCandidate(s);
-        }
-      }
     }
 
     if (candidates.isEmpty) {

@@ -164,13 +164,13 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
-      ConnectivityService.pausePolling();
+      final keepPolling = isAudioHandlerInitialized &&
+          (audioHandler.player.playing || audioHandler.queueHandler.isRecovering);
+      if (!keepPolling) {
+        ConnectivityService.pausePolling();
+      }
       if (isAudioHandlerInitialized && audioHandler.queueHandler.queue.isNotEmpty) {
-        PlaybackPersistenceService.saveState(
-          queue: audioHandler.queueHandler.queue,
-          index: audioHandler.queueHandler.currentIndex,
-          positionMs: audioHandler.player.position.inMilliseconds,
-        );
+        audioHandler.queueHandler.persistCurrentSession();
       }
     }
   }

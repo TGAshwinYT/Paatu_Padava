@@ -104,6 +104,7 @@ class YouTubePlaylistClient {
     YoutubeExplode yt,
     String playlistIdOrUrl, {
     int limit = 150,
+    void Function(String notice)? onWarning,
   }) async {
     final playlistId = YouTubeTitleCleaner.extractPlaylistId(playlistIdOrUrl) ?? playlistIdOrUrl.trim();
     if (playlistId.isEmpty) return [];
@@ -114,7 +115,12 @@ class YouTubePlaylistClient {
       final pId = PlaylistId(playlistId);
       final videoStream = yt.playlists.getVideos(pId);
       await for (final video in videoStream) {
-        if (tracks.length >= limit) break;
+        if (tracks.length >= limit) {
+          final msg = 'Playlist truncated at $limit tracks.';
+          AppLogger.log('YouTubeClient', msg);
+          onWarning?.call(msg);
+          break;
+        }
         final vId = video.id.value;
         if (vId.isEmpty || !seenIds.add(vId)) continue;
 
@@ -144,6 +150,7 @@ class YouTubePlaylistClient {
       }
     } catch (e) {
       AppLogger.recordError(e, null, context: 'YouTubeClient.getPlaylistTracks("$playlistId")');
+      onWarning?.call('Playlist loaded partially (${tracks.length} tracks) due to a network error.');
     }
     return tracks;
   }

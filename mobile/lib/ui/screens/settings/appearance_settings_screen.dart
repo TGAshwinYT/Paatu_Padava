@@ -33,8 +33,6 @@ class AppearanceSettingsScreen extends StatelessWidget {
               const SizedBox(height: 20),
               _buildIndicRomanizationSection(),
               const SizedBox(height: 20),
-              _buildKeepAwakeSection(),
-              const SizedBox(height: 20),
               const DesktopLayoutCard(),
             ],
           ),
@@ -316,63 +314,6 @@ class AppearanceSettingsScreen extends StatelessWidget {
                     value: romanize,
                     activeColor: const Color(0xFF10B981),
                     onChanged: (val) => SettingsManager.setIndicRomanization(val),
-                  ),
-                ],
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildKeepAwakeSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildSectionHeader('DISPLAY AWAKE TIMEOUT', Icons.screen_lock_portrait_rounded),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF1A152B),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
-          ),
-          child: ValueListenableBuilder<bool>(
-            valueListenable: SettingsManager.keepScreenAwakeNotifier,
-            builder: (context, keepAwake, _) {
-              return Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Icon(Icons.wb_sunny_rounded, color: Color(0xFFF59E0B), size: 22),
-                  ),
-                  const SizedBox(width: 14),
-                  const Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Keep Screen Awake',
-                          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 3),
-                        Text(
-                          'Prevents device screen from turning off or locking while viewing the Fullscreen Lyrics or Player view.',
-                          style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, height: 1.3),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Switch(
-                    value: keepAwake,
-                    activeColor: const Color(0xFFF59E0B),
-                    onChanged: (val) => SettingsManager.setKeepScreenAwake(val),
                   ),
                 ],
               );

@@ -85,12 +85,12 @@ class _RemotePlaylistScreenState extends State<RemotePlaylistScreen> {
       final name = widget.playlistTitle.trim().isNotEmpty
           ? widget.playlistTitle.trim()
           : 'Saved Playlist';
-      await PlaylistManager.createPlaylist(name, initialTracks: _songs);
+      final saved = await PlaylistManager.createPlaylist(name, initialTracks: _songs);
       if (mounted) {
         setState(() => _isSavedToLibrary = true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Saved "$name" to your playlists'),
+            content: Text('Saved "${saved.title}" to your playlists'),
             backgroundColor: const Color(0xFF10B981),
             duration: const Duration(seconds: 2),
           ),

@@ -99,7 +99,7 @@ class TrackEntity {
     final lower = artist.toLowerCase();
     final parts = lower.split(RegExp(r'[,&/|]|\bfeat\.?\b|\bft\.?\b|\bwith\b'));
     final first = parts.isNotEmpty ? parts.first.trim() : lower.trim();
-    return first.replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '').replaceAll(RegExp(r'\s+'), ' ').trim();
+    return first.replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), '').replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   /// Normalized title: strips brackets, parentheses (From film, remix, lofi tags), punctuation
@@ -109,7 +109,7 @@ class TrackEntity {
         .replaceAll(RegExp(r'\([^)]*\)'), ' ')
         .replaceAll(RegExp(r'\[[^\]]*\]'), ' ')
         .replaceAll(RegExp(r'\b(remix|lofi|lo-fi|live|acoustic|cover|soundtrack|ost)\b', caseSensitive: false), ' ')
-        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), ' ')
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }
@@ -130,7 +130,7 @@ class TrackEntity {
       ' ',
     );
     return text
-        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '')
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }
@@ -141,7 +141,7 @@ class TrackEntity {
         .toLowerCase()
         .replaceAll(RegExp(r'\([^)]*\)'), ' ')
         .replaceAll(RegExp(r'\[[^\]]*\]'), ' ')
-        .replaceAll(RegExp(r'[^\p{L}\p{N}\s]', unicode: true), '')
+        .replaceAll(RegExp(r'[^\p{L}\p{M}\p{N}\s]', unicode: true), '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
   }
@@ -221,27 +221,7 @@ class TrackEntity {
       final primary = group.first;
       final alternateVersions = group.skip(1).toList();
 
-      result.add(TrackEntity(
-        id: primary.id,
-        title: primary.title,
-        artist: primary.artist,
-        album: primary.album,
-        albumId: primary.albumId,
-        artistId: primary.artistId,
-        coverUrl: primary.coverUrl,
-        streamUrl: primary._streamUrl,
-        encryptedMediaUrl: primary.encryptedMediaUrl,
-        duration: primary.duration,
-        isDownloaded: primary.isDownloaded,
-        localFilePath: primary.localFilePath,
-        downloadedAt: primary.downloadedAt,
-        source: primary.source,
-        lyrics: primary.lyrics,
-        language: primary.language,
-        isSmartRecommended: primary.isSmartRecommended,
-        isUserEnqueued: primary.isUserEnqueued,
-        versions: alternateVersions,
-      ));
+      result.add(primary.copyWith(versions: alternateVersions));
     }
 
     return result;
@@ -266,7 +246,7 @@ class TrackEntity {
         normalizedAlbum != 'unknown album' &&
         normalizedAlbum == other.normalizedAlbum;
 
-    if (sameTitle && (durationMatch || sameAlbum || source == 'youtube' || other.source == 'youtube')) {
+    if (sameTitle && (durationMatch || sameAlbum)) {
       return true;
     }
 
@@ -277,12 +257,6 @@ class TrackEntity {
 
     final lowerTitle = cleanTitleKey;
     final otherLower = other.cleanTitleKey;
-    final dubRegex = RegExp(r'\b(telugu|tamil|hindi|kannada|malayalam|dubbed|dub|version)\b');
-    final bool hasDubKeyword = dubRegex.hasMatch(title.toLowerCase()) ||
-        dubRegex.hasMatch(other.title.toLowerCase()) ||
-        dubRegex.hasMatch(album.toLowerCase()) ||
-        dubRegex.hasMatch(other.album.toLowerCase());
-
     final bool substringTitleMatch = (lowerTitle.isNotEmpty && otherLower.isNotEmpty) &&
         (lowerTitle.contains(otherLower) || otherLower.contains(lowerTitle));
 
@@ -290,10 +264,8 @@ class TrackEntity {
         other.duration > 0 &&
         (duration - other.duration).abs() <= 4;
 
-    if (sameArtist && (durationMatch || tightDuration)) {
-      if (substringTitleMatch || hasDubKeyword || sameAlbum) {
-        return true;
-      }
+    if (sameArtist && (durationMatch || tightDuration) && substringTitleMatch) {
+      return true;
     }
 
     return false;
@@ -553,12 +525,14 @@ class TrackEntity {
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) return true;
-    return other is TrackEntity &&
-        (other.id == id || other.deduplicationKey == deduplicationKey);
+    if (other is! TrackEntity) return false;
+    final keyA = id.isNotEmpty ? id : deduplicationKey;
+    final keyB = other.id.isNotEmpty ? other.id : other.deduplicationKey;
+    return keyA == keyB;
   }
 
   @override
-  int get hashCode => deduplicationKey.hashCode;
+  int get hashCode => (id.isNotEmpty ? id : deduplicationKey).hashCode;
 
   @override
   String toString() => 'TrackEntity(id: $id, title: $title, artist: $artist, source: $source)';

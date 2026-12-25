@@ -9,17 +9,14 @@ import '../auth/auth_manager.dart';
 import 'favorites_manager.dart';
 import 'history_manager.dart';
 import 'playlist_manager.dart';
+import 'collaborative_playlist_service.dart';
 import '../auth/supabase_service.dart';
 import '../platform/error_handler.dart';
 import '../platform/app_logger.dart';
 
 enum SyncStatus { idle, syncing, synced, offline, error }
 
-/// Unified Cloud Sync Manager for Paatu Paadava
-/// Consolidates all cloud library operations into a single architectural component:
-/// - Single joined query (eliminates N+1 fetch) for fast, scalable synchronization.
-/// - Defense-in-depth user-scoped mutations (.eq('user_id', ...) & row id).
-/// - Reactive sync status notifier (SyncStatus.syncing, synced, offline, error) for UI visibility.
+/// Unified Cloud Sync Manager for Paatu Paadava.
 class SyncManager {
   static const Uuid _uuid = Uuid();
   static bool _isSyncing = false;
@@ -324,37 +321,18 @@ class SyncManager {
 
   // ================= Direct User-Scoped Mutations ================= //
 
-  /// Creates a playlist with instant local persistence and asynchronous Supabase cloud sync
-  /// Idempotently reuses existing playlist if title already exists, preventing duplicates
+  /// Creates a playlist with instant local persistence and Supabase cloud sync.
+  /// Appends a numeric suffix if a playlist with the same title already exists.
   static Future<UserPlaylist> createPlaylist(String title, {List<Song>? initialTracks}) async {
-    final cleanTitle = title.trim().isEmpty ? 'My Playlist' : title.trim();
-
-    // Idempotency check: Does a playlist with this title already exist?
-    final existingList = PlaylistManager.getPlaylists();
-    UserPlaylist? existing;
-    for (final p in existingList) {
-      if (p.title.trim().toLowerCase() == cleanTitle.toLowerCase()) {
-        existing = p;
-        break;
-      }
-    }
-
-    if (existing != null) {
-      // If playlist already exists, append new tracks without creating a duplicate!
-      if (initialTracks != null && initialTracks.isNotEmpty) {
-        for (final track in initialTracks) {
-          if (!existing.tracks.any((t) => t.id == track.id)) {
-            existing.tracks.add(track);
-          }
-        }
-        await PlaylistManager.savePlaylistDirectly(existing);
-
-        final supaUser = SupabaseService.currentUser;
-        if (supaUser != null) {
-          await pushPlaylistToCloud(existing, supaUser.id);
-        }
-      }
-      return existing;
+    final baseTitle = title.trim().isEmpty ? 'My Playlist' : title.trim();
+    final existingTitles = PlaylistManager.getPlaylists()
+        .map((p) => p.title.trim().toLowerCase())
+        .toSet();
+    var cleanTitle = baseTitle;
+    var suffix = 2;
+    while (existingTitles.contains(cleanTitle.toLowerCase())) {
+      cleanTitle = '$baseTitle ($suffix)';
+      suffix++;
     }
 
     final supaUser = SupabaseService.currentUser;
@@ -431,6 +409,7 @@ class SyncManager {
     pl.tracks.add(trackToAdd);
     await PlaylistManager.savePlaylistDirectly(pl);
 
+    if (pl.isCollaborative) await CollaborativePlaylistService.flushPendingTrackAdds();
     if (supaUser != null && client != null) {
       try {
         // Try inserting with added_by column
@@ -469,6 +448,7 @@ class SyncManager {
             'position': newPosition,
           }, onConflict: 'playlist_id, track_id');
         } catch (err) {
+          await CollaborativePlaylistService.queuePendingTrackAdd(playlistId, trackToAdd, newPosition);
           debugPrint('[SyncManager] Remote track insert notice: $err');
         }
       }

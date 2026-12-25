@@ -494,5 +494,37 @@ void main() {
       expect(player.volume, closeTo(0.25, 0.01));
       expect(player.volumeHistory.every((v) => (v - 1.0).abs() > 0.05), isTrue);
     });
+
+    test('15. replaceUpcomingQueue does not duplicate queue and preserves isUserEnqueued flags (J8/J9)', () async {
+      final songs = List.generate(10, (i) => createSampleSong('j8_song_$i', 'Track $i'));
+      await queueHandler.loadQueue(songs, initialIndex: 0, autoPlay: false);
+      expect(queueHandler.queue.length, equals(10));
+
+      // Simulate smart shuffle reordering upcoming tracks with one user-enqueued item
+      final userPick = createSampleSong('j8_song_5', 'Track 5').copyWith(isUserEnqueued: true);
+      final reordered = [
+        userPick,
+        ...songs.sublist(1).where((s) => s.id != 'j8_song_5').toList().reversed,
+      ];
+      await queueHandler.replaceUpcomingQueue(reordered);
+
+      final idsAfterOn = queueHandler.queue.map((s) => s.id).toList();
+      expect(idsAfterOn.length, equals(10));
+      expect(idsAfterOn.toSet().length, equals(10));
+      expect(queueHandler.queue.where((s) => s.isUserEnqueued).map((s) => s.id).toList(), equals(['j8_song_5']));
+
+      // Simulate turning smart shuffle off (restoring sequential order)
+      await queueHandler.replaceUpcomingQueue(songs.sublist(1));
+      final idsAfterOff = queueHandler.queue.map((s) => s.id).toList();
+      expect(idsAfterOff.length, equals(10));
+      expect(idsAfterOff.toSet().length, equals(10));
+      expect(queueHandler.queue.where((s) => s.isUserEnqueued), isEmpty);
+
+      // Simulate turning smart shuffle on again
+      await queueHandler.replaceUpcomingQueue(songs.sublist(1).reversed.toList());
+      final idsAfterOnAgain = queueHandler.queue.map((s) => s.id).toList();
+      expect(idsAfterOnAgain.length, equals(10));
+      expect(idsAfterOnAgain.toSet().length, equals(10));
+    });
   });
 }

@@ -155,20 +155,16 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
     final b = _breakdown;
     if (b == null) return const SizedBox.shrink();
 
-    // Calculate Storage Allocations including Free Space
+    // Calculate real app storage usage (no fabricated device total/free space)
     final downloadsBytes = b.offlineAudioBytes;
     final cacheBytes = b.tempCacheBytes + b.imageCacheBytes;
-    final appBytes = b.hiveDatabaseBytes + (45 * 1024 * 1024); // Database + base runtime footprint
+    final appBytes = b.hiveDatabaseBytes;
     final usedBytes = downloadsBytes + cacheBytes + appBytes;
+    final denom = usedBytes > 0 ? usedBytes.toDouble() : 1.0;
 
-    // Relative capacity container (shows app vs free storage)
-    final capacityBytes = (usedBytes * 2.5).clamp(2 * 1024 * 1024 * 1024, 64 * 1024 * 1024 * 1024).toDouble();
-    final int freeBytes = (capacityBytes - usedBytes).clamp(0, capacityBytes.toInt()).toInt();
-
-    final appRatio = (appBytes / capacityBytes).clamp(0.01, 1.0);
-    final downloadsRatio = (downloadsBytes / capacityBytes).clamp(0.0, 1.0);
-    final cacheRatio = (cacheBytes / capacityBytes).clamp(0.0, 1.0);
-    final freeRatio = (freeBytes / capacityBytes).clamp(0.0, 1.0);
+    final appRatio = (appBytes / denom).clamp(0.0, 1.0);
+    final downloadsRatio = (downloadsBytes / denom).clamp(0.0, 1.0);
+    final cacheRatio = (cacheBytes / denom).clamp(0.0, 1.0);
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -184,7 +180,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Device Storage Allocation',
+                'App Storage Usage',
                 style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13, fontWeight: FontWeight.w500),
               ),
               Text(
@@ -195,33 +191,32 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
           ),
           const SizedBox(height: 16),
 
-          // Multi-Segmented Storage Bar: App, Downloads, Cache, Free Space
+          // Multi-Segmented Bar: actual App Data, Downloads, and Cache only
           ClipRRect(
             borderRadius: BorderRadius.circular(10),
             child: SizedBox(
               height: 14,
-              child: Row(
-                children: [
-                  Expanded(
-                    flex: (appRatio * 1000).toInt().clamp(10, 1000),
-                    child: Container(color: const Color(0xFF06B6D4)), // Cyan (App)
-                  ),
-                  if (downloadsBytes > 0)
-                    Expanded(
-                      flex: (downloadsRatio * 1000).toInt().clamp(10, 1000),
-                      child: Container(color: const Color(0xFFA855F7)), // Indigo (Downloads)
+              child: usedBytes == 0
+                  ? Container(color: const Color(0xFF334155))
+                  : Row(
+                      children: [
+                        if (appBytes > 0)
+                          Expanded(
+                            flex: (appRatio * 1000).toInt().clamp(10, 1000),
+                            child: Container(color: const Color(0xFF06B6D4)), // Cyan (App Data)
+                          ),
+                        if (downloadsBytes > 0)
+                          Expanded(
+                            flex: (downloadsRatio * 1000).toInt().clamp(10, 1000),
+                            child: Container(color: const Color(0xFFA855F7)), // Indigo (Downloads)
+                          ),
+                        if (cacheBytes > 0)
+                          Expanded(
+                            flex: (cacheRatio * 1000).toInt().clamp(10, 1000),
+                            child: Container(color: const Color(0xFFF59E0B)), // Amber (Cache)
+                          ),
+                      ],
                     ),
-                  if (cacheBytes > 0)
-                    Expanded(
-                      flex: (cacheRatio * 1000).toInt().clamp(10, 1000),
-                      child: Container(color: const Color(0xFFF59E0B)), // Amber (Cache)
-                    ),
-                  Expanded(
-                    flex: (freeRatio * 1000).toInt().clamp(20, 1000),
-                    child: Container(color: const Color(0xFF334155)), // Slate (Free Space)
-                  ),
-                ],
-              ),
             ),
           ),
           const SizedBox(height: 18),
@@ -231,10 +226,9 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
             spacing: 16,
             runSpacing: 12,
             children: [
-              _buildLegendItem(const Color(0xFF06B6D4), 'App & Data', StorageBreakdown.formatBytes(appBytes)),
+              _buildLegendItem(const Color(0xFF06B6D4), 'App Data', StorageBreakdown.formatBytes(appBytes)),
               _buildLegendItem(const Color(0xFFA855F7), 'Downloads', b.offlineAudioFormatted),
               _buildLegendItem(const Color(0xFFF59E0B), 'Cache', StorageBreakdown.formatBytes(cacheBytes)),
-              _buildLegendItem(const Color(0xFF334155), 'App Budget', StorageBreakdown.formatBytes(freeBytes)),
             ],
           ),
         ],

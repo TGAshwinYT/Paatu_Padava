@@ -246,6 +246,7 @@ class SleepTimerService extends ChangeNotifier {
   Future<void> triggerSleepNow() async {
     AppLogger.log('SleepTimerService', 'triggerSleepNow executed: pausing playback and disarming timer.');
     final restoreVol = _preFadeVolume;
+    _isFadingOut = false;
     cancel();
 
     try {
@@ -255,14 +256,14 @@ class SleepTimerService extends ChangeNotifier {
         try {
           await audioHandler.player.pause();
         } catch (e) {
-      AppLogger.debug('SleepTimerService', 'Handled exception: $e');
-    }
+          AppLogger.debug('SleepTimerService', 'Handled exception: $e');
+        }
         if (restoreVol != null) {
           try {
             await audioHandler.player.setVolume(restoreVol);
           } catch (e) {
-      AppLogger.debug('SleepTimerService', 'Handled exception: $e');
-    }
+            AppLogger.debug('SleepTimerService', 'Handled exception: $e');
+          }
         }
       }
     } catch (e) {

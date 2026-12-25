@@ -171,11 +171,16 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
   }
 
   Future<void> handleAutoplayQueueEnd(Song current) async {
+    final seedId = current.id;
+    final epoch = _autoplayPoolEpoch;
+    bool isStillCurrent() => currentSong?.id == seedId && _autoplayPoolEpoch == epoch;
     try {
       if (_inFlightPrefetchFuture != null) {
         await _inFlightPrefetchFuture;
+        if (!isStillCurrent()) return;
         if (_queueHandler.hasNext) {
           await _queueHandler.preloadUpcomingTracks(_queueHandler.currentIndex);
+          if (!isStillCurrent()) return;
           await _queueHandler.skipToNext(isUserInitiated: false, bypassTransitionLock: true);
           return;
         }
@@ -186,8 +191,10 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
         final fromPool = _popFromAutoplayPool(current, _autoplayWindowSize);
         if (fromPool.isNotEmpty) {
           await _queueHandler.addAutoSuggestions(fromPool, autoAdvanceIfCompleted: false);
+          if (!isStillCurrent()) return;
           if (_queueHandler.hasNext) {
             await _queueHandler.preloadUpcomingTracks(_queueHandler.currentIndex);
+            if (!isStillCurrent()) return;
             await _queueHandler.skipToNext(isUserInitiated: false, bypassTransitionLock: true);
             return;
           }
@@ -202,9 +209,11 @@ extension PlayerRecommendationsExt on PaatuAudioHandler {
         count: 6,
         allowLocalFallback: false,
       );
+      if (!isStillCurrent()) return;
 
       if (tracks.isEmpty) {
         final radioTracks = await RadioEngine.buildSongRadio(current);
+        if (!isStillCurrent()) return;
         tracks = radioTracks.where((s) => s.id != current.id).toList();
       }
 

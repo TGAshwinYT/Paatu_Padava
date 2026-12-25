@@ -491,7 +491,8 @@ class RemoteProviderSearch {
             'tracks': playlistTracks,
           };
         }
-      } else if (ytVideoId != null) {
+      }
+      if (ytVideoId != null) {
         final track = await YouTubeClient.resolveTrackFromUrl(clean);
         if (track != null) {
           return {

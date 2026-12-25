@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 import 'package:flutter/foundation.dart';
+import 'package:hive_flutter/hive_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 import '../../domain/models/track_entity.dart';
 import '../../domain/models/song.dart';
 import 'playlist_manager.dart';
@@ -23,46 +25,102 @@ class CollaborativePlaylistService {
     return 'PP-$randStr';
   }
 
-  /// Enables collaboration on an existing playlist, generating a sharable invite code
+  static const String _pendingAddsKey = 'pending_collab_track_adds';
+  static const Uuid _uuid = Uuid();
+
+  /// Queues a failed collaborative track addition in Hive so it replays before the next refresh.
+  static Future<void> queuePendingTrackAdd(String playlistId, Song song, int position) async {
+    if (!Hive.isBoxOpen('settings')) return;
+    final box = Hive.box('settings');
+    final raw = box.get(_pendingAddsKey);
+    final list = (raw is List) ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+    list.removeWhere((m) => m['playlist_id'] == playlistId && m['track_id'] == song.id);
+    list.add({
+      'playlist_id': playlistId,
+      'track_id': song.id,
+      'title': TrackEntity.sanitize(song.title),
+      'artist': TrackEntity.sanitize(song.artist),
+      'artwork_url': song.coverUrl,
+      'stream_url': song.streamUrl,
+      'source_type': song.source,
+      'position': position,
+      'added_by': song.addedBy,
+    });
+    await box.put(_pendingAddsKey, list);
+  }
+
+  /// Replays queued collaborative track additions before refreshing from cloud.
+  static Future<void> flushPendingTrackAdds() async {
+    final client = SupabaseService.client;
+    if (client == null || !Hive.isBoxOpen('settings')) return;
+    final box = Hive.box('settings');
+    final raw = box.get(_pendingAddsKey);
+    if (raw is! List || raw.isEmpty) return;
+    final remaining = <Map<String, dynamic>>[];
+    for (final item in raw) {
+      final m = Map<String, dynamic>.from(item as Map);
+      try {
+        await client.from('playlist_tracks').upsert({
+          'id': _uuid.v4(),
+          ...m,
+        }, onConflict: 'playlist_id, track_id');
+      } catch (_) {
+        remaining.add(m);
+      }
+    }
+    await box.put(_pendingAddsKey, remaining);
+  }
+
+  /// Enables collaboration on an existing playlist, generating a sharable invite code.
+  /// Returns null (without saving an unusable code) for guests or if cloud update fails.
   static Future<UserPlaylist?> enableCollaboration(String playlistId) async {
     final playlist = PlaylistManager.getPlaylist(playlistId);
     if (playlist == null) return null;
 
+    final client = SupabaseService.client;
+    final supaUser = SupabaseService.currentUser;
+    if (client == null || supaUser == null || supaUser.isAnonymous) {
+      debugPrint('[CollaborativePlaylistService] enableCollaboration requires a signed-in cloud account.');
+      return null;
+    }
+
     final code = playlist.inviteCode ?? generateInviteCode();
+    try {
+      await client.from('playlists').update({
+        'is_public': true,
+        'is_collaborative': true,
+        'invite_code': code,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', playlistId).eq('user_id', supaUser.id);
+    } catch (e) {
+      debugPrint('[CollaborativePlaylistService] enableCollaboration cloud update failed: $e');
+      return null;
+    }
+
     final updated = playlist.copyWith(
       isCollaborative: true,
       inviteCode: code,
     );
-
-    // Save locally
     await PlaylistManager.savePlaylistDirectly(updated);
-
-    // Update in Supabase cloud
-    final client = SupabaseService.client;
-    final supaUser = SupabaseService.currentUser;
-    if (client != null && supaUser != null && !supaUser.isAnonymous) {
-      try {
-        await client.from('playlists').update({
-          'is_public': true,
-          'is_collaborative': true,
-          'invite_code': code,
-          'updated_at': DateTime.now().toIso8601String(),
-        }).eq('id', playlistId).eq('user_id', supaUser.id);
-      } catch (e) {
-        debugPrint('[CollaborativePlaylistService] enableCollaboration cloud update notice: $e');
-      }
-    }
-
     return updated;
   }
 
-  /// Disables collaboration on a playlist
+  /// Disables collaboration on a playlist and revokes its invite code / public flag.
   static Future<UserPlaylist?> disableCollaboration(String playlistId) async {
     final playlist = PlaylistManager.getPlaylist(playlistId);
     if (playlist == null) return null;
 
-    final updated = playlist.copyWith(
+    final updated = UserPlaylist(
+      id: playlist.id,
+      title: playlist.title,
+      createdAt: playlist.createdAt,
+      tracks: playlist.tracks,
       isCollaborative: false,
+      inviteCode: null,
+      ownerId: playlist.ownerId,
+      isBlend: playlist.isBlend,
+      blendPartnerName: playlist.blendPartnerName,
+      tasteMatchScore: playlist.tasteMatchScore,
     );
 
     // Save locally
@@ -74,7 +132,9 @@ class CollaborativePlaylistService {
     if (client != null && supaUser != null && !supaUser.isAnonymous) {
       try {
         await client.from('playlists').update({
+          'is_public': false,
           'is_collaborative': false,
+          'invite_code': null,
           'updated_at': DateTime.now().toIso8601String(),
         }).eq('id', playlistId).eq('user_id', supaUser.id);
       } catch (e) {
@@ -104,6 +164,7 @@ class CollaborativePlaylistService {
           .from('playlists')
           .select('id, user_id, title, cover_url, is_collaborative, invite_code, created_at, playlist_tracks(id, track_id, title, artist, artwork_url, stream_url, source_type, position, added_by)')
           .eq('invite_code', cleanCode)
+          .eq('is_collaborative', true)
           .limit(1);
     } catch (e) {
       AppLogger.log('CollaborativePlaylistService', 'Column added_by select fallback: $e');
@@ -111,6 +172,7 @@ class CollaborativePlaylistService {
           .from('playlists')
           .select('id, user_id, title, cover_url, is_collaborative, invite_code, created_at, playlist_tracks(id, track_id, title, artist, artwork_url, stream_url, source_type, position)')
           .eq('invite_code', cleanCode)
+          .eq('is_collaborative', true)
           .limit(1);
     }
 
@@ -213,6 +275,7 @@ class CollaborativePlaylistService {
     void Function(List<Song> updatedTracks) onTracksUpdated,
   ) async {
     try {
+      await flushPendingTrackAdds();
       List<dynamic> trackRows;
       try {
         trackRows = await client

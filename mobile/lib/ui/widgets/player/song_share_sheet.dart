@@ -45,9 +45,10 @@ class _SongShareSheetState extends State<SongShareSheet> {
       if (byteData == null) return;
 
       final bytes = byteData.buffer.asUint8List();
-      final tempDir = await getTemporaryDirectory();
+      final docsDir = await getApplicationDocumentsDirectory();
       final sanitizedTitle = widget.song.title.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_');
-      final file = File('${tempDir.path}/share_${sanitizedTitle}_${DateTime.now().millisecondsSinceEpoch}.png');
+      final fileName = 'share_${sanitizedTitle}_${DateTime.now().millisecondsSinceEpoch}.png';
+      final file = File('${docsDir.path}/$fileName');
       await file.writeAsBytes(bytes);
 
       if (mounted) {
@@ -62,7 +63,7 @@ class _SongShareSheetState extends State<SongShareSheet> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Story Card saved to ${file.path.split("/").last}!',
+                    'Story Card saved to Documents/$fileName',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
@@ -89,18 +90,23 @@ class _SongShareSheetState extends State<SongShareSheet> {
   }
 
   void _copySongDetails() {
-    final text = '🎵 Listening to "${widget.song.title}" by ${widget.song.artist} on Paatu Padava!';
+    final hasYtLink = widget.song.source == 'youtube' && widget.song.id.isNotEmpty;
+    final baseText = '🎵 Listening to "${widget.song.title}" by ${widget.song.artist} on Paatu Padava!';
+    final text = hasYtLink ? '$baseText\nhttps://music.youtube.com/watch?v=${widget.song.id}' : baseText;
     Clipboard.setData(ClipboardData(text: text));
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         backgroundColor: const Color(0xFFA855F7),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        content: const Row(
+        content: Row(
           children: [
-            Icon(Icons.copy_rounded, color: Colors.white, size: 18),
-            SizedBox(width: 10),
-            Text('Song link copied to clipboard!', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            const Icon(Icons.copy_rounded, color: Colors.white, size: 18),
+            const SizedBox(width: 10),
+            Text(
+              hasYtLink ? 'Song link copied to clipboard!' : 'Song details copied to clipboard!',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
           ],
         ),
       ),

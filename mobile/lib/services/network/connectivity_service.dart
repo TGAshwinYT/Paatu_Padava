@@ -222,9 +222,7 @@ class ConnectivityService {
     }
     // Re-probe after a brief delay to detect quick reconnects or interface switches
     Timer(const Duration(seconds: 2), () {
-      if (!_isPaused) {
-        checkConnection();
-      }
+      checkConnection();
     });
   }
 

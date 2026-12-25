@@ -4,6 +4,7 @@ import '../../domain/models/song.dart';
 import '../../domain/models/app_error.dart';
 import '../network/saavn_client.dart';
 import '../youtube_client.dart';
+import '../network/connectivity_service.dart';
 import '../storage/settings_manager.dart';
 import 'fuzzy_search_service.dart';
 import '../platform/error_handler.dart';
@@ -788,7 +789,7 @@ class SearchProgressiveOrchestrator {
       }
 
       AppError? searchError;
-      if (userRankedSongs.isEmpty && ytSongs.isEmpty && initialAlbums.isEmpty && finalArtists.isEmpty && finalPlaylists.isEmpty && (saavnFailed && ytFailed)) {
+      if (userRankedSongs.isEmpty && ytSongs.isEmpty && initialAlbums.isEmpty && finalArtists.isEmpty && finalPlaylists.isEmpty && ((saavnFailed && ytFailed) || !ConnectivityService.isOnline.value)) {
         final offlineMatches = LocalCatalogSearch.searchDownloadedSongs(intent.cleanQuery);
         if (offlineMatches.isNotEmpty) {
           final offlineBundle = SearchResults(

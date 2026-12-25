@@ -16,11 +16,13 @@ Future<Map<String, dynamic>?> _getAlbumDetailsImpl({
         for (final a in searchAlbs) {
           final t = (a['title'] ?? a['name'] ?? '').toString().toLowerCase().trim();
           if (t.isEmpty) continue;
-          if (t == cleanTitle ||
-              t.contains(cleanTitle) ||
-              (t.length >= 4 && cleanTitle.contains(t))) {
+          if (t == cleanTitle) {
             match = a;
             break;
+          }
+          if (cleanTitle.length >= 4 &&
+              (t.startsWith('$cleanTitle ') || t.startsWith('$cleanTitle ('))) {
+            match ??= a;
           }
         }
         if (match != null) {
@@ -65,10 +67,9 @@ Future<Map<String, dynamic>?> _getAlbumDetailsImpl({
       final sAlb = s.album.toLowerCase().trim();
       if (sAlb.isEmpty) return false;
       return sAlb == cleanAlbum ||
-          sAlb.contains(cleanAlbum) ||
-          (sAlb.length >= 4 && cleanAlbum.contains(sAlb));
+          (cleanAlbum.length >= 4 &&
+              (sAlb.startsWith('$cleanAlbum ') || sAlb.startsWith('$cleanAlbum (')));
     }).toList();
-    if (songs.isEmpty) songs = searchResults;
   }
 
   if (songs.length <= 2) {

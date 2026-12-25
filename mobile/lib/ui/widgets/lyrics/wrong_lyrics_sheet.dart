@@ -25,6 +25,7 @@ class WrongLyricsSheet {
               if (q.isEmpty) return;
               setSheetState(() => isSearching = true);
               final results = await SongRepository.searchLyricsCandidates(q);
+              if (!context.mounted) return;
               setSheetState(() {
                 searchResults = results;
                 isSearching = false;

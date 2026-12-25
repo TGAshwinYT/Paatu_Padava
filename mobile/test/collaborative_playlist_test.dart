@@ -89,33 +89,30 @@ void main() {
       expect(code1, isNot(equals(code2)));
     });
 
-    test('enableCollaboration and disableCollaboration update local Hive playlist', () async {
+    test('enableCollaboration requires signed-in cloud session and disableCollaboration revokes invite code', () async {
       final original = UserPlaylist(
         id: 'local_collab_test',
         title: 'College Jam',
         createdAt: 1727710000000,
         tracks: [],
+        isCollaborative: true,
+        inviteCode: 'PP-OLD123456789',
       );
       await PlaylistManager.savePlaylistDirectly(original);
 
-      // Enable collaboration
-      final enabled = await CollaborativePlaylistService.enableCollaboration('local_collab_test');
-      expect(enabled, isNotNull);
-      expect(enabled!.isCollaborative, isTrue);
-      expect(enabled.inviteCode, isNotNull);
-      expect(enabled.inviteCode!.startsWith('PP-'), isTrue);
+      // J4: Without an active cloud session, enableCollaboration must fail closed (return null)
+      final enabledOffline = await CollaborativePlaylistService.enableCollaboration('local_collab_test');
+      expect(enabledOffline, isNull);
 
-      final inHive = PlaylistManager.getPlaylist('local_collab_test');
-      expect(inHive!.isCollaborative, isTrue);
-      expect(inHive.inviteCode, equals(enabled.inviteCode));
-
-      // Disable collaboration
+      // J3: Disable collaboration clears isCollaborative and revokes inviteCode
       final disabled = await CollaborativePlaylistService.disableCollaboration('local_collab_test');
       expect(disabled, isNotNull);
       expect(disabled!.isCollaborative, isFalse);
+      expect(disabled.inviteCode, isNull);
 
       final inHiveAfter = PlaylistManager.getPlaylist('local_collab_test');
       expect(inHiveAfter!.isCollaborative, isFalse);
+      expect(inHiveAfter.inviteCode, isNull);
     });
   });
 

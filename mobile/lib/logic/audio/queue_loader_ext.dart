@@ -122,6 +122,9 @@ extension QueueLoaderExt on AudioQueueHandler {
       _currentTrackIsFromUserQueue = false;
 
       NextTrackStrategyFactory.resetSession(initialAnchor: _currentTrack?.toSong());
+      if (isAudioHandlerInitialized) {
+        audioHandler.clearAutoplayPool();
+      }
 
       final activeSong = _currentTrack!.toSong();
       final currentRequestId = ++_loadRequestId;

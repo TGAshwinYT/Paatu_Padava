@@ -62,10 +62,11 @@ class _SyncedLyricsEmbedState extends State<SyncedLyricsEmbed> with WidgetsBindi
       if (_posSub != null && !_posSub!.isPaused) {
         _posSub?.pause();
       }
-    } else if (state == AppLifecycleState.resumed && audioHandler.player.playing) {
+    } else if (state == AppLifecycleState.resumed) {
       if (_posSub?.isPaused == true) {
         _posSub?.resume();
       }
+      _updateActiveIndexForPosition(audioHandler.player.position, immediate: true);
     }
   }
 

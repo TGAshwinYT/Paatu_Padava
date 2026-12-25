@@ -244,8 +244,12 @@ class YouTubeClient {
       YouTubePlaylistClient.resolveTrackFromUrl(_yt, url);
 
   /// Client-side YouTube Playlist importer.
-  static Future<List<Song>> getPlaylistTracks(String playlistIdOrUrl, {int limit = 150}) =>
-      YouTubePlaylistClient.getPlaylistTracks(_yt, playlistIdOrUrl, limit: limit);
+  static Future<List<Song>> getPlaylistTracks(
+    String playlistIdOrUrl, {
+    int limit = 150,
+    void Function(String notice)? onWarning,
+  }) =>
+      YouTubePlaylistClient.getPlaylistTracks(_yt, playlistIdOrUrl, limit: limit, onWarning: onWarning);
 
   static Future<List<Map<String, dynamic>>> searchPlaylists(String query, {int limit = 15}) =>
       YouTubePlaylistClient.searchPlaylists(_yt, query, limit: limit);

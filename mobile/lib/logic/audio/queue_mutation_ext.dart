@@ -331,8 +331,22 @@ extension QueueMutationExt on AudioQueueHandler {
 
   Future<void> _replaceUpcomingQueueImpl(List<dynamic> newUpcoming) async {
     _userQueue.clear();
+    if (_isShuffleEnabled && _contextShuffleIndices.isNotEmpty) {
+      final kept = _contextShuffleIndices.take(_contextIndex + 1).map((i) => _contextQueue[i]).toList();
+      _contextQueue..clear()..addAll(kept);
+      _contextShuffleIndices..clear()..addAll(List<int>.generate(kept.length, (i) => i));
+      _contextIndex = (kept.length - 1).clamp(0, kept.length);
+    } else if (_contextIndex >= 0 && _contextIndex + 1 < _contextQueue.length) {
+      _contextQueue.removeRange(_contextIndex + 1, _contextQueue.length);
+    }
     for (final raw in newUpcoming) {
-      _userQueue.add(AudioQueueHandler._toEntity(raw).copyWith(isUserEnqueued: true));
+      final entity = AudioQueueHandler._toEntity(raw);
+      if (entity.isUserEnqueued) {
+        _userQueue.add(entity);
+      } else {
+        _contextQueue.add(entity);
+        if (_isShuffleEnabled) _contextShuffleIndices.add(_contextQueue.length - 1);
+      }
     }
     _syncState();
     _invalidateUpcomingPlaylistSource();

@@ -456,6 +456,7 @@ class SongRepository {
   }) async {
     List<Song> fetchedSongs = [];
     String? imageUrl;
+    String? ytWarning;
 
     try {
       if (source == 'auto_album') {
@@ -466,7 +467,11 @@ class SongRepository {
           if (img.isNotEmpty) imageUrl = img;
         }
       } else if (source == 'youtube') {
-        fetchedSongs = await YouTubeClient.getPlaylistTracks(playlistId, limit: 150);
+        fetchedSongs = await YouTubeClient.getPlaylistTracks(
+          playlistId,
+          limit: 150,
+          onWarning: (notice) => ytWarning = notice,
+        );
       } else {
         final details = await SaavnClient.getPlaylistDetails(playlistId);
         if (details != null && details['songs'] is List<Song>) {
@@ -493,20 +498,7 @@ class SongRepository {
     }
     }
 
-    if (fetchedSongs.isEmpty) {
-      try {
-        final searchResults = await SaavnClient.search(playlistTitle, limit: 25);
-        if (searchResults.isNotEmpty) {
-          fetchedSongs = searchResults;
-        } else {
-          fetchedSongs = await YouTubeClient.search(playlistTitle, limit: 25);
-        }
-      } catch (e) {
-      AppLogger.debug('SongRepository', 'Handled exception: $e');
-    }
-    }
-
-    // Preserve all distinct curated tracks by unique ID (do not strip titles/durations)
+    // Preserve all distinct curated tracks by unique ID (do not substitute unrelated text search results)
     final List<Song> distinctTracks = [];
     final Set<String> seenIds = {};
     for (final s in fetchedSongs) {
@@ -518,6 +510,8 @@ class SongRepository {
     return {
       'image': imageUrl,
       'songs': distinctTracks,
+      if (ytWarning != null) 'warning': ytWarning,
+      if (distinctTracks.isEmpty) 'error': 'Unable to load playlist. Tap to retry.',
     };
   }
 

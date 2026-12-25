@@ -139,6 +139,7 @@ class HomeFeedProvider extends ChangeNotifier {
 
   String _currentLanguage = 'Tamil';
   String get currentLanguage => _currentLanguage;
+  int _feedRequestId = 0;
   bool _isInitialized = false;
 
   Future<void> init() async {
@@ -541,8 +542,11 @@ class HomeFeedProvider extends ChangeNotifier {
 
   /// Background revalidation of fresh Home Feed sections
   Future<void> _revalidateFeed(String lang) async {
+    final reqId = ++_feedRequestId;
+    bool isStale() => reqId != _feedRequestId || lang != _currentLanguage;
     try {
       await DefaultStreamResolver.waitForIdleResolution();
+      if (isStale()) return;
       // Parallel fetch for flagship editorial showcase, top 10 ranked chart, feeling mixes, and quick picks
       final extraFutures = Future.wait([
         SongRepository.getFlagshipShowcase(
@@ -565,6 +569,7 @@ class HomeFeedProvider extends ChangeNotifier {
     }
 
       final extra = await extraFutures;
+      if (isStale()) return;
       final heroShowcase = extra[0] as HeroShowcase;
       final top10Charts = extra[1] as List<RankedChartSong>;
       final feelingMixes = extra[2] as List<FeelingMix>;
@@ -643,6 +648,7 @@ class HomeFeedProvider extends ChangeNotifier {
           feedTracks: trending.isNotEmpty ? trending : madeForYou,
         );
 
+        if (isStale()) return;
         _state = HomeFeedState(
           madeForYou: SongRepository.ensureDistinctCovers(SongRepository.deduplicateSongs(madeForYou)),
           trendingMerged: SongRepository.ensureDistinctCovers(SongRepository.deduplicateSongs(trending)),
@@ -687,6 +693,7 @@ class HomeFeedProvider extends ChangeNotifier {
             .timeout(const Duration(seconds: 3), onTimeout: () => <TrackEntity>[])
             .catchError((_) => <TrackEntity>[]),
       ]);
+      if (isStale()) return;
 
       final trendingMerged = _filterCrossLanguageLeaks(results[0] as List<Song>, lang);
       final madeForYou = _filterCrossLanguageLeaks(results[1] as List<Song>, lang);
@@ -715,6 +722,7 @@ class HomeFeedProvider extends ChangeNotifier {
           newReleases.isNotEmpty ||
           heroShowcase.tracks.isNotEmpty;
 
+      if (isStale()) return;
       if (hasFreshData || _state.isEmpty) {
         final fallbackQuickTiles = ClientHomeFeedEngine.instance.generateQuickTiles(
           language: lang,
@@ -758,6 +766,7 @@ class HomeFeedProvider extends ChangeNotifier {
       final topSongs = _state.madeForYou.isNotEmpty ? _state.madeForYou : _state.trendingMerged;
       DefaultStreamResolver.prewarmSongs(topSongs, limit: 3);
     } catch (e, stack) {
+      if (isStale()) return;
       final appErr = ErrorHandler.resolve(e, stackTrace: stack, context: 'HomeFeedProvider.loadFeed');
       if (_state.isEmpty) {
         _state = _state.copyWith(

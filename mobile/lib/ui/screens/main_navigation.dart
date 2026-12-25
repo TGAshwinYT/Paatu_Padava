@@ -12,6 +12,8 @@ import '../widgets/navigation/mobile_landscape_shell.dart';
 import '../../services/audio/player_handler.dart';
 import '../../services/network/api_client.dart';
 import '../../services/network/connectivity_service.dart';
+import '../../services/platform/app_update_service.dart';
+import '../widgets/update_available_dialog.dart';
 import '../../services/storage/settings_manager.dart';
 import '../../services/storage/sync_manager.dart';
 import '../../services/storage/playback_persistence_service.dart';
@@ -42,6 +44,9 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     ConnectivityService.init();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_checkForAppUpdate());
+    });
     audioHandler.playbackErrorNotifier.addListener(_onPlaybackError);
     ApiClient.rateLimitNotice.addListener(_onRateLimitNotice);
     _playbackSaveTimer = Timer.periodic(const Duration(seconds: 10), (_) {
@@ -68,6 +73,14 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     ConnectivityService.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  Future<void> _checkForAppUpdate() async {
+    final info = await AppUpdateService.checkForUpdate(manual: false);
+    if (!mounted || info == null) return;
+    if (info.updateAvailable || info.forceUpdate) {
+      await UpdateAvailableDialog.show(context, info);
+    }
   }
 
   void _onRateLimitNotice() {

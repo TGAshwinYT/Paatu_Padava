@@ -409,6 +409,14 @@ class SyncManager {
     pl.tracks.add(trackToAdd);
     await PlaylistManager.savePlaylistDirectly(pl);
 
+    // Cancel any pending offline track delete if this track is re-added (M6)
+    final deleteKey = '$playlistId::${song.id}';
+    final pendingTrackDeletes = _getPendingTrackDeletes();
+    if (pendingTrackDeletes.contains(deleteKey)) {
+      final remaining = List<String>.from(pendingTrackDeletes)..remove(deleteKey);
+      await _setPendingTrackDeletes(remaining);
+    }
+
     if (pl.isCollaborative) await CollaborativePlaylistService.flushPendingTrackAdds();
     if (supaUser != null && client != null) {
       try {

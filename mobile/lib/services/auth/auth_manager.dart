@@ -9,6 +9,8 @@ import 'supabase_service.dart';
 import '../storage/sync_manager.dart';
 import '../storage/settings_manager.dart';
 import '../storage/playlist_manager.dart';
+import '../storage/favorites_manager.dart';
+import '../storage/history_manager.dart';
 import 'encrypted_hive_helper.dart';
 import 'secure_storage_service.dart';
 import '../platform/app_logger.dart';
@@ -344,6 +346,10 @@ class AuthManager {
           AppLogger.debug('AuthManager', 'Logout box clear ($boxName) notice: $e');
         }
       }
+      FavoritesManager.favoritesNotifier.value = const [];
+      HistoryManager.historyEntriesNotifier.value = const [];
+      HistoryManager.historyNotifier.value = const [];
+      HistoryManager.historySessionsNotifier.value = const [];
     }
     await SupabaseService.signOut();
   }

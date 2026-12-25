@@ -689,7 +689,7 @@ class PersonalRecommender:
         if len(results) < limit:
             try:
                 from services.youtube import get_trending_youtube
-                rec_lang = pref_langs[0].capitalize() if pref_langs else "Tamil"
+                rec_lang = next(iter(pref_langs)).capitalize() if pref_langs else "Tamil"
                 trending = await get_trending_youtube(rec_lang)
                 for t in trending:
                     tid = t.get("id")

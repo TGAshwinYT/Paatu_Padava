@@ -104,6 +104,7 @@ Future<String?> _startPartyImpl({String? pin}) async {
       );
 
       channel.subscribe((status, [error]) {
+        if (!identical(PartySyncCoordinator._partyChannel, channel)) return;
         AppLogger.debug('PartySyncCoordinator', 'Host channel status: $status');
         if (status == RealtimeSubscribeStatus.subscribed) {
           PartySyncCoordinator._reconnectTimer?.cancel();

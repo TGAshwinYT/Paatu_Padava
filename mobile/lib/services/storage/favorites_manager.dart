@@ -68,6 +68,15 @@ class FavoritesManager {
     final client = SupabaseService.client;
     if (supaUser == null || client == null) return;
 
+    // Cancel any pending offline unlike for this track on the current account (M6)
+    final pending = _getPendingDeletes(supaUser.id);
+    if (pending.contains(song.id)) {
+      final remaining = List<String>.from(pending)..remove(song.id);
+      unawaited(_setPendingDeletes(remaining, supaUser.id).catchError((Object e) {
+        AppLogger.debug('FavoritesManager', 'Pending delete cancel notice: $e');
+      }));
+    }
+
     Future(() async {
       try {
         await client.from('liked_songs').upsert({
@@ -86,28 +95,37 @@ class FavoritesManager {
     });
   }
 
-  static const String _pendingDeleteKey = 'pending_deleted_favorites';
+  static String _pendingDeleteKeyFor(String? userId) {
+    if (userId != null && userId.isNotEmpty) {
+      return 'pending_deleted_favorites_$userId';
+    }
+    return 'pending_deleted_favorites';
+  }
 
-  static List<String> _getPendingDeletes() {
+  static List<String> _getPendingDeletes([String? userId]) {
     if (!Hive.isBoxOpen('settings')) return const [];
-    final raw = Hive.box('settings').get(_pendingDeleteKey);
+    final key = _pendingDeleteKeyFor(userId ?? SupabaseService.currentUser?.id);
+    final raw = Hive.box('settings').get(key);
     return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
   }
 
-  static Future<void> _setPendingDeletes(List<String> ids) async {
+  static Future<void> _setPendingDeletes(List<String> ids, [String? userId]) async {
     if (!Hive.isBoxOpen('settings')) return;
-    await Hive.box('settings').put(_pendingDeleteKey, ids);
+    final key = _pendingDeleteKeyFor(userId ?? SupabaseService.currentUser?.id);
+    await Hive.box('settings').put(key, ids);
   }
 
-  /// Asynchronously delete a favorite from Supabase (with persistent tombstone retry)
+  /// Asynchronously delete a favorite from Supabase (with user-scoped persistent tombstone retry)
   static void _deleteFavoriteFromCloud(String songId) {
-    final pending = _getPendingDeletes().toSet()..add(songId);
-    unawaited(_setPendingDeletes(pending.toList()).catchError((Object e) {
+    final supaUser = SupabaseService.currentUser;
+    final client = SupabaseService.client;
+    final userId = supaUser?.id;
+
+    final pending = _getPendingDeletes(userId).toSet()..add(songId);
+    unawaited(_setPendingDeletes(pending.toList(), userId).catchError((Object e) {
       AppLogger.debug('FavoritesManager', 'Pending delete persist notice: $e');
     }));
 
-    final supaUser = SupabaseService.currentUser;
-    final client = SupabaseService.client;
     if (supaUser == null || client == null) return;
 
     Future(() async {
@@ -117,8 +135,8 @@ class FavoritesManager {
             .delete()
             .eq('user_id', supaUser.id)
             .eq('track_id', songId);
-        final remaining = _getPendingDeletes()..remove(songId);
-        await _setPendingDeletes(remaining);
+        final remaining = List<String>.from(_getPendingDeletes(userId))..remove(songId);
+        await _setPendingDeletes(remaining, userId);
       } catch (e) {
         debugPrint('[FavoritesManager] Cloud favorite delete notice: $e');
       }

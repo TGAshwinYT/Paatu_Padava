@@ -1,6 +1,7 @@
 import '../../domain/models/song.dart';
 import '../platform/app_logger.dart';
 import 'playlist_manager.dart';
+import 'sync_manager.dart';
 
 /// BloomeeTunes-style automatic replacement of dead track IDs inside local
 /// guest & account playlists once a verified playable copy is resolved.
@@ -38,6 +39,9 @@ class PlaylistTrackReplacer {
             ..clear()
             ..addAll(nextTracks);
           await PlaylistManager.savePlaylistDirectly(pl, scope: scope);
+          if (scope == PlaylistScope.account) {
+            await SyncManager.removeSongFromPlaylist(pl.id, oldTrackId);
+          }
           updatedCount++;
         }
       }

@@ -190,7 +190,10 @@ class PartySyncCoordinator {
   }
 
   static Map<String, dynamic> _signCloudPayload(Map<String, dynamic> payload) {
-    final clean = Map<String, dynamic>.from(payload)..remove('token');
+    final clean = Map<String, dynamic>.from(payload)
+      ..remove('token')
+      ..remove('type')
+      ..remove('event');
     if (_sessionSecret.isEmpty) return clean;
     final ts = (clean['sigTs'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
     clean['sigTs'] = ts;
@@ -239,7 +242,9 @@ class PartySyncCoordinator {
     if ((now - ts).abs() > 300000) return false;
     final unsigned = Map<String, dynamic>.from(payload)
       ..remove('sig')
-      ..remove('token');
+      ..remove('token')
+      ..remove('type')
+      ..remove('event');
     final expectedSig = PartyLanAccelerator.computePacketSignature(
       partyCode ?? '',
       'msg',

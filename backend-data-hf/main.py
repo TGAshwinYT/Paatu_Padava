@@ -133,7 +133,7 @@ from auth_utils import get_current_user, get_current_user_optional
 
 logger = logging.getLogger(__name__)
 from base import Base
-from routers import music, music_discovery, music_catalog, auth, playlists, history, users, utils
+from routers import music, music_discovery, music_catalog, auth, playlists, history, users, utils, app_update
 from services.youtube import get_trending_youtube
 from services.recommender import personal_recommender
 from trie import Trie
@@ -469,6 +469,7 @@ app.include_router(playlists.router)
 app.include_router(history.router)
 app.include_router(users.router)
 app.include_router(utils.router)
+app.include_router(app_update.router)
 
 @app.get("/music/spotify/token", include_in_schema=False)
 @app.get("/music/spotify-token", include_in_schema=False)

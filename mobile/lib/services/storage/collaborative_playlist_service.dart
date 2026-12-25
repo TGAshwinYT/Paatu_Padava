@@ -49,6 +49,20 @@ class CollaborativePlaylistService {
     await box.put(_pendingAddsKey, list);
   }
 
+  /// Cancels any queued collaborative track add when the track is removed offline (M6).
+  static Future<void> cancelPendingTrackAdd(String playlistId, String trackId) async {
+    if (!Hive.isBoxOpen('settings')) return;
+    final box = Hive.box('settings');
+    final raw = box.get(_pendingAddsKey);
+    if (raw is! List || raw.isEmpty) return;
+    final list = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+    final before = list.length;
+    list.removeWhere((m) => m['playlist_id'] == playlistId && m['track_id'] == trackId);
+    if (list.length != before) {
+      await box.put(_pendingAddsKey, list);
+    }
+  }
+
   /// Replays queued collaborative track additions before refreshing from cloud.
   static Future<void> flushPendingTrackAdds() async {
     final client = SupabaseService.client;

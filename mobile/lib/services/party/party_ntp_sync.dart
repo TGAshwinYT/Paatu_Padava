@@ -35,6 +35,7 @@ void _handleNtpPongImpl(
       previousOffset: PartySyncCoordinator.clockOffsetMsNotifier.value,
     );
     PartySyncCoordinator.clockOffsetMsNotifier.value = offset;
+    PartyLanAccelerator.peerClockOffsetMs = offset;
     if (isLan || !PartyLanAccelerator.isLanActiveNotifier.value) {
       PartySyncCoordinator.measuredRttMsNotifier.value = sample.rtt;
     }

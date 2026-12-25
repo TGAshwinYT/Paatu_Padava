@@ -107,7 +107,8 @@ bool _verifyIncomingPacketImpl(
 
   final now = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
   final isClockSyncPacket = event == 'ping' || event == 'pong';
-  if (!isClockSyncPacket && (now - ts).abs() > PartyLanAccelerator.maxClockSkewMs) {
+  final expectedSenderNow = now + PartyLanAccelerator.peerClockOffsetMs;
+  if (!isClockSyncPacket && (expectedSenderNow - ts).abs() > PartyLanAccelerator.maxClockSkewMs) {
     return false;
   }
 

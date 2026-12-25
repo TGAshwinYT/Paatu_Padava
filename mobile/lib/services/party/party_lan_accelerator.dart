@@ -22,6 +22,8 @@ class LanJoinerPeer {
 class PartyLanAccelerator {
   static const int defaultPort = 45454;
   static const int maxClockSkewMs = 10000;
+  /// Measured clock offset (`senderEpochMs - localEpochMs`) applied during LAN packet checks (M8).
+  static int peerClockOffsetMs = 0;
   static const int _maxSeenSignatures = 512;
   static final LinkedHashSet<String> _seenPacketSigs = LinkedHashSet<String>();
   static RawDatagramSocket? _socket;

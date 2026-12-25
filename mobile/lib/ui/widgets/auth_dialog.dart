@@ -97,7 +97,10 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
           ),
         );
       } else {
-        setState(() => _errorMessage = 'Invalid email or password. Please verify your credentials.');
+        setState(
+          () => _errorMessage = AuthManager.authNoticeNotifier.value ??
+              'Invalid email or password. Please verify your credentials.',
+        );
       }
     } catch (e) {
       if (!mounted) return;

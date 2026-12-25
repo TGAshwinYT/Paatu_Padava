@@ -19,6 +19,7 @@ Future<String?> _startPartyImpl({String? pin}) async {
   PartySyncCoordinator.partyPinNotifier.value = effectivePin;
   PartySyncCoordinator.roleNotifier.value = PartyRole.host;
   PartySyncCoordinator.clockOffsetMsNotifier.value = 0;
+  PartyLanAccelerator.peerClockOffsetMs = 0;
   PartySyncCoordinator.currentDriftMsNotifier.value = 0;
 
   final selfPeer = PeerDeviceInfo(
@@ -247,6 +248,7 @@ Future<void> _leavePartyImpl() async {
   PartySyncCoordinator.partyPinNotifier.value = null;
   PartySyncCoordinator._sessionSecret = '';
   PartySyncCoordinator.clockOffsetMsNotifier.value = 0;
+  PartyLanAccelerator.peerClockOffsetMs = 0;
   PartySyncCoordinator.measuredRttMsNotifier.value = 0;
   PartySyncCoordinator.currentDriftMsNotifier.value = 0;
   PartySyncCoordinator.peerCountNotifier.value = 0;

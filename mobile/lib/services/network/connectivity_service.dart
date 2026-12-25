@@ -59,33 +59,42 @@ class ConnectivityService {
   static Future<String> detectNetworkType() async {
     try {
       final interfaces = await NetworkInterface.list();
+      bool hasWifi = false;
+      bool hasCellular = false;
       for (final iface in interfaces) {
         final name = iface.name.toLowerCase();
+        // Skip VPN/tunnel interfaces that can mask active Wi-Fi (M13)
+        if (name.startsWith('tun') ||
+            name.startsWith('utun') ||
+            name.startsWith('tap') ||
+            name.startsWith('ppp') ||
+            name.startsWith('wg')) {
+          continue;
+        }
         if (iface.addresses.any((a) => !a.isLoopback)) {
           if (name.contains('wlan') ||
               name.contains('wi-fi') ||
               name.contains('wifi') ||
               name.contains('eth')) {
-            return 'wifi';
-          }
-          // On iOS/macOS, Wi-Fi and wired Ethernet use en0/en* (cellular uses pdp_ip*).
-          if (!kIsWeb &&
+            hasWifi = true;
+          } else if (!kIsWeb &&
               (Platform.isIOS || Platform.isMacOS) &&
               name.startsWith('en') &&
-              !name.contains('utun') &&
               !name.contains('awdl') &&
               !name.contains('llw')) {
-            return 'wifi';
-          }
-          if (name.contains('rmnet') ||
+            hasWifi = true;
+          } else if (name.contains('rmnet') ||
               name.contains('ccmni') ||
               name.contains('pdp') ||
               name.contains('wwan') ||
               name.contains('cell')) {
-            return 'cellular';
+            hasCellular = true;
           }
         }
       }
+      // Prefer Wi-Fi/Ethernet whenever both interfaces are present (M13)
+      if (hasWifi) return 'wifi';
+      if (hasCellular) return 'cellular';
     } catch (e) {
       AppLogger.debug('ConnectivityService', 'Handled exception: $e');
     }

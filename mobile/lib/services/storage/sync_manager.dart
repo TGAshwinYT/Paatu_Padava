@@ -464,33 +464,40 @@ class SyncManager {
     return true;
   }
 
-  static const String _pendingTrackDeletesKey = 'pending_deleted_playlist_tracks';
+  static String _scopedKey(String base, String? userId) =>
+      (userId != null && userId.isNotEmpty) ? '${base}_$userId' : base;
 
-  static List<String> _getPendingTrackDeletes() {
+  static List<String> _getPendingList(String base, [String? userId]) {
     if (!Hive.isBoxOpen('settings')) return const [];
-    final raw = Hive.box('settings').get(_pendingTrackDeletesKey);
+    final raw = Hive.box('settings').get(_scopedKey(base, userId ?? SupabaseService.currentUser?.id));
     return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
   }
 
-  static Future<void> _setPendingTrackDeletes(List<String> keys) async {
+  static Future<void> _setPendingList(String base, List<String> items, [String? userId]) async {
     if (!Hive.isBoxOpen('settings')) return;
-    await Hive.box('settings').put(_pendingTrackDeletesKey, keys);
+    await Hive.box('settings').put(_scopedKey(base, userId ?? SupabaseService.currentUser?.id), items);
   }
 
-  /// Removes a song from a playlist, updating local Hive and Supabase with tombstone retry
+  static List<String> _getPendingTrackDeletes([String? u]) => _getPendingList('pending_deleted_playlist_tracks', u);
+  static Future<void> _setPendingTrackDeletes(List<String> k, [String? u]) => _setPendingList('pending_deleted_playlist_tracks', k, u);
+
+  /// Removes a song from a playlist, updating local Hive and Supabase with user-scoped tombstone retry
   static Future<void> removeSongFromPlaylist(String playlistId, String songId) async {
     final pl = PlaylistManager.getPlaylist(playlistId);
     if (pl == null) return;
 
     pl.tracks.removeWhere((t) => t.id == songId);
     await PlaylistManager.savePlaylistDirectly(pl);
-
-    final key = '$playlistId::$songId';
-    final pending = _getPendingTrackDeletes().toSet()..add(key);
-    await _setPendingTrackDeletes(pending.toList());
+    await CollaborativePlaylistService.cancelPendingTrackAdd(playlistId, songId);
 
     final supaUser = SupabaseService.currentUser;
     final client = SupabaseService.client;
+    final userId = supaUser?.id;
+
+    final key = '$playlistId::$songId';
+    final pending = _getPendingTrackDeletes(userId).toSet()..add(key);
+    await _setPendingTrackDeletes(pending.toList(), userId);
+
     if (supaUser != null && client != null) {
       try {
         await client
@@ -498,8 +505,8 @@ class SyncManager {
             .delete()
             .eq('playlist_id', playlistId)
             .eq('track_id', songId);
-        final remaining = _getPendingTrackDeletes()..remove(key);
-        await _setPendingTrackDeletes(remaining);
+        final remaining = List<String>.from(_getPendingTrackDeletes(userId))..remove(key);
+        await _setPendingTrackDeletes(remaining, userId);
       } catch (e) {
         debugPrint('[SyncManager] Remote track delete notice: $e');
       }
@@ -529,27 +536,19 @@ class SyncManager {
     }
   }
 
-  static const String _pendingPlaylistDeletesKey = 'pending_deleted_playlists';
-
-  static List<String> _getPendingPlaylistDeletes() {
-    if (!Hive.isBoxOpen('settings')) return const [];
-    final raw = Hive.box('settings').get(_pendingPlaylistDeletesKey);
-    return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
-  }
-
-  static Future<void> _setPendingPlaylistDeletes(List<String> ids) async {
-    if (!Hive.isBoxOpen('settings')) return;
-    await Hive.box('settings').put(_pendingPlaylistDeletesKey, ids);
-  }
+  static List<String> _getPendingPlaylistDeletes([String? u]) => _getPendingList('pending_deleted_playlists', u);
+  static Future<void> _setPendingPlaylistDeletes(List<String> i, [String? u]) => _setPendingList('pending_deleted_playlists', i, u);
 
   /// Deletes a playlist with user-scoped defense in depth and persistent tombstone retry
   static Future<void> deletePlaylist(String playlistId) async {
-    await PlaylistManager.deletePlaylistDirectly(playlistId);
-    final pending = _getPendingPlaylistDeletes().toSet()..add(playlistId);
-    await _setPendingPlaylistDeletes(pending.toList());
-
     final supaUser = SupabaseService.currentUser;
     final client = SupabaseService.client;
+    final userId = supaUser?.id;
+
+    await PlaylistManager.deletePlaylistDirectly(playlistId);
+    final pending = _getPendingPlaylistDeletes(userId).toSet()..add(playlistId);
+    await _setPendingPlaylistDeletes(pending.toList(), userId);
+
     if (supaUser != null && client != null) {
       try {
         await client
@@ -557,8 +556,8 @@ class SyncManager {
             .delete()
             .eq('id', playlistId)
             .eq('user_id', supaUser.id);
-        final remaining = _getPendingPlaylistDeletes()..remove(playlistId);
-        await _setPendingPlaylistDeletes(remaining);
+        final remaining = List<String>.from(_getPendingPlaylistDeletes(userId))..remove(playlistId);
+        await _setPendingPlaylistDeletes(remaining, userId);
       } catch (e) {
         debugPrint('[SyncManager] Remote delete notice: $e');
       }

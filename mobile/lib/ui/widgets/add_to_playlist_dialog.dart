@@ -23,6 +23,7 @@ class AddToPlaylistDialog extends StatefulWidget {
 class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
   final TextEditingController _titleController = TextEditingController();
   bool _isCreating = false;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -31,19 +32,25 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
   }
 
   Future<void> _handleCreatePlaylist() async {
+    if (_isSubmitting) return;
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
 
-    final pl = await PlaylistManager.createPlaylist(title, initialTracks: [widget.song]);
-    if (!mounted) return;
-    Navigator.pop(context);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('Created "${pl.title}" and added song!'),
-        backgroundColor: const Color(0xFFA855F7),
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+    setState(() => _isSubmitting = true);
+    try {
+      final pl = await PlaylistManager.createPlaylist(title, initialTracks: [widget.song]);
+      if (!mounted) return;
+      Navigator.pop(context);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Created "${pl.title}" and added song!'),
+          backgroundColor: const Color(0xFFA855F7),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -180,7 +187,7 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
-                  onPressed: _handleCreatePlaylist,
+                  onPressed: _isSubmitting ? null : _handleCreatePlaylist,
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFA855F7),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),

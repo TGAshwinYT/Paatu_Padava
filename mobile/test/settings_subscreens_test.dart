@@ -133,7 +133,7 @@ void main() {
       expect(find.text('Dark Indigo'), findsOneWidget);
       expect(find.text('Dynamic Fluid Mesh Gradient'), findsOneWidget);
       expect(find.text('Romanize Indic Lyrics'), findsOneWidget);
-      expect(find.text('Keep Screen Awake'), findsOneWidget);
+      expect(find.text('Keep Screen Awake'), findsNothing);
 
       // Toggle Dark Indigo
       await tester.tap(find.text('Dark Indigo'));

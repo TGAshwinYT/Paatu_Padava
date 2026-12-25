@@ -39,9 +39,13 @@ class BatteryOptimizationModal {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Battery & Background Playback',
-                          style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                        const Expanded(
+                          child: Text(
+                            'Battery & Background Playback',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                          ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.close_rounded, color: Colors.white70),
@@ -135,6 +139,7 @@ class BatteryOptimizationModal {
                               onPressed: () async {
                                 await BatteryOptimizationService.openBatteryOptimizationSettings();
                                 await Future.delayed(const Duration(seconds: 1));
+                                if (!ctx.mounted) return;
                                 setModalState(() {});
                               },
                               icon: const Icon(Icons.settings_outlined, size: 16),

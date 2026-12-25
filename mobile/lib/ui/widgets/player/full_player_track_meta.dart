@@ -143,7 +143,7 @@ class FullPlayerTrackMeta extends StatelessWidget {
                               Icon(Icons.download_done_rounded, size: 10, color: Color(0xFF34D399)),
                               SizedBox(width: 3.5),
                               Text(
-                                'LOSSLESS',
+                                'OFFLINE',
                                 style: TextStyle(
                                   color: Color(0xFF34D399),
                                   fontSize: 9.5,

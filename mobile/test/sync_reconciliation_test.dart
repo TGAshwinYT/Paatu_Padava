@@ -130,7 +130,7 @@ void main() {
       }
     });
 
-    test('Creating a playlist with an existing title reuses existing playlist instead of duplicating', () async {
+    test('Creating a playlist with an existing title appends a numeric suffix (L1)', () async {
       final songA = Song(id: 's_01', title: 'Song 1', artist: 'Artist 1', album: '', duration: 180, coverUrl: '');
       final pl1 = await SyncManager.createPlaylist('My Playlist', initialTracks: [songA]);
 
@@ -141,11 +141,12 @@ void main() {
       final songB = Song(id: 's_02', title: 'Song 2', artist: 'Artist 2', album: '', duration: 200, coverUrl: '');
       final pl2 = await SyncManager.createPlaylist('  my playlist  ', initialTracks: [songB]);
 
-      // Verifies no duplicate playlist was created!
-      expect(PlaylistManager.getPlaylists().length, equals(1));
-      expect(pl2.id, equals(pl1.id));
-      expect(pl2.tracks.length, equals(2));
-      expect(pl2.tracks.map((t) => t.id), containsAll(['s_01', 's_02']));
+      // Verifies a distinct suffixed playlist was created instead of mutating the existing one
+      expect(PlaylistManager.getPlaylists().length, equals(2));
+      expect(pl2.id, isNot(equals(pl1.id)));
+      expect(pl2.title.toLowerCase(), equals('my playlist (2)'));
+      expect(pl1.tracks.map((t) => t.id), equals(['s_01']));
+      expect(pl2.tracks.map((t) => t.id), equals(['s_02']));
     });
 
     test('Adding duplicate song to playlist is cleanly rejected', () async {

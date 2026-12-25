@@ -55,8 +55,10 @@ List<Song> enforceArtistDispersionAndNoBackToBack(
 }) {
   final List<Song> result = [];
   final List<Song> deferred = [];
-  final Map<String, int> artistCounts = {};
   String lastArtist = QueueCooldownManager.normalizeArtistKey(seedArtist);
+  final Map<String, int> artistCounts = {
+    if (lastArtist.isNotEmpty) lastArtist: 1,
+  };
 
   for (final c in candidates) {
     if (result.length >= count) break;

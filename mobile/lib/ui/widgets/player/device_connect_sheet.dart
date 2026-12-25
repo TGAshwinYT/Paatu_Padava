@@ -563,8 +563,9 @@ class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTick
               // Listen Together / Party Mode Action Bar
               InkWell(
                 onTap: () {
+                  final rootCtx = Navigator.of(context, rootNavigator: true).context;
                   Navigator.of(context).pop();
-                  PartyModeSheet.show(context);
+                  PartyModeSheet.show(rootCtx);
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Container(

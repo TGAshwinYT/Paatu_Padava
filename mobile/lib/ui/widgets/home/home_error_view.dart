@@ -63,10 +63,12 @@ class HomeErrorView extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
               children: [
-                if (isOffline) ...[
+                if (isOffline)
                   OutlinedButton.icon(
                     icon: const Icon(Icons.download_done_rounded, size: 18, color: AppColors.electricCyan),
                     label: Text(
@@ -85,8 +87,6 @@ class HomeErrorView extends StatelessWidget {
                       );
                     },
                   ),
-                  const SizedBox(width: 12),
-                ],
                 ElevatedButton.icon(
                   icon: const Icon(Icons.refresh_rounded, size: 18, color: Colors.white),
                   label: Text(

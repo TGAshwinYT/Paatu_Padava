@@ -85,7 +85,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
 
       if (success) {
         final nav = Navigator.of(context, rootNavigator: true);
-        final messenger = ScaffoldMessenger.of(context);
+        final messenger = ScaffoldMessenger.of(nav.context);
         nav.pop();
         if (AuthManager.pendingGuestImportCountNotifier.value > 0) {
           await GuestPlaylistImportDialog.showIfNeeded(nav.context);
@@ -167,7 +167,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
     final user = AuthManager.currentUser;
     final hasTaste = user != null && user.preferredLanguages.isNotEmpty && user.favoriteArtists.length >= 3;
     final nav = Navigator.of(context, rootNavigator: true);
-    final messenger = ScaffoldMessenger.of(context);
+    final messenger = ScaffoldMessenger.of(nav.context);
     nav.pop();
     if (AuthManager.pendingGuestImportCountNotifier.value > 0) {
       await GuestPlaylistImportDialog.showIfNeeded(nav.context);

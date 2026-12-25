@@ -81,11 +81,12 @@ void main() {
       expect(CatalogSoundIndex.search('kaathal').first.title, equals('Kaadhal Mazhai'));
     });
 
-    test('SearchCache aliases sound keys for 0ms cross-spelling hits', () {
+    test('SearchCache does not alias different phonetic queries (J7)', () {
       final cached = SearchResults(songs: [_song('s1', 'Punchiri')]);
       SearchCache.put('punchiri', cached);
 
-      final hit = SearchCache.get('punjiri');
+      expect(SearchCache.get('punjiri'), isNull);
+      final hit = SearchCache.get('punchiri');
       expect(hit, isNotNull);
       expect(hit!.songs.first.title, equals('Punchiri'));
     });

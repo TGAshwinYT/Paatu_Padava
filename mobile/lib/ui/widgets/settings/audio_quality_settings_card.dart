@@ -82,10 +82,15 @@ class AudioQualitySettingsCard extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Crossfade Transitions',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                        const Expanded(
+                          child: Text(
+                            'Crossfade Transitions',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                          ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           crossfadeSec == 0 ? 'Off (Gapless)' : '${crossfadeSec}s',
                           style: const TextStyle(color: Color(0xFF818CF8), fontWeight: FontWeight.bold, fontSize: 13),
@@ -236,14 +241,17 @@ class AudioQualitySettingsCard extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Download Quality', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
-                        SizedBox(height: 2),
-                        Text('Target bitrate for offline downloads', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
-                      ],
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Download Quality', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14)),
+                          SizedBox(height: 2),
+                          Text('Target bitrate for offline downloads', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12)),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     DropdownButton<String>(
                       value: downloadQuality,
                       dropdownColor: const Color(0xFF1E293B),

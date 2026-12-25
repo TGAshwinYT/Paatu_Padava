@@ -126,8 +126,11 @@ class _CreateBlendSheetState extends State<CreateBlendSheet> {
       );
 
       if (mounted) {
+        final rootContext = Navigator.of(context, rootNavigator: true).context;
         Navigator.of(context).pop();
-        _showBlendMatchDialog(context, blend);
+        if (rootContext.mounted) {
+          _showBlendMatchDialog(rootContext, blend);
+        }
       }
     } finally {
       if (mounted) setState(() => _isCreating = false);

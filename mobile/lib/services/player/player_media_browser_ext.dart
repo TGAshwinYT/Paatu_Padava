@@ -75,6 +75,15 @@ extension PlayerMediaBrowserExt on PaatuAudioHandler {
     for (final song in history) {
       if (song.id == mediaId) return song.toMediaItem();
     }
+    final downloaded = DownloadManager.getDownloadedSongs();
+    for (final song in downloaded) {
+      if (song.id == mediaId) return song.toMediaItem();
+    }
+    for (final pl in PlaylistManager.getPlaylists()) {
+      for (final song in pl.tracks) {
+        if (song.id == mediaId) return song.toMediaItem();
+      }
+    }
     return null;
   }
 

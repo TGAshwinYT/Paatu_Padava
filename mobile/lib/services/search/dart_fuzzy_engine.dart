@@ -13,7 +13,6 @@ class DartFuzzyEngine implements FuzzyEngine {
   TrigramIndex<String> _trigramIndex = TrigramIndex<String>();
   final Map<String, String> _normToId = {};
   final Map<String, String> _idToText = {};
-  final Set<String> _lowercaseTerms = <String>{};
 
   @override
   String get name => 'dart';
@@ -33,14 +32,12 @@ class DartFuzzyEngine implements FuzzyEngine {
     final nextTri = TrigramIndex<String>();
     _normToId.clear();
     _idToText.clear();
-    _lowercaseTerms.clear();
 
     for (final entry in entries) {
       final term = entry.text.trim();
       if (term.isEmpty) continue;
       _idToText[entry.id] = term;
-      _normToId[_normKey(term)] = entry.id;
-      _lowercaseTerms.add(term.toLowerCase());
+      _normToId.putIfAbsent(_normKey(term), () => entry.id);
       nextBk.insert(term);
       nextSym.insert(term);
       nextTri.insert(term, payload: entry.id);

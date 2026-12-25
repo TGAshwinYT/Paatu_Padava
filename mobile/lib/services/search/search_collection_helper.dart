@@ -166,7 +166,8 @@ class SearchCollectionHelper {
 
   /// Lazily hydrates the full tracklist for an album or playlist on demand
   static Future<List<Song>> hydrateCollectionTracks(CollectionSummary summary) async {
-    final cached = hydratedCollectionCache.get(summary.id);
+    final cacheKey = '${summary.type.name}:${summary.id}';
+    final cached = hydratedCollectionCache.get(cacheKey);
     if (cached != null) return cached;
 
     List<Song> songs = [];
@@ -186,8 +187,8 @@ class SearchCollectionHelper {
           playlistTitle: summary.title,
           source: src,
         );
-        if (details['tracks'] is List<Song>) {
-          songs = details['tracks'] as List<Song>;
+        if (details['songs'] is List<Song>) {
+          songs = details['songs'] as List<Song>;
         }
       }
     } catch (e) {
@@ -195,7 +196,7 @@ class SearchCollectionHelper {
     }
 
     if (songs.isNotEmpty) {
-      hydratedCollectionCache.put(summary.id, songs);
+      hydratedCollectionCache.put(cacheKey, songs);
     }
     return songs;
   }
@@ -276,10 +277,15 @@ class SearchCollectionHelper {
         isExplicitMixRequest: isExplicitMixRequest,
       );
 
-      final combinedVersions = <Song>[
-        ...primary.versions,
-        ...alternates.where((alt) => !primary.versions.any((v) => v.id == alt.id && v.source == alt.source)),
-      ];
+      final seenVersionKeys = <String>{
+        for (final v in primary.versions) '${v.source}:${v.id}',
+      };
+      final combinedVersions = <Song>[...primary.versions];
+      for (final alt in alternates) {
+        if (seenVersionKeys.add('${alt.source}:${alt.id}')) {
+          combinedVersions.add(alt);
+        }
+      }
 
       final hydratedPrimary = primary.copyWith(
         versions: combinedVersions,

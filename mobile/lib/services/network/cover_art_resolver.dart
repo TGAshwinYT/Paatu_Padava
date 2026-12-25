@@ -360,131 +360,147 @@ class CoverArtResolver {
 
   /// Queries the iTunes Search API and validates match against title, artist, and duration
   static Future<String?> _queryITunes(Song song) async {
+    final ownsClient = _httpClient == null;
     final client = _httpClient ?? http.Client();
     final cleanTitle = _cleanSongTitle(song.title);
     final primaryArtist = _cleanArtistName(song.primaryArtist.isNotEmpty ? song.primaryArtist : song.artist);
 
-    if (cleanTitle.isEmpty) return null;
-
-    final query = primaryArtist.isNotEmpty ? '$cleanTitle $primaryArtist' : cleanTitle;
-    final uri = Uri.parse('https://itunes.apple.com/search?term=${Uri.encodeQueryComponent(query)}&entity=song&limit=5');
-
-    final response = await client.get(uri, headers: {
-      'User-Agent': 'PaatuPadava/1.0 (Mobile; Android/iOS)',
-      'Accept': 'application/json',
-    }).timeout(requestTimeout);
-
-    if (response.statusCode != 200) return null;
-
-    final data = json.decode(response.body) as Map<String, dynamic>;
-    final results = data['results'] as List<dynamic>? ?? [];
-
-    for (final item in results) {
-      if (item is! Map<String, dynamic>) continue;
-
-      final trackName = item['trackName']?.toString() ?? '';
-      final artistName = item['artistName']?.toString() ?? '';
-      final trackTimeMillis = item['trackTimeMillis'] as num?;
-      final artworkUrl100 = item['artworkUrl100']?.toString() ?? '';
-
-      if (artworkUrl100.isEmpty) continue;
-
-      // Safeguard 1: Duration verification (relaxed for video intro/outro padding)
-      if (song.duration > 0 && trackTimeMillis != null) {
-        final candDurationSec = (trackTimeMillis / 1000).round();
-        final diff = (candDurationSec - song.duration).abs();
-        final maxTolerance = song.source == 'youtube' ? 35 : durationToleranceSec;
-        if (diff > maxTolerance) {
-          continue; // Rejected due to duration mismatch
-        }
-      }
-
-      // Safeguard 2: Title verification
-      if (!_isTitleMatch(cleanTitle, trackName)) {
-        continue;
-      }
-
-      // Safeguard 3: Artist verification (if artist is specified)
-      if (primaryArtist.isNotEmpty && !_isArtistMatch(primaryArtist, artistName)) {
-        continue;
-      }
-
-      // Match validated! Upgrade artwork from 100x100 to 1000x1000bb
-      var highRes = artworkUrl100
-          .replaceAll('100x100bb', '1000x1000bb')
-          .replaceAll('100x100', '1000x1000');
-      if (highRes.startsWith('http://')) {
-        highRes = highRes.replaceFirst('http://', 'https://');
-      }
-
-      AppLogger.log('CoverArtResolver', 'Matched iTunes studio cover for "${song.title}" -> $highRes');
-      return highRes;
+    if (cleanTitle.isEmpty) {
+      if (ownsClient) client.close();
+      return null;
     }
 
-    return null;
+    try {
+      final query = primaryArtist.isNotEmpty ? '$cleanTitle $primaryArtist' : cleanTitle;
+      final uri = Uri.parse('https://itunes.apple.com/search?term=${Uri.encodeQueryComponent(query)}&entity=song&limit=5');
+
+      final response = await client.get(uri, headers: {
+        'User-Agent': 'PaatuPadava/1.0 (Mobile; Android/iOS)',
+        'Accept': 'application/json',
+      }).timeout(requestTimeout);
+
+      if (response.statusCode != 200) return null;
+
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final results = data['results'] as List<dynamic>? ?? [];
+
+      for (final item in results) {
+        if (item is! Map<String, dynamic>) continue;
+
+        final trackName = item['trackName']?.toString() ?? '';
+        final artistName = item['artistName']?.toString() ?? '';
+        final trackTimeMillis = item['trackTimeMillis'] as num?;
+        final artworkUrl100 = item['artworkUrl100']?.toString() ?? '';
+
+        if (artworkUrl100.isEmpty) continue;
+
+        // Safeguard 1: Duration verification (relaxed for video intro/outro padding)
+        if (song.duration > 0 && trackTimeMillis != null) {
+          final candDurationSec = (trackTimeMillis / 1000).round();
+          final diff = (candDurationSec - song.duration).abs();
+          final maxTolerance = song.source == 'youtube' ? 35 : durationToleranceSec;
+          if (diff > maxTolerance) {
+            continue; // Rejected due to duration mismatch
+          }
+        }
+
+        // Safeguard 2: Title verification
+        if (!_isTitleMatch(cleanTitle, trackName)) {
+          continue;
+        }
+
+        // Safeguard 3: Artist verification (if artist is specified)
+        if (primaryArtist.isNotEmpty && !_isArtistMatch(primaryArtist, artistName)) {
+          continue;
+        }
+
+        // Match validated! Upgrade artwork from 100x100 to 1000x1000bb
+        var highRes = artworkUrl100
+            .replaceAll('100x100bb', '1000x1000bb')
+            .replaceAll('100x100', '1000x1000');
+        if (highRes.startsWith('http://')) {
+          highRes = highRes.replaceFirst('http://', 'https://');
+        }
+
+        AppLogger.log('CoverArtResolver', 'Matched iTunes studio cover for "${song.title}" -> $highRes');
+        return highRes;
+      }
+
+      return null;
+    } finally {
+      if (ownsClient) client.close();
+    }
   }
 
   /// Queries the Deezer Search API as secondary fallback
   static Future<String?> _queryDeezer(Song song) async {
+    final ownsClient = _httpClient == null;
     final client = _httpClient ?? http.Client();
     final cleanTitle = _cleanSongTitle(song.title);
     final primaryArtist = _cleanArtistName(song.primaryArtist.isNotEmpty ? song.primaryArtist : song.artist);
 
-    if (cleanTitle.isEmpty) return null;
-
-    final query = primaryArtist.isNotEmpty ? '$cleanTitle $primaryArtist' : cleanTitle;
-    final uri = Uri.parse('https://api.deezer.com/search?q=${Uri.encodeQueryComponent(query)}&limit=5');
-
-    final response = await client.get(uri, headers: {
-      'User-Agent': 'PaatuPadava/1.0',
-      'Accept': 'application/json',
-    }).timeout(requestTimeout);
-
-    if (response.statusCode != 200) return null;
-
-    final data = json.decode(response.body) as Map<String, dynamic>;
-    final results = data['data'] as List<dynamic>? ?? [];
-
-    for (final item in results) {
-      if (item is! Map<String, dynamic>) continue;
-
-      final trackTitle = item['title']?.toString() ?? '';
-      final artist = item['artist'] as Map<String, dynamic>?;
-      final artistName = artist?['name']?.toString() ?? '';
-      final durationSec = item['duration'] as num?;
-      final album = item['album'] as Map<String, dynamic>?;
-      final coverUrl = album?['cover_xl']?.toString() ?? album?['cover_big']?.toString() ?? '';
-
-      if (coverUrl.isEmpty) continue;
-
-      // Safeguard 1: Duration verification
-      if (song.duration > 0 && durationSec != null) {
-        final diff = (durationSec.toInt() - song.duration).abs();
-        if (diff > durationToleranceSec) {
-          continue;
-        }
-      }
-
-      // Safeguard 2: Title verification
-      if (!_isTitleMatch(cleanTitle, trackTitle)) {
-        continue;
-      }
-
-      // Safeguard 3: Artist verification
-      if (primaryArtist.isNotEmpty && !_isArtistMatch(primaryArtist, artistName)) {
-        continue;
-      }
-
-      var highRes = coverUrl;
-      if (highRes.startsWith('http://')) {
-        highRes = highRes.replaceFirst('http://', 'https://');
-      }
-
-      AppLogger.log('CoverArtResolver', 'Matched Deezer studio cover for "${song.title}" -> $highRes');
-      return highRes;
+    if (cleanTitle.isEmpty) {
+      if (ownsClient) client.close();
+      return null;
     }
 
-    return null;
+    try {
+      final query = primaryArtist.isNotEmpty ? '$cleanTitle $primaryArtist' : cleanTitle;
+      final uri = Uri.parse('https://api.deezer.com/search?q=${Uri.encodeQueryComponent(query)}&limit=5');
+
+      final response = await client.get(uri, headers: {
+        'User-Agent': 'PaatuPadava/1.0',
+        'Accept': 'application/json',
+      }).timeout(requestTimeout);
+
+      if (response.statusCode != 200) return null;
+
+      final data = json.decode(response.body) as Map<String, dynamic>;
+      final results = data['data'] as List<dynamic>? ?? [];
+
+      for (final item in results) {
+        if (item is! Map<String, dynamic>) continue;
+
+        final trackTitle = item['title']?.toString() ?? '';
+        final artist = item['artist'] as Map<String, dynamic>?;
+        final artistName = artist?['name']?.toString() ?? '';
+        final durationSec = item['duration'] as num?;
+        final album = item['album'] as Map<String, dynamic>?;
+        final coverUrl = album?['cover_xl']?.toString() ?? album?['cover_big']?.toString() ?? '';
+
+        if (coverUrl.isEmpty) continue;
+
+        // Safeguard 1: Duration verification
+        if (song.duration > 0 && durationSec != null) {
+          final diff = (durationSec.toInt() - song.duration).abs();
+          if (diff > durationToleranceSec) {
+            continue;
+          }
+        }
+
+        // Safeguard 2: Title verification
+        if (!_isTitleMatch(cleanTitle, trackTitle)) {
+          continue;
+        }
+
+        // Safeguard 3: Artist verification
+        if (primaryArtist.isNotEmpty && !_isArtistMatch(primaryArtist, artistName)) {
+          continue;
+        }
+
+        var highRes = coverUrl;
+        if (highRes.startsWith('http://')) {
+          highRes = highRes.replaceFirst('http://', 'https://');
+        }
+
+        AppLogger.log('CoverArtResolver', 'Matched Deezer studio cover for "${song.title}" -> $highRes');
+        return highRes;
+      }
+
+      return null;
+    } finally {
+      if (ownsClient) client.close();
+    }
   }
 
   /// Clean root title for search and verification

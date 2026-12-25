@@ -217,7 +217,7 @@ class LyricsSanitizer {
     primary = primary
         .replaceAll(
           RegExp(
-            r'^[^\w\s\u0B80-\u0BFF\u0C00-\u0C7F\u0900-\u097F]+|[^\w\s\u0B80-\u0BFF\u0C00-\u0C7F\u0900-\u097F]+$',
+            r'^[^\w\s\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u0900-\u097F]+|[^\w\s\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u0900-\u097F]+$',
           ),
           '',
         )
@@ -237,7 +237,7 @@ class LyricsSanitizer {
             '')
         .toLowerCase();
     if (candTitle.isEmpty) return true;
-    final tokenRegex = RegExp(r'[^a-z0-9\u0B80-\u0BFF\u0C00-\u0C7F\u0900-\u097F]+');
+    final tokenRegex = RegExp(r'[^a-z0-9\u0B80-\u0BFF\u0C00-\u0C7F\u0C80-\u0CFF\u0D00-\u0D7F\u0900-\u097F]+');
     final candTokens = candTitle.split(tokenRegex).where((t) => t.length >= 2).toSet();
     if (candTokens.isEmpty) return true;
 

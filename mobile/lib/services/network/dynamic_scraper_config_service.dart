@@ -27,7 +27,7 @@ class DynamicScraperConfigService {
   static const String defaultSaavnBaseUrl = 'https://www.jiosaavn.com/api.php';
 
   static const String vrUserAgent =
-      'com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12; en_US; Quest 2; Build/SQ3A.220605.009.A1) gzip';
+      'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; en_US; Quest 3; Build/SQ3A.220605.009.A1) gzip';
   static const String iosUserAgent =
       'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_1_0 like Mac OS X)';
   static const String androidUserAgent =

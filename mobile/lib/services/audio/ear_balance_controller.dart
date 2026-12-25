@@ -167,6 +167,15 @@ class EarBalanceController {
 
   void dispose() {
     _routeDebounce?.cancel();
+    if (_initialized) {
+      DeviceConnectCoordinator.instance.currentDeviceNotifier.removeListener(_onRouteChanged);
+      SettingsManager.headphoneOnlyBalanceNotifier.removeListener(_recomputeAndApply);
+      SettingsManager.headphoneBalanceDbByDeviceNotifier.removeListener(_recomputeAndApply);
+      SettingsManager.bluetoothHeadphoneChoicesNotifier.removeListener(_onRouteChangedImmediate);
+      SettingsManager.monoAudioEnabledNotifier.removeListener(_recomputeAndApply);
+      SettingsManager.makeupGainDbNotifier.removeListener(_recomputeAndApply);
+      SettingsManager.desktopTreatOutputAsHeadphonesNotifier.removeListener(_onRouteChangedImmediate);
+    }
     unawaited(stopCalibrationTone().catchError((Object e) {
       AppLogger.debug('EarBalanceController', 'Dispose stop notice: $e');
     }));

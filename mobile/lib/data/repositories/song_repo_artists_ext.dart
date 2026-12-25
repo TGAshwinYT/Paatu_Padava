@@ -90,7 +90,7 @@ Future<List<Map<String, dynamic>>> _getPopularArtistsImpl({required String langu
             enriched.insert(0, {
               'id': 'fav_${SongRepository.normalizeArtist(faName)}',
               'name': faName,
-              'image': avatar.isNotEmpty ? avatar : (SongRepository._verifiedArtistAvatars.values.firstOrNull ?? ''),
+              'image': avatar,
             });
           }
         }

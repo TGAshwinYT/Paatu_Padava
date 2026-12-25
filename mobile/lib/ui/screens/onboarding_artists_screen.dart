@@ -398,7 +398,7 @@ class _OnboardingArtistsScreenState extends State<OnboardingArtistsScreen> with 
       if (newArtists.length >= 3) break;
     }
 
-    if (newArtists.isEmpty) return;
+    if (newArtists.isEmpty || !mounted) return;
 
     // Insert smoothly right after the tapped artist
     final insertPos = (sourceIndex + 1).clamp(0, _displayedArtists.length);
@@ -412,7 +412,7 @@ class _OnboardingArtistsScreenState extends State<OnboardingArtistsScreen> with 
       );
     }
 
-    if (mounted) setState(() {});
+    setState(() {});
   }
 
   Future<void> _handleSave() async {

@@ -29,14 +29,16 @@ class EqualizerSettingsScreen extends StatelessWidget {
           ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
             children: [
-              if (!kIsWeb && Platform.isAndroid) ...[
+              if (!kIsWeb) ...[
                 _buildSectionHeader('10-BAND EQUALIZER & DSP', Icons.tune_rounded),
                 const SizedBox(height: 10),
                 const EqualizerSettingsCard(),
-                const SizedBox(height: 20),
-                _buildSectionHeader('EARBUD STEREO BALANCE', Icons.headphones_rounded),
-                const SizedBox(height: 10),
-                const StereoBalanceCard(),
+                if (Platform.isAndroid) ...[
+                  const SizedBox(height: 20),
+                  _buildSectionHeader('EARBUD STEREO BALANCE', Icons.headphones_rounded),
+                  const SizedBox(height: 10),
+                  const StereoBalanceCard(),
+                ],
               ] else ...[
                 Container(
                   padding: const EdgeInsets.all(14),
@@ -46,7 +48,7 @@ class EqualizerSettingsScreen extends StatelessWidget {
                     border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
                   ),
                   child: Text(
-                    '10-Band Hardware Equalizer, Bass Boost, and 3D Spatial DSP run on Android audio hardware.',
+                    '10-Band Equalizer and DSP effects are available on mobile and desktop apps.',
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12),
                   ),
                 ),

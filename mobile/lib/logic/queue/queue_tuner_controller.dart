@@ -29,6 +29,7 @@ class QueueTunerController {
 
   QueueTunerMode get mode => modeNotifier.value;
   bool _isTuning = false;
+  int _tuneRequestId = 0;
 
   QueueTunerController({this.queueHandler});
 
@@ -42,6 +43,7 @@ class QueueTunerController {
     final currentSong = queueHandler!.currentSong;
     if (currentSong == null) return;
 
+    final reqId = ++_tuneRequestId;
     _isTuning = true;
     try {
       AppLogger.log('QueueTunerController', 'Switching tuner mode to "${newMode.name}" for "${currentSong.title}"');
@@ -61,8 +63,10 @@ class QueueTunerController {
           history: HistoryManager.getHistory(),
           count: 24,
         );
+        if (reqId != _tuneRequestId) return;
         if (baseCandidates.isEmpty) {
           baseCandidates = await RadioEngine.buildSongRadio(currentSong, limit: 20);
+          if (reqId != _tuneRequestId) return;
         }
       }
 
@@ -72,6 +76,7 @@ class QueueTunerController {
         candidates: baseCandidates,
         mode: newMode,
       );
+      if (reqId != _tuneRequestId) return;
 
       // 3. Update AudioQueueHandler upcoming auto-suggestions
       if (tunedCandidates.isNotEmpty) {
@@ -81,7 +86,9 @@ class QueueTunerController {
     } catch (e, stack) {
       AppLogger.recordError(e, stack, context: 'QueueTunerController.setTunerMode');
     } finally {
-      _isTuning = false;
+      if (reqId == _tuneRequestId) {
+        _isTuning = false;
+      }
     }
   }
 
@@ -194,12 +201,15 @@ class QueueTunerController {
 
     // If candidate pool didn't have enough familiar tracks, supplement from favorites/history
     if (ranked.where((s) => knownIds.contains(s.id)).length < 3) {
-      final targetLang = (seedSong.language ?? 'tamil').toLowerCase();
+      final seedLang = seedSong.language?.trim().toLowerCase();
+      final allowedLangs = (seedLang != null && seedLang.isNotEmpty)
+          ? {seedLang}
+          : SettingsManager.preferredLanguages.map((l) => l.trim().toLowerCase()).where((l) => l.isNotEmpty).toSet();
       final familiarGems = [...favorites, ...history].where((s) {
         if (s.isSameSongOrDub(seedSong)) return false;
         if (!seedIsDevotional && TrackQualityFilter.isDevotionalSong(s)) return false;
-        final sLang = s.language?.toLowerCase();
-        return sLang == null || sLang == targetLang;
+        final sLang = s.language?.trim().toLowerCase();
+        return sLang == null || sLang.isEmpty || allowedLangs.isEmpty || allowedLangs.contains(sLang);
       }).take(5);
 
       for (final g in familiarGems) {

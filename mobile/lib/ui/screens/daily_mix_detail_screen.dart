@@ -62,8 +62,13 @@ class _DailyMixDetailScreenState extends State<DailyMixDetailScreen> {
           ),
         ),
       );
-    } catch (_) {
-      if (mounted) setState(() => _isSavingPlaylist = false);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSavingPlaylist = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not save playlist: $e')),
+        );
+      }
     }
   }
 

@@ -87,7 +87,7 @@ class SearchFilterEngine {
         final artistTokens = artist.split(RegExp(r'\s+')).where((t) => t.length >= 2).toSet();
         final isRelevant = isDirectEntityMatch ||
             title.contains(cleanQuery) ||
-            cleanQuery.contains(title) ||
+            (title.length >= 4 && cleanQuery.contains(title)) ||
             artist.contains(cleanQuery) ||
             titleTokens.intersection(queryTokens).isNotEmpty ||
             artistTokens.intersection(queryTokens).isNotEmpty;
@@ -157,8 +157,11 @@ class SearchFilterEngine {
     if (cleanQuery.isEmpty) return rawPlaylists;
 
     final queryTokens = cleanQuery.split(RegExp(r'\s+')).where((t) => t.length >= 2).toSet();
-    final userPrefList = SettingsManager.preferredLanguages;
-    final prefLang = (language ?? (userPrefList.isNotEmpty ? userPrefList.first : '')).toLowerCase().trim();
+    final userPrefSet = {
+      ...SettingsManager.preferredLanguages.map((l) => l.toLowerCase().trim()).where((l) => l.isNotEmpty),
+      if (language != null && language.trim().isNotEmpty && language.trim().toLowerCase() != 'all')
+        language.trim().toLowerCase(),
+    };
     final foreignLangRegex = RegExp(r'\b(kannada|marathi|bhojpuri|punjabi|haryanvi|bengali|gujarati)\b', caseSensitive: false);
 
     final filtered = <Map<String, dynamic>>[];
@@ -168,8 +171,12 @@ class SearchFilterEngine {
       if (title.isEmpty) continue;
 
       final playlistLang = (p['language'] ?? p['more_info']?['language'] ?? '').toString().toLowerCase().trim();
-      if (foreignLangRegex.hasMatch(playlistLang) || foreignLangRegex.hasMatch(title)) {
-        if (!cleanQuery.contains('kannada') && !cleanQuery.contains('marathi') && !cleanQuery.contains('punjabi') && !title.contains(prefLang)) {
+      final matchedLang = foreignLangRegex.firstMatch(playlistLang)?.group(0)?.toLowerCase() ??
+          foreignLangRegex.firstMatch(title)?.group(0)?.toLowerCase();
+      if (matchedLang != null) {
+        final queryMentionsLang = cleanQuery.contains(matchedLang);
+        final inUserPrefs = userPrefSet.contains(matchedLang) || userPrefSet.any((l) => title.contains(l));
+        if (!queryMentionsLang && !inUserPrefs) {
           continue;
         }
       }

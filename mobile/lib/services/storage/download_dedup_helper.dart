@@ -115,6 +115,7 @@ class DownloadDedupHelper {
     if (cleanTarget.isEmpty) return null;
 
     for (final existing in downloadedSongs) {
+      if (_hasVariantMismatch(title, existing.title)) continue;
       final cleanExisting = cleanTitleForDedup(existing.title);
       if (!SpotifyTrackKey.sameTrack(
         titleA: cleanTarget,

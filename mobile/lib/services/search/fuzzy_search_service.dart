@@ -498,14 +498,15 @@ class FuzzySearchService {
     final clean = Song.sanitize(query).trim();
     if (clean.length <= 3) return null;
     final lower = clean.toLowerCase();
-    if (_correctionCache.containsKey(lower)) return _correctionCache.get(lower);
+    final cacheKey = '$lower|w=true';
+    if (_correctionCache.containsKey(cacheKey)) return _correctionCache.get(cacheKey);
     _ensureInitialized();
     if (_lowercaseCandidateSet.contains(lower)) {
-      _correctionCache.put(lower, null);
+      _correctionCache.put(cacheKey, null);
       return null;
     }
     if (_genericDiscoveryRegex.hasMatch(clean)) {
-      _correctionCache.put(lower, null);
+      _correctionCache.put(cacheKey, null);
       return null;
     }
 
@@ -515,13 +516,15 @@ class FuzzySearchService {
       if (hits.isNotEmpty) {
         final best = hits.first;
         final scorePct = (best.score * 100).round();
-        if (scorePct >= 65 && best.id.toLowerCase() != lower) {
+        if (scorePct >= 65 &&
+            best.id.toLowerCase() != lower &&
+            !_dropsQueryWords(clean, best.id)) {
           final res = FuzzyCorrectionResult(
             original: clean,
             corrected: best.id,
             score: scorePct,
           );
-          _correctionCache.put(lower, res);
+          _correctionCache.put(cacheKey, res);
           return res;
         }
       }
@@ -530,7 +533,7 @@ class FuzzySearchService {
     // 1. Fast O(1) SymSpell & O(log N) BK-Tree check (< 1ms)
     final fastResult = findCorrection(query);
     if (fastResult != null) {
-      _correctionCache.put(lower, fastResult);
+      _correctionCache.put(cacheKey, fastResult);
       return fastResult;
     }
 
@@ -552,19 +555,22 @@ class FuzzySearchService {
         final choiceTokens = best.choice.toLowerCase().split(_whitespaceSplitRegex).where((t) => t.length > 2).toSet();
         final extraTokens = choiceTokens.difference(queryTokens);
 
-        if (combinedScore >= 70 && best.choice.toLowerCase() != lower && extraTokens.length <= 1) {
+        if (combinedScore >= 70 &&
+            best.choice.toLowerCase() != lower &&
+            extraTokens.length <= 1 &&
+            !_dropsQueryWords(clean, best.choice)) {
           final res = FuzzyCorrectionResult(
             original: clean,
             corrected: Song.sanitize(best.choice),
             score: combinedScore,
           );
-          _correctionCache.put(lower, res);
+          _correctionCache.put(cacheKey, res);
           return res;
         }
       }
     }
 
-    _correctionCache.put(lower, null);
+    _correctionCache.put(cacheKey, null);
     return null;
   }
 

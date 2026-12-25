@@ -88,7 +88,7 @@ class SoundKeyScorer {
       if (favorites.any((f) => f.id == song.id)) {
         boost += 0.10;
       } else if (primaryArtist.length >= 3 &&
-          favorites.any((f) => f.artist.toLowerCase().contains(primaryArtist))) {
+          favorites.any((f) => f.artist.toLowerCase().split(RegExp(r'[,&/]')).first.trim() == primaryArtist)) {
         boost += 0.08;
       }
     }
@@ -96,7 +96,7 @@ class SoundKeyScorer {
     if (history != null && history.isNotEmpty && primaryArtist.length >= 3) {
       int artistPlays = 0;
       for (final h in history.take(60)) {
-        if (h.artist.toLowerCase().contains(primaryArtist)) {
+        if (h.artist.toLowerCase().split(RegExp(r'[,&/]')).first.trim() == primaryArtist) {
           artistPlays++;
           if (artistPlays >= 3) break;
         }
@@ -126,8 +126,9 @@ class SoundKeyScorer {
   }
 
   static bool titleMatchesOrPhonetic(String title, String queryLower) {
+    if (queryLower.isEmpty) return false;
     final t = title.toLowerCase().trim();
-    if (t == queryLower || t.contains(queryLower) || queryLower.contains(t)) return true;
+    if (t == queryLower || t.contains(queryLower) || (t.length >= 4 && queryLower.contains(t))) return true;
     if (t.length >= 3 && queryLower.length >= 3 && (t.length - queryLower.length).abs() <= 2) {
       if (BkTree.levenshteinDistance(t, queryLower, maxDistance: 2) <= 2) return true;
     }

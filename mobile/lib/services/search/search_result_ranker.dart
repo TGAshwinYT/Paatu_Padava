@@ -476,16 +476,16 @@ class SearchResultRanker {
         final bucket = bucketByCleanKey[song.cleanTitleKey];
         if (bucket != null) {
           for (final existing in bucket) {
-            if (song.duration == 0 || existing.duration == 0 || (existing.duration - song.duration).abs() <= 12) {
-              isDup = true;
-              break;
-            }
-            if (SearchQueryPlanner.isSameSong(
+            final sameSong = SearchQueryPlanner.isSameSong(
               titleA: existing.title,
               artistsA: existing.artist,
               titleB: song.title,
               artistsB: song.artist,
-            )) {
+            );
+            if (sameSong &&
+                (song.duration == 0 ||
+                    existing.duration == 0 ||
+                    (existing.duration - song.duration).abs() <= 12)) {
               isDup = true;
               break;
             }

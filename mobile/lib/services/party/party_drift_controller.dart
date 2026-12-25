@@ -128,6 +128,7 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
     final priorVolume = audioHandler.player.volume;
     audioHandler.player.setVolume(0.0).then((_) async {
       try {
+        if (PartySyncCoordinator.role != PartyRole.joiner) return;
         await audioHandler.seek(Duration(milliseconds: action.seekTargetMs!), isPartyDriven: true);
         _lastScheduledPlayActualEpochMs = DateTime.now().millisecondsSinceEpoch;
         _driftSmoother.reset();
@@ -136,6 +137,8 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
       } finally {
         await audioHandler.player.setVolume(priorVolume);
       }
+    }).catchError((Object e) {
+      AppLogger.debug('PartySyncCoordinator', 'Hard seek volume recovery notice: $e');
     });
   } else if (action.isMicroAdjusting) {
     _applySmoothedSpeed(action.playbackSpeed);

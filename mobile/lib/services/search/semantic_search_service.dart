@@ -274,18 +274,25 @@ class SemanticSearchService {
                   lyricSnippet: s.matchedLyricSnippet ?? '',
                 ))
             .toList(growable: false);
-        final ranked = rust_api.rankTracksBatch(
-          query: query,
-          candidates: inputs,
-          threshold: threshold,
+        final ranked = await compute(
+          _rustRankWorker,
+          _RustRankWorkerParams(query, inputs, threshold),
         );
-        final byId = {for (final s in songs) s.id: s};
+        final byId = <String, List<Song>>{};
+        for (final s in songs) {
+          (byId[s.id] ??= []).add(s);
+        }
         final out = <Song>[];
         for (final r in ranked) {
-          final song = byId.remove(r.id);
-          if (song != null) out.add(song);
+          final bucket = byId[r.id];
+          if (bucket != null && bucket.isNotEmpty) {
+            out.add(bucket.removeAt(0));
+            if (bucket.isEmpty) byId.remove(r.id);
+          }
         }
-        if (byId.isNotEmpty) out.addAll(byId.values);
+        for (final remaining in byId.values) {
+          out.addAll(remaining);
+        }
         return out;
       } catch (e) {
         debugPrint('[SemanticSearchService] Rust batch ranking fallback: $e');
@@ -293,6 +300,21 @@ class SemanticSearchService {
     }
     return compute(_rankWorker, _RankWorkerParams(songs, query, threshold));
   }
+}
+
+class _RustRankWorkerParams {
+  final String query;
+  final List<rust_ranking.TrackRankInput> candidates;
+  final double threshold;
+  const _RustRankWorkerParams(this.query, this.candidates, this.threshold);
+}
+
+List<rust_ranking.TrackRankResult> _rustRankWorker(_RustRankWorkerParams params) {
+  return rust_api.rankTracksBatch(
+    query: params.query,
+    candidates: params.candidates,
+    threshold: params.threshold,
+  );
 }
 
 class _RankWorkerParams {

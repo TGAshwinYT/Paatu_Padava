@@ -65,8 +65,12 @@ class SearchClickFeedbackService {
   static double getClickBoost(String query, String songId, {int? nowEpochMs}) {
     final norm = _normQuery(query);
     if (norm.isEmpty || songId.isEmpty) return 0.0;
-    final entry = _memoryCounts[norm]?[songId];
+    final queryMap = _memoryCounts[norm];
+    final entry = queryMap?[songId];
     if (entry == null || entry.count <= 0) return 0.0;
+    // Touch key for true LRU recency ordering
+    _memoryCounts.remove(norm);
+    _memoryCounts[norm] = queryMap!;
 
     final nowMs = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
     final ageDays = math.max(0.0, (nowMs - entry.lastTapMs) / 86400000.0);
@@ -85,35 +89,43 @@ class SearchClickFeedbackService {
 
     final nowMs = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
     String? evictedKey;
-    if (!_memoryCounts.containsKey(norm) && _memoryCounts.length >= maxQueries) {
+    Map<String, ({int count, int lastTapMs, String title})>? evictedValue;
+    final existingMap = _memoryCounts.remove(norm);
+    if (existingMap == null && _memoryCounts.length >= maxQueries) {
       evictedKey = _memoryCounts.keys.first;
-      _memoryCounts.remove(evictedKey);
+      evictedValue = _memoryCounts.remove(evictedKey);
     }
-    final map = _memoryCounts.putIfAbsent(
-      norm,
-      () => <String, ({int count, int lastTapMs, String title})>{},
-    );
+    final map = existingMap ?? <String, ({int count, int lastTapMs, String title})>{};
     final prev = map[song.id];
     map[song.id] = (
       count: (prev?.count ?? 0) + 1,
       lastTapMs: nowMs,
       title: song.title.trim().isNotEmpty ? song.title.trim() : (prev?.title ?? ''),
     );
+    _memoryCounts[norm] = map;
 
     _box ??= Hive.isBoxOpen(boxName) ? Hive.box(boxName) : null;
-    if (evictedKey != null) {
-      try {
-        await _box?.delete(evictedKey);
-      } catch (e) {
-        debugPrint('[SearchClickFeedbackService] Hive eviction delete failed for "$evictedKey": $e');
-      }
-    }
     try {
       final serialized = map.map(
         (k, v) => MapEntry(k, {'count': v.count, 'ts': v.lastTapMs, 'title': v.title}),
       );
       await _box?.put(norm, serialized);
+      if (evictedKey != null) {
+        await _box?.delete(evictedKey);
+      }
     } catch (e) {
+      // Roll back in-memory state so memory and Hive stay consistent
+      if (prev != null) {
+        map[song.id] = prev;
+      } else {
+        map.remove(song.id);
+      }
+      if (existingMap == null && map.isEmpty) {
+        _memoryCounts.remove(norm);
+      }
+      if (evictedKey != null && evictedValue != null) {
+        _memoryCounts[evictedKey] = evictedValue;
+      }
       debugPrint('[SearchClickFeedbackService] persist to Hive failed: $e');
       rethrow;
     }

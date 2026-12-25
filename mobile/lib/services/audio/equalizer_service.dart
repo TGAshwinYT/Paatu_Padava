@@ -63,6 +63,7 @@ class EqualizerService {
     _isBound = true;
     _hardwareBandCount = 10;
     _ensureSettingsListeners();
+    EarBalanceController.instance.init();
     applyCurrentBands();
   }
 
@@ -420,26 +421,26 @@ class EqualizerService {
 
   /// Sets bass boost level (0.0 to 1.0)
   static Future<void> setBassBoost(double value) async {
+    _ensureSettingsListeners();
     await SettingsManager.setBassBoost(value);
-    await applyBassBoost();
   }
 
   /// Sets virtualizer / spatial audio simulation level (0.0 to 1.0)
   static Future<void> setVirtualizer(double value) async {
+    _ensureSettingsListeners();
     await SettingsManager.setVirtualizer(value);
-    await applyVirtualizer();
   }
 
   /// Sets a single band gain and re-interpolates the 10-band UI curve onto hardware bands.
   static Future<void> setBandLevel(int bandIndex, double gainDb) async {
-    SettingsManager.setEqBand(bandIndex, gainDb);
-    await applyCurrentBands();
+    _ensureSettingsListeners();
+    await SettingsManager.setEqBand(bandIndex, gainDb);
   }
 
   /// Sets a preset and applies all band levels to native DSP
   static Future<void> setPreset(String presetKey) async {
-    SettingsManager.setEqPreset(presetKey);
-    await applyCurrentBands();
+    _ensureSettingsListeners();
+    await SettingsManager.setEqPreset(presetKey);
   }
 
   /// Opens native Android system equalizer panel if available

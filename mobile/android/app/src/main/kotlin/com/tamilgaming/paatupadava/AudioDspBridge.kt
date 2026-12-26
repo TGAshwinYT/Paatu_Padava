@@ -37,12 +37,8 @@ class AudioDspBridge private constructor(private val appContext: Context) {
     private var currentVocalAttenuation: Double = 0.0
     private val rustAudioProcessor: RustAudioProcessor? = try {
         val proc = RustAudioProcessor()
-        if (proc.isNativeAvailable) {
-            KaraokeDsp.getInstance().setRustProcessor(proc)
-            proc
-        } else {
-            null
-        }
+        KaraokeDsp.getInstance().setRustProcessor(proc)
+        proc
     } catch (_: Throwable) {
         null
     }
@@ -81,6 +77,25 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                 // Legacy path disabled; Ear Balance uses setEarBalance with route gating.
                 result.success(false)
             }
+            "setPartySurround" -> {
+                val enabled = call.argument<Boolean>("enabled") ?: false
+                val leftGain = (call.argument<Number>("leftGain")?.toDouble() ?: 1.0).toFloat()
+                val rightGain = (call.argument<Number>("rightGain")?.toDouble() ?: 1.0).toFloat()
+                val diffMix = (call.argument<Number>("diffMix")?.toDouble() ?: 0.0).toFloat()
+                val fallbackFloor = (call.argument<Number>("fallbackFloor")?.toDouble() ?: 0.0).toFloat()
+                val highPassHz = call.argument<Number>("highPassHz")?.toInt() ?: 0
+                val delayMs = call.argument<Number>("delayMs")?.toInt() ?: 0
+                rustAudioProcessor?.setPartySurround(
+                    enabled = enabled,
+                    leftGain = leftGain,
+                    rightGain = rightGain,
+                    diffMix = diffMix,
+                    fallbackFloor = fallbackFloor,
+                    highPassHz = highPassHz,
+                    delayMs = delayMs,
+                )
+                result.success(rustAudioProcessor != null)
+            }
             "setEarBalance" -> {
                 val balanceDb = (call.argument<Number>("balanceDb")?.toDouble() ?: 0.0).toFloat()
                 val makeupDb = (call.argument<Number>("makeupDb")?.toDouble() ?: 0.0).toFloat()
@@ -101,7 +116,7 @@ class AudioDspBridge private constructor(private val appContext: Context) {
             "getDspStatus" -> {
                 val karaokeStatus = KaraokeDsp.getInstance().getDspStatus()
                 val karaokeAttached = (karaokeStatus["attached"] as? Boolean) == true
-                val isRustDsp = rustAudioProcessor != null && karaokeAttached
+                val isRustDsp = rustAudioProcessor != null && rustAudioProcessor.isNativeAvailable && karaokeAttached
                 val earBalActive = EarBalanceState.getActiveRouteType() == "headphones" &&
                     (EarBalanceState.getTargetBalanceDb() != 0.0f ||
                         EarBalanceState.getTargetMakeupDb() != 0.0f ||

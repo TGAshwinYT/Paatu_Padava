@@ -245,6 +245,8 @@ Future<void> _leavePartyImpl() async {
 
   PartySyncCoordinator.roleNotifier.value = PartyRole.none;
   PartySyncCoordinator.syncProfileNotifier.value = PartySyncProfile.listenTogether;
+  PartySyncCoordinator.activeSpeakerRoleNotifier.value = SpeakerRole.all;
+  unawaited(AudioPlatform.setPartySurround(enabled: false));
   PartySyncCoordinator.partyCodeNotifier.value = null;
   PartySyncCoordinator.partyPinNotifier.value = null;
   PartySyncCoordinator._sessionSecret = '';

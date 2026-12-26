@@ -20,6 +20,7 @@ class RustAudioProcessor : BaseAudioProcessor() {
     private var directScratch: ByteBuffer? = null
     private var eqGains: FloatArray = FloatArray(10)
     private var hasActiveEq: Boolean = false
+    private val partySurround = PartySurroundProcessor()
 
     @Volatile
     var karaokeStrength: Float = 0.0f
@@ -28,7 +29,31 @@ class RustAudioProcessor : BaseAudioProcessor() {
     val isNativeAvailable: Boolean
         get() = nativeLoaded
 
-    private fun hasActiveDsp(): Boolean = karaokeStrength > 0.001f || hasActiveEq
+    private fun hasActiveDsp(): Boolean =
+        karaokeStrength > 0.001f || hasActiveEq || partySurround.isEnabled
+
+    @Synchronized
+    fun setPartySurround(
+        enabled: Boolean,
+        leftGain: Float,
+        rightGain: Float,
+        diffMix: Float,
+        fallbackFloor: Float,
+        highPassHz: Int,
+        delayMs: Int,
+    ) {
+        val sr = if (inputAudioFormat.sampleRate > 0) inputAudioFormat.sampleRate else 48000
+        partySurround.configure(
+            enabled = enabled,
+            leftGain = leftGain,
+            rightGain = rightGain,
+            diffMix = diffMix,
+            fallbackFloor = fallbackFloor,
+            highPassHz = highPassHz,
+            delayMs = delayMs,
+            sampleRate = sr,
+        )
+    }
 
     private inline fun safeNativeCall(block: () -> Unit) {
         try {
@@ -70,29 +95,29 @@ class RustAudioProcessor : BaseAudioProcessor() {
 
     @Synchronized
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        if (!nativeLoaded) {
-            return AudioFormat.NOT_SET
-        }
         if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
             return AudioFormat.NOT_SET
         }
-        if (nativeHandle != 0L) {
-            val oldHandle = nativeHandle
-            nativeHandle = 0L
-            safeNativeCall { nativeDestroy(oldHandle) }
-        }
-        safeNativeCall {
-            nativeHandle = nativeCreate(inputAudioFormat.sampleRate)
+        partySurround.onSampleRateChanged(inputAudioFormat.sampleRate)
+        if (nativeLoaded) {
             if (nativeHandle != 0L) {
-                if (karaokeStrength > 0.0f) {
-                    nativeSetKaraokeStrength(nativeHandle, karaokeStrength)
-                }
-                if (hasActiveEq) {
-                    nativeSetEqGains(nativeHandle, eqGains)
+                val oldHandle = nativeHandle
+                nativeHandle = 0L
+                safeNativeCall { nativeDestroy(oldHandle) }
+            }
+            safeNativeCall {
+                nativeHandle = nativeCreate(inputAudioFormat.sampleRate)
+                if (nativeHandle != 0L) {
+                    if (karaokeStrength > 0.0f) {
+                        nativeSetKaraokeStrength(nativeHandle, karaokeStrength)
+                    }
+                    if (hasActiveEq) {
+                        nativeSetEqGains(nativeHandle, eqGains)
+                    }
                 }
             }
         }
-        return if (nativeLoaded) inputAudioFormat else AudioFormat.NOT_SET
+        return inputAudioFormat
     }
 
     @Synchronized
@@ -101,34 +126,44 @@ class RustAudioProcessor : BaseAudioProcessor() {
         if (remaining == 0) return
 
         val out = replaceOutputBuffer(remaining)
-        if (!nativeLoaded || nativeHandle == 0L || !hasActiveDsp()) {
+        if (!hasActiveDsp()) {
             out.put(inputBuffer)
             out.flip()
             return
         }
 
-        var scratch = directScratch
-        if (scratch == null || scratch.capacity() < remaining) {
-            scratch = ByteBuffer.allocateDirect(remaining).order(ByteOrder.nativeOrder())
-            directScratch = scratch
-        }
-        scratch.clear()
-        scratch.put(inputBuffer)
-        scratch.flip()
+        val runNative = nativeLoaded && nativeHandle != 0L && (karaokeStrength > 0.001f || hasActiveEq)
+        if (runNative) {
+            var scratch = directScratch
+            if (scratch == null || scratch.capacity() < remaining) {
+                scratch = ByteBuffer.allocateDirect(remaining).order(ByteOrder.nativeOrder())
+                directScratch = scratch
+            }
+            scratch.clear()
+            scratch.put(inputBuffer)
+            scratch.flip()
 
-        safeNativeCall {
-            nativeProcessPcm16(nativeHandle, scratch, remaining, inputAudioFormat.sampleRate)
+            safeNativeCall {
+                nativeProcessPcm16(nativeHandle, scratch, remaining, inputAudioFormat.sampleRate)
+            }
+
+            scratch.limit(remaining)
+            scratch.position(0)
+            out.put(scratch)
+        } else {
+            out.put(inputBuffer)
         }
 
-        scratch.limit(remaining)
-        scratch.position(0)
-        out.put(scratch)
+        if (partySurround.isEnabled) {
+            partySurround.processPcm16InPlace(out, 0, remaining)
+        }
         out.flip()
     }
 
     @Synchronized
     override fun onFlush() {
         directScratch?.clear()
+        partySurround.clearState()
         if (!nativeLoaded || nativeHandle == 0L) return
         val oldHandle = nativeHandle
         nativeHandle = 0L
@@ -158,6 +193,7 @@ class RustAudioProcessor : BaseAudioProcessor() {
         }
         nativeHandle = 0L
         directScratch = null
+        partySurround.clearState()
     }
 
     private external fun nativeCreate(sampleRate: Int): Long

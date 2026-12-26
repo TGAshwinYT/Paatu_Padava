@@ -16,12 +16,14 @@ class MainActivity: AudioServiceActivity() {
     private val WIDGET_CHANNEL = "com.tamilgaming.paatupadava/widget"
     private val EQUALIZER_CHANNEL = "com.tamilgaming.paatupadava/equalizer"
     private val POTOKEN_CHANNEL = "com.tamilgaming.paatupadava/potoken"
+    private val PARTY_ACOUSTIC_CHANNEL = "com.tamilgaming.paatupadava/party_acoustic"
     private val SYNC_CHANNEL_ID = "com.paatupaadava.music.channel.sync"
     private val SYNC_NOTIFICATION_ID = 2001
     private var dataSyncWakeLock: PowerManager.WakeLock? = null
     private var isDataSyncActive: Boolean = false
     private lateinit var audioDspBridge: AudioDspBridge
     private lateinit var poTokenBridge: YouTubePoTokenBridge
+    private lateinit var partyAcousticBridge: PartyAcousticBridge
 
     companion object {
         private var pendingNotificationResult: MethodChannel.Result? = null
@@ -302,6 +304,13 @@ class MainActivity: AudioServiceActivity() {
             poTokenBridge.handleMethodCall(call, result)
         }
 
+        partyAcousticBridge = PartyAcousticBridge(applicationContext).also {
+            it.attachActivity(this)
+        }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PARTY_ACOUSTIC_CHANNEL).setMethodCallHandler { call, result ->
+            partyAcousticBridge.handleMethodCall(call, result)
+        }
+
     }
 
     override fun onRequestPermissionsResult(
@@ -320,6 +329,9 @@ class MainActivity: AudioServiceActivity() {
             pendingNotificationResult?.success(granted)
             pendingNotificationResult = null
         }
+        if (::partyAcousticBridge.isInitialized) {
+            partyAcousticBridge.onPermissionResult(requestCode, permissions, grantResults)
+        }
     }
 
     override fun onDestroy() {
@@ -329,6 +341,10 @@ class MainActivity: AudioServiceActivity() {
         }
         if (::audioDspBridge.isInitialized) {
             audioDspBridge.detachActivity(this)
+        }
+        if (::partyAcousticBridge.isInitialized) {
+            partyAcousticBridge.detachActivity(this)
+            partyAcousticBridge.dispose()
         }
         if (!isDataSyncActive) {
             try {

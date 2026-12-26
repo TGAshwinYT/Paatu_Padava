@@ -51,6 +51,34 @@ class AudioPlatform {
     }
   }
 
+  /// Applies party-only Room Surround (Beta) DSP matrix in memory.
+  /// Never persists to user settings or touches EarBalanceController.
+  static Future<bool> setPartySurround({
+    required bool enabled,
+    double leftGain = 1.0,
+    double rightGain = 1.0,
+    double diffMix = 0.0,
+    double fallbackFloor = 0.0,
+    int highPassHz = 0,
+    int delayMs = 0,
+  }) async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      final bool? success = await _channel.invokeMethod<bool>('setPartySurround', {
+        'enabled': enabled,
+        'leftGain': leftGain,
+        'rightGain': rightGain,
+        'diffMix': diffMix,
+        'fallbackFloor': fallbackFloor,
+        'highPassHz': highPassHz,
+        'delayMs': delayMs,
+      });
+      return success ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Sets Left/Right stereo channel balance (-1.0 = Left favored, 0.0 = Center, +1.0 = Right favored).
   static Future<bool> setStereoBalance(double balance) async {
     if (defaultTargetPlatform != TargetPlatform.android) return false;

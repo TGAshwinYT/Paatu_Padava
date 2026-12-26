@@ -90,6 +90,9 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
       case 'sync_queue':
         await PartySyncCoordinator._handleRemoteQueue(payload);
         break;
+      case 'speaker_role_map':
+        PartySyncCoordinator.handleSpeakerRoleMap(payload);
+        break;
     }
   };
 
@@ -147,6 +150,14 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
           if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
           if (!PartySyncCoordinator._shouldProcessEvent('sync_queue', payload)) return;
           await PartySyncCoordinator._handleRemoteQueue(payload);
+        },
+      );
+
+      ch.onBroadcast(
+        event: 'speaker_role_map',
+        callback: (payload) {
+          if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+          PartySyncCoordinator.handleSpeakerRoleMap(payload);
         },
       );
 

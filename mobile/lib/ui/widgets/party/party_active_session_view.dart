@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../services/party/party_sync_coordinator.dart';
 import '../../theme/app_theme.dart';
+import 'party_surround_sheet.dart';
 
 /// Active PartySync session telemetry, room code/PIN sharing, and peer list.
 class PartyActiveSessionView extends StatelessWidget {
@@ -309,6 +310,37 @@ class PartyActiveSessionView extends StatelessWidget {
                         );
                       }),
                     ],
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.electricCyan,
+                          side: BorderSide(
+                            color: AppColors.electricCyan.withValues(alpha: 0.45),
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.surround_sound_rounded, size: 18),
+                        label: const Text('Room Surround (Beta)'),
+                        onPressed: () {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            useSafeArea: true,
+                            backgroundColor: AppColors.surfaceDark,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(20),
+                              ),
+                            ),
+                            builder: (_) => const PartySurroundSheet(),
+                          );
+                        },
+                      ),
+                    ),
                   ],
                 ),
               );

@@ -10,12 +10,13 @@ import '../../logic/party_sync_engine.dart';
 import '../../logic/audio_queue_handler.dart';
 import '../../logic/stream_resolver.dart';
 import '../../domain/models/song.dart';
+import '../../platform/audio_platform.dart';
 import '../../platform/sync_platform.dart';
 import '../storage/download_manager.dart';
-import '../audio/player_handler.dart';
 import '../storage/settings_manager.dart';
 import '../auth/supabase_service.dart';
 import '../platform/app_logger.dart';
+import 'party_speaker_role.dart';
 
 part 'party_remote_handlers.dart';
 part 'party_ntp_sync.dart';
@@ -94,6 +95,8 @@ class PartySyncCoordinator {
   static final ValueNotifier<PartyRole> roleNotifier = ValueNotifier<PartyRole>(PartyRole.none);
   static final ValueNotifier<PartySyncProfile> syncProfileNotifier =
       ValueNotifier<PartySyncProfile>(PartySyncProfile.listenTogether);
+  static final ValueNotifier<SpeakerRole> activeSpeakerRoleNotifier =
+      ValueNotifier<SpeakerRole>(SpeakerRole.all);
   static final ValueNotifier<String?> partyCodeNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<String?> partyPinNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<int> clockOffsetMsNotifier = ValueNotifier<int>(0);
@@ -178,6 +181,35 @@ class PartySyncCoordinator {
 
   static void _handlePeerReady(Map<String, dynamic> payload) =>
       _handlePeerReadyImpl(payload);
+
+  /// Broadcasts Room Surround (Beta) role assignments over LAN + cloud (host only).
+  static void broadcastSpeakerRoles(Map<String, SpeakerRole> assignments) {
+    if (!isHost) return;
+    final payload = PartySpeakerRoles.toPayload(assignments);
+    handleSpeakerRoleMap(payload);
+    _sendCloudBroadcast(_partyChannel, 'speaker_role_map', payload);
+    PartyLanAccelerator.sendSyncEvent('speaker_role_map', payload);
+  }
+
+  /// Applies the local device's assigned [SpeakerRole] from a `speaker_role_map`
+  /// and pushes the party-only matrix to the native audio processor.
+  static void handleSpeakerRoleMap(Map<String, dynamic> payload) {
+    final roles = PartySpeakerRoles.fromPayload(payload);
+    final role = roles[_clientId] ?? SpeakerRole.all;
+    activeSpeakerRoleNotifier.value = role;
+    final spec = PartySpeakerRoles.specFor(role);
+    unawaited(
+      AudioPlatform.setPartySurround(
+        enabled: role != SpeakerRole.all,
+        leftGain: spec.leftGain,
+        rightGain: spec.rightGain,
+        diffMix: spec.diffMix,
+        fallbackFloor: spec.fallbackFloor,
+        highPassHz: spec.highPassHz,
+        delayMs: spec.extraRearDelayMs,
+      ),
+    );
+  }
 
   /// User-friendly name for this local phone device
   static String get localDeviceName {

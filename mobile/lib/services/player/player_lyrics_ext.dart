@@ -105,6 +105,7 @@ extension PlayerLyricsExt on PaatuAudioHandler {
 
   Future<void> reloadLyrics({Song? targetSong}) async {
     final song = targetSong ?? currentSong;
+    _lastReselectedDurationSec = null;
     if (song == null) {
       lyricsStateNotifier.value = const LyricsState.idle();
       currentLyricsNotifier.value = null;

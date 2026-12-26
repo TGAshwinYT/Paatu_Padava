@@ -140,7 +140,14 @@ class SaavnClient {
       artist: Song.sanitize(resolvedArtist, fallback: 'Various Artists'),
       album: Song.sanitize(more['album'] ?? item['album'], fallback: 'Unknown Album'),
       albumId: more['album_id']?.toString() ?? item['albumid']?.toString() ?? item['album_id']?.toString(),
-      artistId: resolvedArtistId ?? more['artistMap']?['primary_artists']?[0]?['id']?.toString() ?? item['artist_id']?.toString(),
+      artistId: resolvedArtistId ??
+          ((more['artistMap'] is Map &&
+                  more['artistMap']['primary_artists'] is List &&
+                  (more['artistMap']['primary_artists'] as List).isNotEmpty &&
+                  (more['artistMap']['primary_artists'] as List).first is Map)
+              ? ((more['artistMap']['primary_artists'] as List).first as Map)['id']?.toString()
+              : null) ??
+          item['artist_id']?.toString(),
       coverUrl: _extractHighResImage(item['image']?.toString()),
       encryptedMediaUrl: encUrl.isNotEmpty ? encUrl : null,
       duration: int.tryParse((more['duration'] ?? item['duration'])?.toString() ?? '0') ?? 0,
@@ -368,7 +375,7 @@ class SaavnClient {
       final langParam = isSpecificLang
           ? '&languages=${Uri.encodeComponent(language.toLowerCase().trim())}'
           : '';
-      final url = 'https://www.jiosaavn.com/api.php?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=$limit&p=$page&q=${Uri.encodeComponent(clean)}$langParam';
+      final url = '$baseUrl?__call=search.getResults&_format=json&_marker=0&api_version=4&ctx=web6dot0&n=$limit&p=$page&q=${Uri.encodeComponent(clean)}$langParam';
       final uri = Uri.parse(url);
       final response = await _client.get(uri, headers: getHeaders(language)).timeout(const Duration(seconds: 5));
       if (response.statusCode != 200) return [];

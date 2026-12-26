@@ -176,7 +176,18 @@ class YouTubeSearchParser {
         for (final r in runs) {
           if (r is! Map<String, dynamic>) continue;
           final t = r['text']?.toString().trim() ?? '';
-          if (t.isEmpty || t == '•' || t == '·' || t == ',' || t == '&' || t.contains('views')) continue;
+          final lower = t.toLowerCase();
+          if (t.isEmpty ||
+              t == '•' ||
+              t == '·' ||
+              t == ',' ||
+              t == '&' ||
+              lower.contains('views') ||
+              lower.contains('plays') ||
+              lower.contains('monthly') ||
+              RegExp(r'^\d{4}$').hasMatch(t)) {
+            continue;
+          }
 
           final browseId = r['navigationEndpoint']?['browseEndpoint']?['browseId']?.toString() ?? '';
 

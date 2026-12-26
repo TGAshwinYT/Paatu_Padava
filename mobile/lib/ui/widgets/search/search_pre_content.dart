@@ -261,6 +261,8 @@ class SearchPreContent extends StatelessWidget {
                       alignment: Alignment.topLeft,
                       child: Text(
                         cat['title'] as String,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.outfit(
                           color: Colors.white,
                           fontSize: 15,

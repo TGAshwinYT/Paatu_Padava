@@ -47,7 +47,9 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_checkForAppUpdate());
     });
-    audioHandler.playbackErrorNotifier.addListener(_onPlaybackError);
+    if (isAudioHandlerInitialized) {
+      audioHandler.playbackErrorNotifier.addListener(_onPlaybackError);
+    }
     ApiClient.rateLimitNotice.addListener(_onRateLimitNotice);
     _playbackSaveTimer = Timer.periodic(const Duration(seconds: 10), (_) {
       if (isAudioHandlerInitialized &&
@@ -68,7 +70,9 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
     _errorFadeTimer?.cancel();
     _playbackSaveTimer?.cancel();
     _desktopNavController.dispose();
-    audioHandler.playbackErrorNotifier.removeListener(_onPlaybackError);
+    if (isAudioHandlerInitialized) {
+      audioHandler.playbackErrorNotifier.removeListener(_onPlaybackError);
+    }
     ApiClient.rateLimitNotice.removeListener(_onRateLimitNotice);
     ConnectivityService.dispose();
     WidgetsBinding.instance.removeObserver(this);

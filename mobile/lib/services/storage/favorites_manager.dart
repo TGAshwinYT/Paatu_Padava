@@ -237,6 +237,7 @@ class FavoritesManager {
       debugPrint('[FavoritesManager] Synced ${remoteTrackIds.length} remote and ${localFavorites.length} local favorites.');
     } catch (e) {
       debugPrint('[FavoritesManager] Sync error: $e');
+      rethrow;
     } finally {
       _isSyncing = false;
     }

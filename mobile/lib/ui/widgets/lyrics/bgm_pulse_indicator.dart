@@ -14,7 +14,30 @@ class _BgmPulseIndicatorState extends State<BgmPulseIndicator> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat(reverse: true);
+    _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant BgmPulseIndicator oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive != widget.isActive) {
+      _syncAnimation();
+    }
+  }
+
+  void _syncAnimation() {
+    final shouldAnimate = widget.isActive && !MediaQuery.disableAnimationsOf(context);
+    if (shouldAnimate) {
+      if (!_anim.isAnimating) _anim.repeat(reverse: true);
+    } else {
+      if (_anim.isAnimating) _anim.stop();
+    }
   }
 
   @override

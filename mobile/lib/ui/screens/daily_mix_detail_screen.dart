@@ -224,13 +224,16 @@ class _DailyMixDetailScreenState extends State<DailyMixDetailScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      Row(
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           ElevatedButton.icon(
                             style: ElevatedButton.styleFrom(
                               backgroundColor: accent,
                               foregroundColor: Colors.black,
-                              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
                             ),
                             icon: const Icon(Icons.play_arrow_rounded, size: 22),
@@ -240,7 +243,6 @@ class _DailyMixDetailScreenState extends State<DailyMixDetailScreen> {
                             ),
                             onPressed: () => _playAll(shuffle: false),
                           ),
-                          const SizedBox(width: 12),
                           OutlinedButton.icon(
                             style: OutlinedButton.styleFrom(
                               foregroundColor: Colors.white,
@@ -255,7 +257,6 @@ class _DailyMixDetailScreenState extends State<DailyMixDetailScreen> {
                             ),
                             onPressed: () => _playAll(shuffle: true),
                           ),
-                          const Spacer(),
                           IconButton(
                             tooltip: _savedPlaylistId != null
                                 ? 'Saved to Playlists'

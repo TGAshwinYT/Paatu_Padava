@@ -818,8 +818,7 @@ class RemoteProviderSearch {
       var yt = await YouTubeClient.search(ytQuery, limit: limit)
           .timeout(const Duration(seconds: 6), onTimeout: () => <Song>[]);
       if (yt.isEmpty) {
-        final saavn = await SaavnClient.search(query, limit: limit, language: language);
-        yt = saavn.map((s) => s.copyWith(source: 'youtube')).toList();
+        yt = await SaavnClient.search(query, limit: limit, language: language);
       }
       final filteredYt = targetLang != null
           ? SongRepository.filterByLanguage(yt, targetLang)

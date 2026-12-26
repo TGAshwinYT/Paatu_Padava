@@ -24,24 +24,13 @@ class DeviceConnectSheet extends StatefulWidget {
   State<DeviceConnectSheet> createState() => _DeviceConnectSheetState();
 }
 
-class _DeviceConnectSheetState extends State<DeviceConnectSheet> with SingleTickerProviderStateMixin {
-  late final AnimationController _scanAnimController;
+class _DeviceConnectSheetState extends State<DeviceConnectSheet> {
   double? _dragVolume;
 
   @override
   void initState() {
     super.initState();
-    _scanAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 1),
-    );
     DeviceConnectCoordinator.instance.scanForDevices();
-  }
-
-  @override
-  void dispose() {
-    _scanAnimController.dispose();
-    super.dispose();
   }
 
   IconData _iconForDevice(DeviceType type) {

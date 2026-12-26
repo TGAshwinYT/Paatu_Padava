@@ -88,6 +88,17 @@ class CoverArtResolver {
     _activeConcurrentResolutions = 0;
   }
 
+  static const int _maxMemoryCacheEntries = 400;
+  static const int _maxNegativeCacheEntries = 300;
+
+  static void _putMemoryCache(String songId, String coverUrl) {
+    _memoryCache.remove(songId);
+    if (_memoryCache.length >= _maxMemoryCacheEntries) {
+      _memoryCache.remove(_memoryCache.keys.first);
+    }
+    _memoryCache[songId] = coverUrl;
+  }
+
   /// Synchronously checks if a resolved cover URL is already cached in memory or Hive
   static String? getCachedCover(String songId) {
     if (songId.isEmpty) return null;
@@ -98,7 +109,7 @@ class CoverArtResolver {
       if (_cacheBox != null && _cacheBox!.isOpen) {
         final cached = _cacheBox!.get(songId)?.toString();
         if (cached != null && cached.isNotEmpty) {
-          _memoryCache[songId] = cached;
+          _putMemoryCache(songId, cached);
           return cached;
         }
       }
@@ -112,7 +123,7 @@ class CoverArtResolver {
   static Future<void> _cacheResult(String songId, String coverUrl) async {
     if (songId.isEmpty || coverUrl.isEmpty) return;
     final existingMem = _memoryCache[songId];
-    _memoryCache[songId] = coverUrl;
+    _putMemoryCache(songId, coverUrl);
 
     try {
       if (_cacheBox != null && _cacheBox!.isOpen) {
@@ -165,6 +176,9 @@ class CoverArtResolver {
         _negativeCache.remove(songId);
         await _cacheResult(songId, result);
       } else {
+        if (_negativeCache.length >= _maxNegativeCacheEntries) {
+          _negativeCache.remove(_negativeCache.keys.first);
+        }
         _negativeCache[songId] = DateTime.now().millisecondsSinceEpoch;
       }
       return result;
@@ -288,9 +302,14 @@ class CoverArtResolver {
     try {
       final clean = SearchQueryPlanner.cleanTitle(song.title);
       if (clean.isEmpty) return null;
-      final results = await SaavnClient.search(clean, limit: 1).timeout(const Duration(seconds: 3), onTimeout: () => <Song>[]);
-      if (results.isNotEmpty && _isSaavnCover(results.first.coverUrl)) {
-        return _upgradeSaavnCover(results.first.coverUrl);
+      final results = await SaavnClient.search(clean, limit: 3).timeout(const Duration(seconds: 3), onTimeout: () => <Song>[]);
+      final normClean = clean.toLowerCase();
+      for (final r in results) {
+        if (!_isSaavnCover(r.coverUrl)) continue;
+        final rTitle = SearchQueryPlanner.cleanTitle(r.title).toLowerCase();
+        if (rTitle == normClean || rTitle.contains(normClean) || normClean.contains(rTitle)) {
+          return _upgradeSaavnCover(r.coverUrl);
+        }
       }
     } catch (e) {
       AppLogger.debug('CoverArtResolver', 'Handled exception: $e');

@@ -228,6 +228,7 @@ Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
       PartySyncCoordinator._pendingScheduledPlayTimer?.cancel();
       PartySyncCoordinator._pendingScheduledPlayTimer = Timer(Duration(milliseconds: remainingDelayMs), () {
         if (PartySyncCoordinator.role != PartyRole.joiner) return;
+        _lastScheduledPlayActualEpochMs = DateTime.now().millisecondsSinceEpoch;
         audioHandler.play().catchError((e) {
           AppLogger.debug('PartySyncCoordinator', 'Joiner play error: $e');
         });
@@ -250,6 +251,7 @@ Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
         await audioHandler.seek(Duration(milliseconds: targetPosMs), isPartyDriven: true);
       }
       if (isHostPlaying) {
+        _lastScheduledPlayActualEpochMs = DateTime.now().millisecondsSinceEpoch;
         audioHandler.play().catchError((e) {
           AppLogger.debug('PartySyncCoordinator', 'Joiner immediate play error: $e');
         });

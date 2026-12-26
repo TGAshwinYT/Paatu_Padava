@@ -316,11 +316,14 @@ class EqualizerSettingsCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                EqualizerService.isBound
-                    ? 'Native DSP: Active (Session #${EqualizerService.activeSessionId})'
-                    : 'Native DSP: Connected',
-                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+              Expanded(
+                child: Text(
+                  EqualizerService.isBound
+                      ? 'Native DSP: Active (Session #${EqualizerService.activeSessionId})'
+                      : 'Native DSP: Connected',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                ),
               ),
               TextButton.icon(
                 icon: const Icon(Icons.settings_voice_rounded, size: 16, color: Color(0xFFA855F7)),

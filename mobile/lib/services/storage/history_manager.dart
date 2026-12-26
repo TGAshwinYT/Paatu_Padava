@@ -448,6 +448,7 @@ class HistoryManager {
       _refreshList();
     } catch (e) {
       debugPrint('[HistoryManager] syncCloudHistory error: $e');
+      rethrow;
     } finally {
       _isSyncing = false;
     }
@@ -512,12 +513,26 @@ class HistoryManager {
       if (Hive.isBoxOpen(sessionsBoxName)) {
         await _sessionsBox.clear();
       }
-      await _pendingBox?.clear();
+      final supaUser = SupabaseService.currentUser;
+      final pendingBox = _pendingBox;
+      if (pendingBox != null) {
+        if (supaUser != null) {
+          final keysToDelete = <dynamic>[];
+          for (final key in pendingBox.keys) {
+            final val = pendingBox.get(key);
+            if (val is Map && val['user_id'] == supaUser.id) {
+              keysToDelete.add(key);
+            }
+          }
+          await pendingBox.deleteAll(keysToDelete);
+        } else {
+          await pendingBox.clear();
+        }
+      }
       historyEntriesNotifier.value = [];
       historyNotifier.value = [];
       historySessionsNotifier.value = [];
 
-      final supaUser = SupabaseService.currentUser;
       final client = SupabaseService.client;
       if (supaUser != null && client != null) {
         unawaited(

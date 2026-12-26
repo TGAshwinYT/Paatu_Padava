@@ -652,9 +652,9 @@ class DefaultStreamResolver implements StreamResolver {
       Future<String?>? ytFuture;
       late final Future<String?> saavnFuture;
 
+      final ytSong = song.copyWith();
       void launchYouTube() {
         if (ytFuture != null || completer.isCompleted) return;
-        final ytSong = song.copyWith();
         ytFuture = _resolveViaYouTube(ytSong, deadline: deadline).then((res) async {
           ytDone = true;
           ytResult = res;
@@ -722,6 +722,15 @@ class DefaultStreamResolver implements StreamResolver {
         completer.future,
         waitFallback(),
       ]);
+      if (firstResult != null && firstResult.isNotEmpty) {
+        if (firstResult == saavnResult) {
+          song.source = saavnSong.source;
+          song.streamUrl = firstResult;
+        } else if (firstResult == ytResult) {
+          song.source = ytSong.source;
+          song.streamUrl = firstResult;
+        }
+      }
 
       if (ytFuture != null) {
         unawaited(ytFuture!.catchError((_) => null));

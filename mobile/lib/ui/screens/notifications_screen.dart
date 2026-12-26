@@ -19,6 +19,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     AnnouncementsService.refresh(force: false).then((_) {
+      if (!mounted) return;
       AnnouncementsService.markAllSeen();
     });
   }

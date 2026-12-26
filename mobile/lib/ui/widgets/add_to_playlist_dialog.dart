@@ -36,15 +36,25 @@ class _AddToPlaylistDialogState extends State<AddToPlaylistDialog> {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
 
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _isSubmitting = true);
     try {
       final pl = await PlaylistManager.createPlaylist(title, initialTracks: [widget.song]);
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Text('Created "${pl.title}" and added song!'),
           backgroundColor: const Color(0xFFA855F7),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Could not create playlist: $e'),
+          backgroundColor: Colors.redAccent,
           behavior: SnackBarBehavior.floating,
         ),
       );

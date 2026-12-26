@@ -71,6 +71,14 @@ class LyricsClient {
   final Map<String, LyricsState> _memoryCache = {};
   final Map<String, List<Map<String, dynamic>>> _candidatesCache = {};
 
+  void _putCandidatesCache(String trackId, List<Map<String, dynamic>> candidates) {
+    _candidatesCache.remove(trackId);
+    if (_candidatesCache.length >= _maxMemoryCacheSize) {
+      _candidatesCache.remove(_candidatesCache.keys.first);
+    }
+    _candidatesCache[trackId] = candidates;
+  }
+
   /// Exposes memory cache for test verification
   @visibleForTesting
   Map<String, LyricsState> get memoryCache => _memoryCache;
@@ -478,7 +486,7 @@ class LyricsClient {
                 final candDur = ((getJson['duration'] as num?)?.toInt() ?? durationSeconds);
                 final dual = buildDualLyrics(rawLrc);
                 final state = LyricsState.loaded(rawLrc, dualLyrics: dual);
-                _candidatesCache[trackId] = allCandidates;
+                _putCandidatesCache(trackId, allCandidates);
                 _putMemoryCache(trackId, state);
                 _savePersistentCache(trackId, rawLrc, dual, durationSeconds: candDur);
                 AppLogger.log('LyricsClient', 'Direct LRCLIB /api/get exact hit for "$title" (dur: ${durationSeconds}s)');
@@ -518,7 +526,7 @@ class LyricsClient {
             return true;
           }).toList();
           if (syncedMatches.isNotEmpty) {
-            _candidatesCache[trackId] = allCandidates;
+            _putCandidatesCache(trackId, allCandidates);
             if (durationSeconds > 0) {
               syncedMatches.sort((a, b) {
                 final durA = ((a['duration'] as num?)?.toInt() ?? 0);
@@ -586,7 +594,7 @@ class LyricsClient {
             allCandidates.addAll(valid2);
             foundInUri2 = valid2.any((c) =>
                 (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true &&
-                LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates));
+                LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates, primaryArtist: primaryArtist));
           }
         } catch (e) {
           AppLogger.log('LyricsClient', 'LRCLIB Step 2 query notice for "$cand": $e');
@@ -604,7 +612,7 @@ class LyricsClient {
             allCandidates.addAll(valid3);
             if (valid3.any((c) =>
                 (c['syncedLyrics'] as String?)?.trim().isNotEmpty == true &&
-                LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates))) {
+                LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates, primaryArtist: primaryArtist))) {
               break;
             }
           }
@@ -615,13 +623,13 @@ class LyricsClient {
     }
 
     // Cache candidates for duration re-selection
-    _candidatesCache[trackId] = allCandidates;
+    _putCandidatesCache(trackId, allCandidates);
 
     // DURATION + TITLE SCORED CANDIDATE SELECTION FROM ACCUMULATED LRCLIB POOL
     final syncedCandidates = allCandidates.where((c) {
       final lrc = (c['syncedLyrics'] as String?)?.trim() ?? '';
       if (lrc.isEmpty) return false;
-      if (!LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates)) {
+      if (!LyricsSanitizer.isCandidateTitleCompatible(c, titleCandidates, primaryArtist: primaryArtist)) {
         return false;
       }
       if (durationSeconds >= 60) {

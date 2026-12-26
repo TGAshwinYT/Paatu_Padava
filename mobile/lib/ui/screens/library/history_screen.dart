@@ -193,12 +193,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       SliverToBoxAdapter(
                         child: Padding(
                           padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
-                          child: Row(
-                            children: [
-                              _buildTabPill('Continuous Sessions', 0, Icons.queue_music_rounded),
-                              const SizedBox(width: 10),
-                              _buildTabPill('All Tracks', 1, Icons.history_rounded),
-                            ],
+                          child: SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                _buildTabPill('Continuous Sessions', 0, Icons.queue_music_rounded),
+                                const SizedBox(width: 10),
+                                _buildTabPill('All Tracks', 1, Icons.history_rounded),
+                              ],
+                            ),
                           ),
                         ),
                       ),

@@ -40,9 +40,11 @@ class BlockedContentModal {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            "Don't Play This (Blocklist)",
-                            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                          const Expanded(
+                            child: Text(
+                              "Don't Play This (Blocklist)",
+                              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+                            ),
                           ),
                           Switch(
                             value: isEnabled,

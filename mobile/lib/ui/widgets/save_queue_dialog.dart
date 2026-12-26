@@ -45,12 +45,13 @@ class _SaveQueueDialogState extends State<SaveQueueDialog> {
     final title = _titleController.text.trim();
     if (title.isEmpty) return;
 
+    final messenger = ScaffoldMessenger.of(context);
     setState(() => _isSaving = true);
     try {
       final pl = await PlaylistManager.createPlaylist(title, initialTracks: widget.songs);
       if (!mounted) return;
       Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
+      messenger.showSnackBar(
         SnackBar(
           content: Row(
             children: [
@@ -72,7 +73,16 @@ class _SaveQueueDialogState extends State<SaveQueueDialog> {
         ),
       );
     } catch (e) {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+        messenger.showSnackBar(
+          SnackBar(
+            content: Text('Could not save queue: $e'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 

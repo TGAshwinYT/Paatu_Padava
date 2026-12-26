@@ -243,6 +243,9 @@ void _handleIncomingDatagramImpl(Datagram datagram) {
     }
 
     if (!PartyLanAccelerator._isHost ||
+        event == 'peer_join' ||
+        event == 'peer_presence' ||
+        event == 'peer_leave' ||
         event == 'peer_ready' ||
         event == 'request_state' ||
         event == 'sync_queue_add') {

@@ -81,12 +81,6 @@ bool _isLanguageMismatchImpl(Song song, String targetLanguage) {
         return true;
       }
     }
-    if (!ArtistSanitizer.isGenuineArtist(song.artist)) {
-      return true;
-    }
-    if (song.language == 'english' || song.language == 'hindi') {
-      return true;
-    }
   } else if (target == 'telugu') {
     if (RegExp(r'[\u0900-\u097F\u0B80-\u0BFF\u0D00-\u0D7F\u0C80-\u0CFF]').hasMatch(combined)) {
       return true;

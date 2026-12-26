@@ -443,9 +443,14 @@ class DownloadManager {
       _activeDownloadSongIds.add(nextSong.id);
       _updateBackgroundServiceState();
 
-      _executeSingleDownload(nextSong).whenComplete(() {
-        _activeDownloadSongIds.remove(nextSong.id);
-        _cancelTokens.remove(nextSong.id);
+      final cancelToken = DownloadCancelToken();
+      _cancelTokens[nextSong.id] = cancelToken;
+
+      _executeSingleDownload(nextSong, cancelToken: cancelToken).whenComplete(() {
+        if (identical(_cancelTokens[nextSong.id], cancelToken)) {
+          _activeDownloadSongIds.remove(nextSong.id);
+          _cancelTokens.remove(nextSong.id);
+        }
         _updateBackgroundServiceState();
         _processQueue(); // Automatically trigger next waiting song
       });
@@ -464,11 +469,15 @@ class DownloadManager {
   }
 
   /// Low-level worker that executes the download with CancelToken and bitrate scaling
-  static Future<bool> _executeSingleDownload(Song song, {Function(double progress)? onProgress}) async {
+  static Future<bool> _executeSingleDownload(
+    Song song, {
+    Function(double progress)? onProgress,
+    DownloadCancelToken? cancelToken,
+  }) async {
     if (isSongDownloaded(song)) return true;
 
-    final cancelToken = DownloadCancelToken();
-    _cancelTokens[song.id] = cancelToken;
+    final token = cancelToken ?? DownloadCancelToken();
+    _cancelTokens[song.id] = token;
 
     try {
       _clearDownloadError(song.id);
@@ -524,7 +533,7 @@ class DownloadManager {
         _recordDownloadError(song.id, err);
         return false;
       }
-      if (cancelToken.isCancelled) return false;
+      if (token.isCancelled) return false;
 
       // Quality bitrate adjustments for JioSaavn download
       if (audioUrl.contains('jiosaavn') || audioUrl.contains('saavncdn.com') || audioUrl.contains('.mp4')) {
@@ -635,10 +644,10 @@ class DownloadManager {
           headers: ytDownloadHeaders,
           stableResumeKey:
               'song:${song.id}:${Uri.tryParse(audioUrl)?.queryParameters['itag'] ?? ''}:${Uri.tryParse(audioUrl)?.queryParameters['clen'] ?? ''}',
-          cancelToken: cancelToken,
+          cancelToken: token,
           onReceiveProgress: (received, total) {
             if (total > 0) expectedTotalBytes = total;
-            if (total > 0 && !cancelToken.isCancelled) {
+            if (total > 0 && !token.isCancelled) {
               final p = received / total;
               final prev = activeDownloads.value[song.id] ?? -1.0;
               if (p >= 1.0 || (p - prev).abs() >= 0.02) {
@@ -659,7 +668,7 @@ class DownloadManager {
           _downloadFile(
             targetCoverUrl,
             tempCoverPath,
-            cancelToken: cancelToken,
+            cancelToken: token,
           ).then((_) {
             final tempCoverFile = File(tempCoverPath);
             if (tempCoverFile.existsSync() && tempCoverFile.lengthSync() > 100) {
@@ -676,7 +685,7 @@ class DownloadManager {
 
       await Future.wait(downloadFutures);
 
-      if (cancelToken.isCancelled) {
+      if (token.isCancelled) {
         // Clean up partial temporary files if cancelled
         final partial = File(tempFilePath);
         if (partial.existsSync()) partial.deleteSync();

@@ -90,7 +90,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
           ),
         ],
       ),
-    );
+    ).whenComplete(textController.dispose);
   }
 
   Widget _buildPlaylistIcon() {
@@ -478,7 +478,7 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                                               ),
                                             ],
                                           ),
-                                        );
+                                        ).whenComplete(ctrl.dispose);
                                       } else if (val == 'add_to_queue' && trackCount > 0) {
                                         audioHandler.addAllToQueue(playlist.tracks);
                                         ScaffoldMessenger.of(context).hideCurrentSnackBar();

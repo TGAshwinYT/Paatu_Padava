@@ -353,7 +353,14 @@ extension QueueLoaderExt on AudioQueueHandler {
       var ctxIdx = _contextQueue.indexWhere((t) => identical(t, prev));
       if (ctxIdx == -1) ctxIdx = _contextQueue.indexWhere((t) => t.id == prev.id);
       if (ctxIdx != -1) {
-        _contextIndex = _isShuffleEnabled ? (_contextShuffleIndices.indexOf(ctxIdx).clamp(0, _contextShuffleIndices.length)) : ctxIdx;
+        if (_isShuffleEnabled) {
+          final shufIdx = _contextShuffleIndices.indexOf(ctxIdx);
+          if (shufIdx != -1) {
+            _contextIndex = shufIdx;
+          }
+        } else {
+          _contextIndex = ctxIdx;
+        }
       }
     }
     _syncState();

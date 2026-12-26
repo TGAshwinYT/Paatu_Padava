@@ -72,9 +72,11 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
           children: const [
             Icon(Icons.folder_rounded, color: Color(0xFFA855F7), size: 24),
             SizedBox(width: 8),
-            Text(
-              'Set Storage Destination',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+            Expanded(
+              child: Text(
+                'Set Storage Destination',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
             ),
           ],
         ),

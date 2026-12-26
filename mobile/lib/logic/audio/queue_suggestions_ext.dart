@@ -113,30 +113,26 @@ extension QueueSuggestionsExt on AudioQueueHandler {
   Future<void> _replaceAutoSuggestionsImpl(List<dynamic> newSuggestions) async {
     if (_contextIndex >= 0 && _contextIndex < _contextQueue.length) {
       if (_isShuffleEnabled && _contextShuffleIndices.isNotEmpty) {
-        final removedRecIds = <String>{};
-        final keptOrderIds = <String>[];
+        final removedRecs = Set<TrackEntity>.identity();
+        final keptOrder = <TrackEntity>[];
         for (int sPos = 0; sPos < _contextShuffleIndices.length; sPos++) {
           final rawIdx = _contextShuffleIndices[sPos];
           if (rawIdx < 0 || rawIdx >= _contextQueue.length) continue;
           final item = _contextQueue[rawIdx];
           final isUpcomingRec = sPos > _contextIndex &&
               item.isSmartRecommended &&
-              item.id != _currentTrack?.id;
+              !identical(item, _currentTrack);
           if (isUpcomingRec) {
-            removedRecIds.add(item.id);
+            removedRecs.add(item);
           } else {
-            keptOrderIds.add(item.id);
+            keptOrder.add(item);
           }
         }
-        _contextQueue.removeWhere((t) => removedRecIds.contains(t.id));
-        final idToNewIdx = <String, int>{};
-        for (int i = 0; i < _contextQueue.length; i++) {
-          idToNewIdx[_contextQueue[i].id] = i;
-        }
+        _contextQueue.removeWhere((t) => removedRecs.contains(t));
         _contextShuffleIndices.clear();
-        for (final id in keptOrderIds) {
-          final newIdx = idToNewIdx[id];
-          if (newIdx != null && !_contextShuffleIndices.contains(newIdx)) {
+        for (final item in keptOrder) {
+          final newIdx = _contextQueue.indexWhere((t) => identical(t, item));
+          if (newIdx != -1 && !_contextShuffleIndices.contains(newIdx)) {
             _contextShuffleIndices.add(newIdx);
           }
         }
@@ -146,8 +142,8 @@ extension QueueSuggestionsExt on AudioQueueHandler {
           }
         }
         if (_currentTrack != null && !_currentTrackIsFromUserQueue) {
-          final curRaw = idToNewIdx[_currentTrack!.id];
-          if (curRaw != null) {
+          final curRaw = _contextQueue.indexWhere((t) => identical(t, _currentTrack));
+          if (curRaw != -1) {
             final shufPos = _contextShuffleIndices.indexOf(curRaw);
             if (shufPos != -1) _contextIndex = shufPos;
           }

@@ -171,6 +171,10 @@ class SleepTimerService extends ChangeNotifier {
     }
     _isFadingOut = false;
 
+    if (isAudioHandlerInitialized) {
+      audioHandler.queueHandler.isDuckingOrFadingVolume = false;
+    }
+
     // Restore volume if extended while fading out
     if (_preFadeVolume != null && isAudioHandlerInitialized) {
       try {
@@ -209,6 +213,7 @@ class SleepTimerService extends ChangeNotifier {
     _remainingTime = Duration.zero;
 
     if (isAudioHandlerInitialized) {
+      audioHandler.queueHandler.isDuckingOrFadingVolume = false;
       audioHandler.sleepTimerRemainingNotifier.value = null;
     }
     notifyListeners();
@@ -219,6 +224,7 @@ class SleepTimerService extends ChangeNotifier {
   Future<void> _startSmoothFadeOut() async {
     if (_isFadingOut || !isAudioHandlerInitialized) return;
     _isFadingOut = true;
+    audioHandler.queueHandler.isDuckingOrFadingVolume = true;
 
     try {
       final player = audioHandler.player;

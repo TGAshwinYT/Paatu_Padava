@@ -14,10 +14,13 @@ extension QueueSkipExt on AudioQueueHandler {
     final acquiredLock = !_isTransitioning;
     _isTransitioning = true;
 
+    bool promotedFromCrossfade = false;
+    bool didManualFadeOut = false;
     try {
       if (isUserInitiated) {
         _lastCompletedTrackId = null;
         if (_crossfadeEngine.isCrossfading) {
+          promotedFromCrossfade = true;
           await _crossfadeEngine.cancelCrossfade(promoteCommittedStandby: true);
         } else if (!PartySyncCoordinator.isActive &&
             SettingsManager.isDualPlayerCrossfadeEnabled &&
@@ -93,6 +96,7 @@ extension QueueSkipExt on AudioQueueHandler {
             }
           }
           if (SettingsManager.crossfadeSeconds > 0 && player.playing) {
+            didManualFadeOut = true;
             await _crossfadeEngine
                 .smoothFadeVolumeTo(player, 0.0, durationMs: 250)
                 .timeout(const Duration(milliseconds: 400), onTimeout: () {});
@@ -102,12 +106,12 @@ extension QueueSkipExt on AudioQueueHandler {
 
       if (_currentTrack != null) {
         final listenedSec = player.position.inSeconds;
-        if (isUserInitiated) {
+        if (isUserInitiated && !promotedFromCrossfade) {
           NextTrackStrategyFactory.recordSkip(_currentTrack!.toSong(), listenedSeconds: listenedSec);
           if (listenedSec >= 30) {
             _lastCompletedSeedSong = _currentTrack!.toSong();
           }
-        } else {
+        } else if (!isUserInitiated) {
           _lastCompletedSeedSong = _currentTrack!.toSong();
         }
       }
@@ -193,6 +197,11 @@ extension QueueSkipExt on AudioQueueHandler {
       }
 
       _isAdvancing = false;
+
+      // Restore volume if a manual fade-out ran and there is no next track.
+      if (didManualFadeOut && _currentTrack != null) {
+        await player.setVolume(getEffectiveVolumeForSong(_currentTrack!.toSong()));
+      }
 
       // 5. Autoplay replenishment ONLY when at EOF (_contextIndex + 1 >= _contextQueue.length)
       if (SettingsManager.isAutoplayEnabled &&

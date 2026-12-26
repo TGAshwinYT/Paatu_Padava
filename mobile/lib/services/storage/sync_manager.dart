@@ -118,6 +118,7 @@ class SyncManager {
       }
     } catch (e) {
       debugPrint('[SyncManager] Favorite artists sync notice: $e');
+      rethrow;
     }
   }
 

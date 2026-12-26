@@ -655,6 +655,7 @@ class _QueueSheetState extends State<QueueSheet> {
         onDismissed: (_) {
           if (isPlayed) {
             audioHandler.queueHandler.removePlayedAt(index);
+            if (mounted) setState(() {});
           } else {
             audioHandler.removeAt(index);
           }

@@ -277,9 +277,11 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
             children: const [
               Icon(Icons.storage_rounded, color: Color(0xFF10B981), size: 20),
               SizedBox(width: 8),
-              Text(
-                'Maximum Cache Size (LRU Limit)',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+              Expanded(
+                child: Text(
+                  'Maximum Cache Size (LRU Limit)',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+                ),
               ),
             ],
           ),

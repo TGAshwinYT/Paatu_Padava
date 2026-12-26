@@ -42,6 +42,7 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
     Color(0xFF06B6D4), // Cyan
     Color(0xFFEC4899), // Pink
   ];
+  int _extractToken = 0;
 
   @override
   void initState() {
@@ -95,9 +96,10 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
     final url = widget.imageUrl;
     if (url == null || url.isEmpty) return;
     if (!kIsWeb && Platform.environment.containsKey('FLUTTER_TEST')) return;
+    final token = ++_extractToken;
 
     if (_paletteCache.containsKey(url)) {
-      if (mounted) {
+      if (mounted && token == _extractToken) {
         setState(() {
           _colors = _paletteCache[url]!;
         });
@@ -105,6 +107,8 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
       return;
     }
 
+    ImageStream? stream;
+    ImageStreamListener? listener;
     try {
       // Decode a lightweight 16x16 thumbnail for instant sub-millisecond dominant color extraction
       final imageProvider = ResizeImage(
@@ -114,23 +118,23 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
       );
 
       final completer = Completer<ui.Image>();
-      final stream = imageProvider.resolve(ImageConfiguration.empty);
-      late ImageStreamListener listener;
+      stream = imageProvider.resolve(ImageConfiguration.empty);
       listener = ImageStreamListener(
         (info, _) {
           if (!completer.isCompleted) completer.complete(info.image);
-          stream.removeListener(listener);
+          if (listener != null) stream?.removeListener(listener);
         },
         onError: (err, stack) {
           if (!completer.isCompleted) completer.completeError(err);
-          stream.removeListener(listener);
+          if (listener != null) stream?.removeListener(listener);
         },
       );
       stream.addListener(listener);
 
       final uiImage = await completer.future.timeout(const Duration(seconds: 3));
+      if (!mounted || token != _extractToken) return;
       final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.rawRgba);
-      if (byteData == null) return;
+      if (byteData == null || !mounted || token != _extractToken) return;
 
       final bytes = byteData.buffer.asUint8List();
       final candidates = <Color>[];
@@ -172,7 +176,7 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
           _paletteCache.remove(_paletteCache.keys.first);
         }
         _paletteCache[url] = candidates.take(4).toList();
-        if (mounted) {
+        if (mounted && token == _extractToken) {
           setState(() {
             _colors = _paletteCache[url]!;
           });
@@ -180,6 +184,8 @@ class _FluidMeshGradientState extends State<FluidMeshGradient>
       }
     } catch (e) {
       AppLogger.debug('FluidMeshGradient', 'Handled exception: $e');
+    } finally {
+      if (listener != null) stream?.removeListener(listener);
     }
   }
 

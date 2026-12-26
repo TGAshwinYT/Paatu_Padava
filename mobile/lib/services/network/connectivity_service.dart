@@ -13,6 +13,7 @@ import 'package:paatu_padava_mobile/services/platform/app_logger.dart';
 class ConnectivityService {
   static final ValueNotifier<bool> isOnlineNotifier = ValueNotifier<bool>(true);
   static Timer? _heartbeatTimer;
+  static Timer? _recoveryTimer;
   static bool _isChecking = false;
   static bool _isPaused = false;
   static int _lastLatencyMs = 50;
@@ -230,7 +231,9 @@ class ConnectivityService {
       isOnlineNotifier.value = false;
     }
     // Re-probe after a brief delay to detect quick reconnects or interface switches
-    Timer(const Duration(seconds: 2), () {
+    _recoveryTimer?.cancel();
+    _recoveryTimer = Timer(const Duration(seconds: 2), () {
+      _recoveryTimer = null;
       checkConnection();
     });
   }
@@ -239,6 +242,8 @@ class ConnectivityService {
   static void dispose() {
     _heartbeatTimer?.cancel();
     _heartbeatTimer = null;
+    _recoveryTimer?.cancel();
+    _recoveryTimer = null;
     _isPaused = true;
   }
 }

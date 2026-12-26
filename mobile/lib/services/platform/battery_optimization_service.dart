@@ -129,9 +129,9 @@ class BatteryOptimizationService {
     }
   }
 
-  /// Keeps the device screen awake while enabled (Android FLAG_KEEP_SCREEN_ON).
+  /// Keeps the device screen awake while enabled (Android FLAG_KEEP_SCREEN_ON / iOS isIdleTimerDisabled).
   static Future<void> setKeepScreenOn(bool enabled) async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid && !Platform.isIOS) return;
     try {
       await _channel.invokeMethod<bool>('setKeepScreenOn', {'enabled': enabled});
     } catch (e) {

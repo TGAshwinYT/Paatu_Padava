@@ -24,6 +24,23 @@ import WebKit
     channel.setMethodCallHandler { call, result in
       bridge.handleMethodCall(call, result: result)
     }
+
+    let batteryChannel = FlutterMethodChannel(
+      name: "com.tamilgaming.paatupadava/battery",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    batteryChannel.setMethodCallHandler { call, result in
+      if call.method == "setKeepScreenOn" {
+        let args = call.arguments as? [String: Any]
+        let enabled = args?["enabled"] as? Bool ?? false
+        DispatchQueue.main.async {
+          UIApplication.shared.isIdleTimerDisabled = enabled
+        }
+        result(true)
+      } else {
+        result(FlutterMethodNotImplemented)
+      }
+    }
   }
 }
 

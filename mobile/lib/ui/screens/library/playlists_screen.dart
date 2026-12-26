@@ -9,6 +9,8 @@ import '../../widgets/spotify_import_dialog.dart';
 import '../../widgets/library/create_blend_sheet.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/playlist/playlist_delete_dialog.dart';
+import '../../widgets/desktop/desktop_shell_scope.dart';
+import '../../widgets/desktop/desktop_playlist_grid.dart';
 import 'playlist_screen.dart';
 
 class PlaylistsScreen extends StatefulWidget {
@@ -321,6 +323,10 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
                         ),
                       ),
                     );
+                  }
+
+                  if (DesktopShellScope.maybeOf(context) != null) {
+                    return DesktopPlaylistGridSliver(playlists: filtered);
                   }
 
                   return SliverPadding(

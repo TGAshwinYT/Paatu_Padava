@@ -298,3 +298,39 @@ jobs:
           if (-not (Test-Path "$out/PaatuPadava.exe")) { throw "Missing PaatuPadava.exe" }
           if (-not (Test-Path "$out/rust_core.dll")) { throw "Missing rust_core.dll" }
           Get-ChildItem $out -Filter "*.dll" | Select-Object Name, Length
+
+  linux-desktop:
+    name: Linux Desktop Build (Flutter + Rust SO)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux Desktop Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libmpv-dev mpv libsecret-1-dev libjsoncpp-dev
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Ensure FRB bindings exist
+        uses: ./.github/actions/ensure-frb-codegen
+
+      - name: Build Rust Core SO
+        working-directory: rust_core
+        run: cargo build --release
+
+      - name: Get Flutter Dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build Linux Release Bundle
+        working-directory: mobile
+        run: flutter build linux --release

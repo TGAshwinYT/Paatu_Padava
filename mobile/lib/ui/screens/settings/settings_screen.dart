@@ -21,6 +21,8 @@ import '../../widgets/settings/language_preferences_modal.dart';
 import '../../widgets/settings/battery_optimization_modal.dart';
 import '../../widgets/settings/diagnostics_modal.dart';
 import '../../widgets/settings/settings_about_card.dart';
+import '../../widgets/desktop/desktop_shell_scope.dart';
+import '../../widgets/desktop/desktop_settings_view.dart';
 
 /// Modular, performant SettingsScreen.
 /// Broken into scoped, const-friendly sub-widgets to eliminate full-screen rebuilds on setting mutations.
@@ -79,8 +81,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isCompact = MediaQuery.sizeOf(context).width < 340;
-    final horizontalPad = isCompact ? 10.0 : 16.0;
+    if (DesktopShellScope.maybeOf(context) != null && MediaQuery.sizeOf(context).width >= 900) {
+      return const DesktopSettingsView();
+    }
+    final horizontalPad = MediaQuery.sizeOf(context).width < 340 ? 10.0 : 16.0;
 
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,

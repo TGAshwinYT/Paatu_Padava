@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:tray_manager/tray_manager.dart';
 import 'package:window_manager/window_manager.dart';
@@ -18,6 +20,12 @@ class DesktopBootstrap with WindowListener, TrayListener {
 
   static final DesktopBootstrap _instance = DesktopBootstrap._();
   static Future<void> Function()? _onQuitCallback;
+  static Timer? _saveBoundsTimer;
+  static const _kWinW = 'desktop_win_w';
+  static const _kWinH = 'desktop_win_h';
+  static const _kWinX = 'desktop_win_x';
+  static const _kWinY = 'desktop_win_y';
+  static const _kWinMax = 'desktop_win_max';
   static bool _hiveInitialized = false;
   static bool _windowInitialized = false;
   static bool _trayReady = false;
@@ -97,16 +105,40 @@ class DesktopBootstrap with WindowListener, TrayListener {
 
     try {
       await windowManager.ensureInitialized();
-      const windowOptions = WindowOptions(
-        size: Size(1280, 780),
-        minimumSize: Size(680, 540),
-        center: true,
+      Size initialSize = const Size(1280, 780);
+      Offset? initialPos;
+      bool startMaximized = false;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final w = prefs.getDouble(_kWinW);
+        final h = prefs.getDouble(_kWinH);
+        if (w != null && h != null && w >= 680 && h >= 540 && w <= 7680 && h <= 4320) {
+          initialSize = Size(w, h);
+        }
+        final x = prefs.getDouble(_kWinX);
+        final y = prefs.getDouble(_kWinY);
+        if (x != null && y != null && x >= -100 && y >= -100 && x <= 7000 && y <= 4000) {
+          initialPos = Offset(x, y);
+        }
+        startMaximized = prefs.getBool(_kWinMax) ?? false;
+      } catch (_) {}
+
+      final windowOptions = WindowOptions(
+        size: initialSize,
+        minimumSize: const Size(680, 540),
+        center: initialPos == null,
         title: 'Paatu Padava',
         titleBarStyle: TitleBarStyle.hidden,
-        backgroundColor: Color(0xFF0A0812),
+        backgroundColor: const Color(0xFF0A0812),
       );
       await windowManager.waitUntilReadyToShow(windowOptions, () async {
         await windowManager.setPreventClose(true);
+        if (initialPos != null) {
+          await windowManager.setPosition(initialPos);
+        }
+        if (startMaximized) {
+          await windowManager.maximize();
+        }
         await windowManager.show();
         await windowManager.focus();
       });
@@ -149,7 +181,42 @@ class DesktopBootstrap with WindowListener, TrayListener {
     }
   }
 
+  static void _scheduleSaveWindowState() {
+    _saveBoundsTimer?.cancel();
+    _saveBoundsTimer = Timer(const Duration(milliseconds: 500), () {
+      unawaited(_saveWindowStateNow());
+    });
+  }
+
+  static Future<void> _saveWindowStateNow() async {
+    try {
+      final isMin = await windowManager.isMinimized();
+      if (isMin) return;
+      final isMax = await windowManager.isMaximized();
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kWinMax, isMax);
+      if (!isMax) {
+        final bounds = await windowManager.getBounds();
+        if (bounds.width >= 680 &&
+            bounds.height >= 540 &&
+            bounds.left >= -100 &&
+            bounds.top >= -100 &&
+            bounds.left <= 7000 &&
+            bounds.top <= 4000) {
+          await prefs.setDouble(_kWinW, bounds.width);
+          await prefs.setDouble(_kWinH, bounds.height);
+          await prefs.setDouble(_kWinX, bounds.left);
+          await prefs.setDouble(_kWinY, bounds.top);
+        }
+      }
+    } catch (e) {
+      AppLogger.debug('DesktopBootstrap', 'saveWindowState error: $e');
+    }
+  }
+
   static Future<void> quitApp() async {
+    _saveBoundsTimer?.cancel();
+    await _saveWindowStateNow();
     try {
       await _onQuitCallback?.call();
     } catch (e, stack) {
@@ -182,8 +249,22 @@ class DesktopBootstrap with WindowListener, TrayListener {
 
   @override
   void onWindowClose() {
+    _saveBoundsTimer?.cancel();
+    unawaited(_saveWindowStateNow());
     handleCloseRequest();
   }
+
+  @override
+  void onWindowResized() => _scheduleSaveWindowState();
+
+  @override
+  void onWindowMoved() => _scheduleSaveWindowState();
+
+  @override
+  void onWindowMaximize() => _scheduleSaveWindowState();
+
+  @override
+  void onWindowUnmaximize() => _scheduleSaveWindowState();
 
   @override
   void onTrayIconMouseDown() {

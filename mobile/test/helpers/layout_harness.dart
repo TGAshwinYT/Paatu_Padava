@@ -24,6 +24,11 @@ const List<DeviceProfile> kDevices = [
   DeviceProfile('tablet', Size(800, 1280), 2.0, EdgeInsets.only(top: 24, bottom: 0)),
   DeviceProfile('small-phone-landscape', Size(640, 360), 2.0, EdgeInsets.only(top: 0, bottom: 0, left: 24, right: 0)),
   DeviceProfile('phone-landscape', Size(844, 390), 3.0, EdgeInsets.only(top: 0, bottom: 21, left: 47, right: 47)),
+  DeviceProfile('desktop-laptop', Size(1024, 768), 1.0, EdgeInsets.zero),
+  DeviceProfile('desktop-hd', Size(1280, 720), 1.0, EdgeInsets.zero),
+  DeviceProfile('desktop-1440', Size(1440, 900), 1.0, EdgeInsets.zero),
+  DeviceProfile('desktop-fhd', Size(1920, 1080), 1.0, EdgeInsets.zero),
+  DeviceProfile('desktop-qhd', Size(2560, 1440), 1.0, EdgeInsets.zero),
 ];
 
 /// 1.0 = default, 1.5 = what many users set under Android "Font size".

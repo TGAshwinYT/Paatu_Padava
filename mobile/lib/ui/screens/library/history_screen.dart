@@ -7,6 +7,8 @@ import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/common/song_tile.dart';
+import '../../widgets/desktop/desktop_shell_scope.dart';
+import '../../widgets/desktop/desktop_track_table.dart';
 import '../../widgets/history/session_card.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -65,6 +67,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
       groups.putIfAbsent(section, () => []).add(entry);
     }
     return groups;
+  }
+
+  Widget _buildDesktopHistorySliver(List<HistoryEntry> entries) {
+    final queue = entries.map((e) => e.track.toSong()).toList(growable: false);
+    return SliverFixedExtentList(
+      itemExtent: 56,
+      delegate: SliverChildBuilderDelegate(
+        (context, index) {
+          final song = queue[index];
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1480),
+              child: DesktopTrackRow(
+                song: song,
+                index: index,
+                queue: queue,
+                playbackContext: const PlaybackContext(
+                  id: 'history',
+                  title: 'Listening History',
+                  type: 'history',
+                ),
+                onRemove: () => HistoryManager.removeSong(song.id),
+                removeTooltip: 'Remove',
+              ),
+            ),
+          );
+        },
+        childCount: queue.length,
+      ),
+    );
   }
 
   Widget _buildTabPill(String label, int index, IconData icon) {
@@ -148,6 +180,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.maybeOf(context) != null;
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       appBar: AppBar(
@@ -371,6 +404,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
                               ),
                             ),
                           ),
+                          if (isDesktop) ...[
+                            SliverToBoxAdapter(
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 1480),
+                                  child: const DesktopTrackTableHeader(onHasRemove: true),
+                                ),
+                              ),
+                            ),
+                            _buildDesktopHistorySliver(group.value),
+                          ] else
                           SliverList(
                             delegate: SliverChildBuilderDelegate(
                               (context, index) {

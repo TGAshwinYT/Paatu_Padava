@@ -9,6 +9,8 @@ import 'search_entity_tiles.dart';
 import 'search_filter_bar.dart';
 import 'search_paginated_songs_view.dart';
 import 'search_correction_banner.dart';
+import '../desktop/desktop_search_top_section.dart';
+import '../desktop/desktop_shell_scope.dart';
 
 /// Clean Spotify-style unified vertical list search results view
 class SearchAllResultsView extends StatefulWidget {
@@ -128,6 +130,8 @@ class _SearchAllResultsViewState extends State<SearchAllResultsView> {
       );
     }
 
+    final isDesktop = DesktopShellScope.maybeOf(context) != null &&
+        MediaQuery.sizeOf(context).width >= 900;
     final isWide = MediaQuery.of(context).size.width >= 720;
 
     final content = Column(
@@ -171,7 +175,14 @@ class _SearchAllResultsViewState extends State<SearchAllResultsView> {
 
               // Tab: All
               if (_selectedFilter == 'All') ...[
-                if (_pureSongs.isNotEmpty) ...[
+                if (_pureSongs.isNotEmpty && isDesktop)
+                  DesktopSearchTopSection(
+                    topSong: _pureSongs.first,
+                    topTracks: _pureSongs,
+                    songTileBuilder: _buildSongTile,
+                    onPlayTop: () => widget.onSongTap(_pureSongs.first),
+                  )
+                else if (_pureSongs.isNotEmpty) ...[
                   _buildSectionHeader('Songs', onSeeAll: _pureSongs.length > 5 ? () => setState(() => _selectedFilter = 'Songs') : null),
                   ..._pureSongs.take(5).map((song) => _buildSongTile(song)),
                 ],
@@ -247,7 +258,7 @@ class _SearchAllResultsViewState extends State<SearchAllResultsView> {
       return Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 800),
+          constraints: BoxConstraints(maxWidth: isDesktop ? 1480 : 800),
           child: content,
         ),
       );

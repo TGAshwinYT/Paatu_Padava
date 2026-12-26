@@ -5,6 +5,8 @@ import '../../services/audio/player_handler.dart';
 import '../widgets/mini_player.dart';
 import '../widgets/batch_download_button.dart';
 import '../widgets/common/song_tile.dart';
+import '../widgets/desktop/desktop_shell_scope.dart';
+import '../widgets/desktop/desktop_track_table.dart';
 import '../../logic/stream_resolver.dart';
 import '../../data/repositories/song_repository.dart';
 import '../theme/app_theme.dart';
@@ -84,6 +86,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = DesktopShellScope.maybeOf(context) != null;
     return Scaffold(
       backgroundColor: const Color(0xFF0D0B14),
       body: Stack(
@@ -213,7 +216,50 @@ class _AlbumScreenState extends State<AlbumScreen> {
                     child: Text('No tracks found in this album', style: TextStyle(color: Color(0xFF94A3B8))),
                   ),
                 )
-              else
+              else if (isDesktop) ...[
+                SliverToBoxAdapter(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1480),
+                      child: const DesktopTrackTableHeader(),
+                    ),
+                  ),
+                ),
+                SliverFixedExtentList(
+                  itemExtent: 56,
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final song = _songs[index];
+                      final effectiveSong =
+                          (song.coverUrl.isEmpty ||
+                                  song.coverUrl.contains('default.jpg'))
+                              ? song.copyWith(coverUrl: _currentImageUrl)
+                              : song;
+                      final playbackCtx = PlaybackContext(
+                        id: widget.albumId.isNotEmpty
+                            ? widget.albumId
+                            : widget.albumTitle,
+                        title: widget.albumTitle,
+                        type: 'album',
+                        coverUrl: _currentImageUrl,
+                      );
+                      return Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1480),
+                          child: DesktopTrackRow(
+                            key: ValueKey(effectiveSong.id),
+                            song: effectiveSong,
+                            index: index,
+                            queue: _songs,
+                            playbackContext: playbackCtx,
+                          ),
+                        ),
+                      );
+                    },
+                    childCount: _songs.length,
+                  ),
+                ),
+              ] else
                 SliverList(
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {

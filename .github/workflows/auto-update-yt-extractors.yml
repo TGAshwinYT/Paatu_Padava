@@ -19,7 +19,7 @@ jobs:
     name: Auto-Update Backend yt-dlp
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
 
@@ -79,7 +79,7 @@ jobs:
     name: Auto-Update Mobile youtube_explode_dart
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
 

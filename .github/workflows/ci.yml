@@ -333,4 +333,6 @@ jobs:
 
       - name: Build Linux Release Bundle
         working-directory: mobile
+        env:
+          CXXFLAGS: "-Wno-error=deprecated-declarations"
         run: flutter build linux --release

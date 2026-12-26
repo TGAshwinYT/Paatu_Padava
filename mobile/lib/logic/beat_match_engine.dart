@@ -129,7 +129,7 @@ class BeatMatchEngine {
       final clampedSpeedB = rawSpeedB.clamp(1.0 - maxTempoStretch, 1.0 + maxTempoStretch);
 
       final beatDurationMs = (60.0 / targetBpm) * 1000.0;
-      final durationMs = (phraseBeats * beatDurationMs).round().clamp(2500, 12000);
+      final durationMs = (phraseBeats * beatDurationMs).round().clamp(2500, 8000);
 
       return BeatMatchPlan(
         outgoingBpm: bpmA,

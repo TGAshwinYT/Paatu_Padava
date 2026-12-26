@@ -291,6 +291,16 @@ class LyricsClient {
       ));
     }
 
+    // Estimate this song's typical vocal line pace (median gap <= 12s) for dynamic BGM detection.
+    final lineGapsMs = <int>[];
+    for (int i = 0; i < parsed.length - 1; i++) {
+      final d = (parsed[i + 1].timestamp - parsed[i].timestamp).inMilliseconds;
+      if (d > 500 && d <= 12000) lineGapsMs.add(d);
+    }
+    lineGapsMs.sort();
+    final medianLineMs = lineGapsMs.isNotEmpty ? lineGapsMs[lineGapsMs.length ~/ 2] : 3800;
+    final dynamicGapThresholdMs = math.max(7000, (medianLineMs * 1.65).round());
+
     // 2. Verse lines and middle instrumental interludes
     for (int i = 0; i < parsed.length; i++) {
       final current = parsed[i];
@@ -327,15 +337,19 @@ class LyricsClient {
         final next = parsed[i + 1];
         final gap = next.timestamp - current.timestamp;
 
-        if (gap > const Duration(seconds: 6)) {
-          final vocalMs = math.min(2500, (gap.inMilliseconds ~/ 3));
+        if (gap.inMilliseconds > dynamicGapThresholdMs) {
+          final vocalMs = current.words.isNotEmpty
+              ? (current.words.last.end - current.timestamp).inMilliseconds + 500
+              : math.min((gap.inMilliseconds * 0.5).round(), (medianLineMs * 1.15).round()).clamp(2500, 5500);
           final bgmStart = current.timestamp + Duration(milliseconds: vocalMs);
-          result.add(LyricLine(
-            timestamp: bgmStart,
-            endTimestamp: next.timestamp,
-            text: '• • • ♪',
-            isBgm: true,
-          ));
+          if (bgmStart + const Duration(seconds: 2) < next.timestamp) {
+            result.add(LyricLine(
+              timestamp: bgmStart,
+              endTimestamp: next.timestamp,
+              text: '• • • ♪',
+              isBgm: true,
+            ));
+          }
         }
       }
     }
@@ -346,11 +360,10 @@ class LyricsClient {
       final lastLyric = parsed.last;
       final remaining = totalDuration - lastLyric.timestamp;
 
-      if (remaining > const Duration(seconds: 6)) {
-        // Allow ~3 seconds for the last sung syllable to fade out before lighting up BGM
-        final vocalMs = math.min(3000, remaining.inMilliseconds ~/ 3);
+      if (remaining.inMilliseconds > dynamicGapThresholdMs + 1000) {
+        final vocalMs = math.min((remaining.inMilliseconds * 0.5).round(), (medianLineMs * 1.25).round()).clamp(3000, 6000);
         final bgmStart = lastLyric.timestamp + Duration(milliseconds: vocalMs);
-        if (bgmStart < totalDuration) {
+        if (bgmStart + const Duration(seconds: 2) < totalDuration) {
           result.add(LyricLine(
             timestamp: bgmStart,
             endTimestamp: totalDuration,

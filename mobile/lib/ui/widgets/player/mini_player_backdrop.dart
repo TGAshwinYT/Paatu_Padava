@@ -23,8 +23,8 @@ class MiniPlayerBackdrop extends StatelessWidget {
         RepaintBoundary(
           child: ImageFiltered(
             imageFilter: ImageFilter.blur(
-              sigmaX: 22,
-              sigmaY: 22,
+              sigmaX: 14,
+              sigmaY: 14,
               tileMode: TileMode.clamp,
             ),
             child: Transform.scale(

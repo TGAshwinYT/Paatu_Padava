@@ -112,10 +112,10 @@ class AudioQualitySettingsCard extends StatelessWidget {
                         trackHeight: 3,
                       ),
                       child: Slider(
-                        value: crossfadeSec.toDouble(),
+                        value: crossfadeSec.toDouble().clamp(0.0, 8.0),
                         min: 0.0,
-                        max: 12.0,
-                        divisions: 12,
+                        max: 8.0,
+                        divisions: 8,
                         onChanged: (val) => SettingsManager.setCrossfadeSeconds(val.round()),
                       ),
                     ),

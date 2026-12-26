@@ -165,7 +165,7 @@ class SettingsManager {
     downloadQualityNotifier.value = _box.get('download_quality', defaultValue: '320kbps') as String;
     volumeNormalizationNotifier.value = _box.get('volume_normalization', defaultValue: true) as bool;
     autoplayNotifier.value = _box.get('autoplay', defaultValue: true) as bool;
-    crossfadeDurationNotifier.value = (_box.get('crossfade_seconds', defaultValue: 0) as num).toInt().clamp(0, 12);
+    crossfadeDurationNotifier.value = (_box.get('crossfade_seconds', defaultValue: 0) as num).toInt().clamp(0, 8);
     dualPlayerCrossfadeNotifier.value = _box.get('dual_player_crossfade_enabled', defaultValue: true) as bool;
     beatMatchedTransitionsNotifier.value = _box.get('beat_match_transitions_enabled', defaultValue: true) as bool;
     transitionPhraseBeatsNotifier.value = (_box.get('transition_phrase_beats', defaultValue: 8) as num).toInt();
@@ -364,7 +364,7 @@ class SettingsManager {
   }
 
   static Future<void> setCrossfadeSeconds(int seconds) async {
-    final clamped = seconds.clamp(0, 12);
+    final clamped = seconds.clamp(0, 8);
     crossfadeDurationNotifier.value = clamped;
     await _box.put('crossfade_seconds', clamped);
   }

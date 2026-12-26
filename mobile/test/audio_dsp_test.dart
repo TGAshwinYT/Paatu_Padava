@@ -48,7 +48,7 @@ void main() {
       expect(box.get('volume_normalization'), isTrue);
     });
 
-    test('Updating crossfade seconds clamps between 0 and 12s and persists', () async {
+    test('Updating crossfade seconds clamps between 0 and 8s and persists', () async {
       await SettingsManager.init();
 
       await SettingsManager.setCrossfadeSeconds(5);
@@ -56,7 +56,7 @@ void main() {
 
       // Test bounds clamping
       await SettingsManager.setCrossfadeSeconds(25);
-      expect(SettingsManager.crossfadeSeconds, equals(12));
+      expect(SettingsManager.crossfadeSeconds, equals(8));
 
       await SettingsManager.setCrossfadeSeconds(-4);
       expect(SettingsManager.crossfadeSeconds, equals(0));

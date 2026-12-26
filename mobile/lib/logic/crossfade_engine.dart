@@ -171,7 +171,7 @@ class CrossfadeEngine {
 
     _outgoingNorm = outgoingNorm.clamp(0.0, 1.0);
     _incomingNorm = incomingNorm.clamp(0.0, 1.0);
-    _totalCrossfadeMs = durationMs.clamp(250, 12000);
+    _totalCrossfadeMs = durationMs.clamp(250, 8000);
     _elapsedCrossfadeMs = 0;
     _isPaused = false;
     _swapCommitted = false;
@@ -304,7 +304,7 @@ class CrossfadeEngine {
       ),
     );
 
-    const int tickMs = 100;
+    const int tickMs = 32;
     double lastOutVol = -1.0;
     double lastInVol = -1.0;
     _crossfadeClock
@@ -324,12 +324,15 @@ class CrossfadeEngine {
           ? BeatMatchEngine.calculateAutomixCurve(t)
           : EqualPowerCurve.calculate(t);
 
-      final targetOut = (_outgoingNorm * outRatio).clamp(0.0, 1.0);
-      final targetIn = (_incomingNorm * inRatio).clamp(0.0, 1.0);
+      // Apply safe overlap headroom so two loud mastered tracks don't clip (+3 dB) at midpoint.
+      final ratioSum = outRatio + inRatio;
+      final headroom = ratioSum > 1.0 ? (1.0 / ratioSum) : 1.0;
+      final targetOut = (_outgoingNorm * outRatio * headroom).clamp(0.0, 1.0);
+      final targetIn = (_incomingNorm * inRatio * headroom).clamp(0.0, 1.0);
 
       // Fire-and-forget volume updates (BloomeeTunes VolumeFader pattern):
       // never await MethodChannel setVolume inside the timer tick.
-      if (t >= 1.0 || (targetOut - lastOutVol).abs() >= 0.015) {
+      if (t >= 1.0 || (targetOut - lastOutVol).abs() >= 0.005) {
         lastOutVol = targetOut;
         try {
           unawaited(outgoingPlayer.setVolume(targetOut).catchError((Object e) {
@@ -339,7 +342,7 @@ class CrossfadeEngine {
           AppLogger.debug('CrossfadeEngine', 'tick outgoing vol catch: $e');
         }
       }
-      if (t >= 1.0 || (targetIn - lastInVol).abs() >= 0.015) {
+      if (t >= 1.0 || (targetIn - lastInVol).abs() >= 0.005) {
         lastInVol = targetIn;
         try {
           unawaited(_activePlayer.setVolume(targetIn).catchError((Object e) {
@@ -373,8 +376,8 @@ class CrossfadeEngine {
     _setState(CrossfadeState.completed);
 
     try {
+      await outgoingPlayer.setVolume(0.0);
       await outgoingPlayer.stop();
-      await outgoingPlayer.setVolume(1.0);
       await outgoingPlayer.setSpeed(1.0);
     } catch (e) {
       AppLogger.log('CrossfadeEngine', 'Outgoing player stop error: $e');

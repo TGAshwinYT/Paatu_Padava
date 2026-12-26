@@ -74,10 +74,10 @@ class PlaybackTransitionsCard extends StatelessWidget {
               ],
             ),
             Slider(
-              value: seconds.toDouble(),
+              value: seconds.toDouble().clamp(0.0, 8.0),
               min: 0,
-              max: 12,
-              divisions: 12,
+              max: 8,
+              divisions: 8,
               activeColor: AppColors.neonViolet,
               onChanged: (v) => SettingsManager.setCrossfadeSeconds(v.round()),
             ),

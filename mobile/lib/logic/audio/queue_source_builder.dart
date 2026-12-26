@@ -49,7 +49,8 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
     if (source == null || preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
 
     if (SettingsManager.isDualPlayerCrossfadeEnabled &&
-        !PartySyncCoordinator.isActive) {
+        !PartySyncCoordinator.isActive &&
+        (_crossfadeEngine.allowDualCrossfade?.call() ?? true)) {
       await _crossfadeEngine.preloadStandby(songId: next.id, source: source);
       if (preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
       if (_crossfadeEngine.isStandbyReady) {

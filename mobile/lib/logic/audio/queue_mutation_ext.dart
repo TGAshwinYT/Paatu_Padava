@@ -190,13 +190,9 @@ extension QueueMutationExt on AudioQueueHandler {
         if (userOffset >= 0 && userOffset < _userQueue.length) {
           _userQueue.removeAt(userOffset);
         } else {
-          final exact = _userQueue.indexWhere((t) => identical(t, target));
-          if (exact != -1) {
-            _userQueue.removeAt(exact);
-          } else {
-            final byId = _userQueue.indexWhere((t) => t.id == target.id);
-            if (byId != -1) _userQueue.removeAt(byId);
-          }
+          final idx = _userQueue.indexWhere((t) => identical(t, target));
+          final removeIdx = idx != -1 ? idx : _userQueue.indexWhere((t) => t.id == target.id);
+          if (removeIdx != -1) _userQueue.removeAt(removeIdx);
         }
       }
     } else if (!isRemovingCurrent) {
@@ -227,14 +223,10 @@ extension QueueMutationExt on AudioQueueHandler {
       if (ctxIdx != -1) {
         _contextQueue.removeAt(ctxIdx);
         if (_isShuffleEnabled) {
-          final posInShuffle = _contextShuffleIndices.indexOf(ctxIdx);
-          if (posInShuffle != -1) {
-            _contextShuffleIndices.removeAt(posInShuffle);
-          }
+          final pos = _contextShuffleIndices.indexOf(ctxIdx);
+          if (pos != -1) _contextShuffleIndices.removeAt(pos);
           for (int i = 0; i < _contextShuffleIndices.length; i++) {
-            if (_contextShuffleIndices[i] > ctxIdx) {
-              _contextShuffleIndices[i]--;
-            }
+            if (_contextShuffleIndices[i] > ctxIdx) _contextShuffleIndices[i]--;
           }
         }
       }
@@ -248,9 +240,7 @@ extension QueueMutationExt on AudioQueueHandler {
         await _playTrackEntity(next);
       } else if (_contextQueue.isNotEmpty) {
         final maxLen = _isShuffleEnabled ? _contextShuffleIndices.length : _contextQueue.length;
-        if (maxLen > 0) {
-          _contextIndex = _contextIndex.clamp(0, maxLen - 1);
-        }
+        if (maxLen > 0) _contextIndex = _contextIndex.clamp(0, maxLen - 1);
         final next = _isShuffleEnabled
             ? _contextQueue[_contextShuffleIndices[_contextIndex]]
             : _contextQueue[_contextIndex];

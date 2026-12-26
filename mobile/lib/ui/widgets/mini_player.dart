@@ -226,8 +226,17 @@ class _MiniPlayerState extends State<MiniPlayer>
                             : 1.0;
                         final fraction = (total > 0) ? (pos / total).clamp(0.0, 1.0) : 0.0;
 
-                        return _AnimatedMiniProgressBar(
-                          targetFraction: fraction,
+                        return TweenAnimationBuilder<double>(
+                          key: ValueKey('mini_bar_${song.id}'),
+                          tween: Tween<double>(end: fraction.clamp(0.0, 1.0)),
+                          duration: const Duration(milliseconds: 280),
+                          curve: Curves.easeOutCubic,
+                          builder: (_, value, __) => LinearProgressIndicator(
+                            value: value,
+                            backgroundColor: Colors.transparent,
+                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFA855F7)),
+                            minHeight: 2.5,
+                          ),
                         );
                       },
                     ),
@@ -377,30 +386,6 @@ class _MiniPlayerState extends State<MiniPlayer>
         borderRadius: BorderRadius.circular(10),
         child: Image.asset('assets/logo.png', fit: BoxFit.cover),
       ),
-    );
-  }
-}
-
-class _AnimatedMiniProgressBar extends StatelessWidget {
-  final double targetFraction;
-
-  const _AnimatedMiniProgressBar({required this.targetFraction});
-
-  @override
-  Widget build(BuildContext context) {
-    return TweenAnimationBuilder<double>(
-      key: const ValueKey('mini_player_progress_tween'),
-      tween: Tween<double>(end: targetFraction.clamp(0.0, 1.0)),
-      duration: const Duration(milliseconds: 280),
-      curve: Curves.easeOutCubic,
-      builder: (context, value, _) {
-        return LinearProgressIndicator(
-          value: value,
-          backgroundColor: Colors.transparent,
-          valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFA855F7)),
-          minHeight: 2.5,
-        );
-      },
     );
   }
 }

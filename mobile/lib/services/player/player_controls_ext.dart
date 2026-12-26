@@ -122,13 +122,15 @@ extension PlayerControlsExt on PaatuAudioHandler {
     final standby = _playerFacade.standbyPlayer;
     if (standby != null) {
       try {
-        await standby.setLoopMode(next);
+        // Never set LoopMode.all on a 1-item standby player (causes Repeat-One behavior)
+        await standby.setLoopMode(next == LoopMode.one ? LoopMode.one : LoopMode.off);
       } catch (e, st) {
         AppLogger.recordError(e, st, context: 'toggleLoopMode standby sync');
         await _queueHandler.crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
       }
     }
     _queueHandler.persistCurrentSession();
+    _broadcastState();
   }
 
   Future<void> _setRepeatModeImpl(AudioServiceRepeatMode repeatMode) async {
@@ -149,7 +151,7 @@ extension PlayerControlsExt on PaatuAudioHandler {
     final standby = _playerFacade.standbyPlayer;
     if (standby != null) {
       try {
-        await standby.setLoopMode(next);
+        await standby.setLoopMode(next == LoopMode.one ? LoopMode.one : LoopMode.off);
       } catch (e, st) {
         AppLogger.recordError(e, st, context: 'setRepeatMode standby sync');
         await _queueHandler.crossfadeEngine.cancelCrossfade(snapActiveToFull: false);

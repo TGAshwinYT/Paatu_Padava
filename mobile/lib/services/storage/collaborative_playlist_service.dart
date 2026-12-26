@@ -29,11 +29,17 @@ class CollaborativePlaylistService {
   static const String _pendingAddsKey = 'pending_collab_track_adds';
   static const Uuid _uuid = Uuid();
 
+  static String _scopedPendingAddsKey() {
+    final uid = SupabaseService.currentUser?.id;
+    return (uid != null && uid.isNotEmpty) ? '${_pendingAddsKey}_$uid' : _pendingAddsKey;
+  }
+
   /// Queues a failed collaborative track addition in Hive so it replays before the next refresh.
   static Future<void> queuePendingTrackAdd(String playlistId, Song song, int position) async {
     if (!Hive.isBoxOpen(SettingsManager.boxName)) return;
     final box = Hive.box(SettingsManager.boxName);
-    final raw = box.get(_pendingAddsKey);
+    final key = _scopedPendingAddsKey();
+    final raw = box.get(key);
     final list = (raw is List) ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
     list.removeWhere((m) => m['playlist_id'] == playlistId && m['track_id'] == song.id);
     list.add({
@@ -47,20 +53,21 @@ class CollaborativePlaylistService {
       'position': position,
       'added_by': song.addedBy,
     });
-    await box.put(_pendingAddsKey, list);
+    await box.put(key, list);
   }
 
   /// Cancels any queued collaborative track add when the track is removed offline (M6).
   static Future<void> cancelPendingTrackAdd(String playlistId, String trackId) async {
     if (!Hive.isBoxOpen(SettingsManager.boxName)) return;
     final box = Hive.box(SettingsManager.boxName);
-    final raw = box.get(_pendingAddsKey);
+    final key = _scopedPendingAddsKey();
+    final raw = box.get(key);
     if (raw is! List || raw.isEmpty) return;
     final list = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
     final before = list.length;
     list.removeWhere((m) => m['playlist_id'] == playlistId && m['track_id'] == trackId);
     if (list.length != before) {
-      await box.put(_pendingAddsKey, list);
+      await box.put(key, list);
     }
   }
 
@@ -69,7 +76,8 @@ class CollaborativePlaylistService {
     final client = SupabaseService.client;
     if (client == null || !Hive.isBoxOpen(SettingsManager.boxName)) return;
     final box = Hive.box(SettingsManager.boxName);
-    final raw = box.get(_pendingAddsKey);
+    final key = _scopedPendingAddsKey();
+    final raw = box.get(key);
     if (raw is! List || raw.isEmpty) return;
     final remaining = <Map<String, dynamic>>[];
     for (final item in raw) {
@@ -83,7 +91,7 @@ class CollaborativePlaylistService {
         remaining.add(m);
       }
     }
-    await box.put(_pendingAddsKey, remaining);
+    await box.put(key, remaining);
   }
 
   /// Enables collaboration on an existing playlist, generating a sharable invite code.

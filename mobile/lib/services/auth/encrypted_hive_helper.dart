@@ -30,7 +30,10 @@ class EncryptedHiveHelper {
         return _cachedKey!;
       }
 
-      if (await Hive.boxExists('auth_box') || await Hive.boxExists('favorite_songs')) {
+      final authMigrated = await SecureStorageService.read('${_migratedPrefix}auth_box') == '1';
+      final favMigrated = await SecureStorageService.read('${_migratedPrefix}favorite_songs') == '1';
+      if ((authMigrated && await Hive.boxExists('auth_box')) ||
+          (favMigrated && await Hive.boxExists('favorite_songs'))) {
         throw StateError('Hive encryption key missing while encrypted boxes already exist on disk.');
       }
 

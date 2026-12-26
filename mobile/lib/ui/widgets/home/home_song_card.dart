@@ -80,7 +80,7 @@ void showHomeSongContextMenu(BuildContext context, Song song) {
             title: const Text('Like / Favorite', style: TextStyle(color: Colors.white)),
             onTap: () {
               FavoritesManager.toggleFavorite(song);
-              Navigator.pop(context);
+              Navigator.pop(sheetContext);
             },
           ),
         ],

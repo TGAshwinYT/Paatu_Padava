@@ -36,14 +36,8 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
 
   /// Single centralized position dispatcher fanning out to metrics and stream listeners
   void _onPositionTickImpl(Duration pos) {
-    final engine = _queueHandler.crossfadeEngine;
-    final useStandbyTimeline =
-        engine.isCrossfading && engine.isSwapCommitted;
-    final effectivePlayer =
-        useStandbyTimeline ? (_playerFacade.standbyPlayer ?? _player) : _player;
-    final effectivePos = useStandbyTimeline
-        ? (_playerFacade.standbyPlayer?.position ?? Duration.zero)
-        : pos;
+    final effectivePlayer = _player;
+    final effectivePos = pos;
 
     // 1. Telemetry / Scrobble milestone (15s minimum listen, threshold reached)
     final posSec = effectivePos.inSeconds;

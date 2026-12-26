@@ -352,10 +352,8 @@ class SmartCacheService {
         final size = _cacheSizeBytes[songId] ?? 0;
 
         try {
-          if (file != null && await file.exists()) {
-            await file.delete();
-          }
           if (file != null) {
+            if (await file.exists()) await file.delete();
             final sidecar = File('${file.path}.size');
             if (await sidecar.exists()) await sidecar.delete();
           }
@@ -365,9 +363,7 @@ class SmartCacheService {
           _cacheLastAccessed.remove(songId);
           _totalCacheBytes -= size;
           evicted++;
-        } catch (e) {
-      AppLogger.debug('SmartCacheService', 'Handled exception: $e');
-    }
+        } catch (e) { AppLogger.debug('SmartCacheService', 'Handled exception: $e'); }
       }
 
       cachedSongsCountNotifier.value = _cachedAudioMap.length;

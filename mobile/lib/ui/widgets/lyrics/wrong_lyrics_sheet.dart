@@ -24,12 +24,17 @@ class WrongLyricsSheet {
               final q = searchController.text.trim();
               if (q.isEmpty) return;
               setSheetState(() => isSearching = true);
-              final results = await SongRepository.searchLyricsCandidates(q);
-              if (!sheetCtx.mounted) return;
-              setSheetState(() {
-                searchResults = results;
-                isSearching = false;
-              });
+              try {
+                final results = await SongRepository.searchLyricsCandidates(q);
+                if (!sheetCtx.mounted) return;
+                setSheetState(() {
+                  searchResults = results;
+                });
+              } finally {
+                if (sheetCtx.mounted) {
+                  setSheetState(() => isSearching = false);
+                }
+              }
             }
 
             return Padding(
@@ -40,7 +45,7 @@ class WrongLyricsSheet {
                 top: 16,
               ),
               child: SizedBox(
-                height: MediaQuery.of(context).size.height * 0.7,
+                height: MediaQuery.of(sheetCtx).size.height * 0.7,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -64,7 +69,7 @@ class WrongLyricsSheet {
                         ),
                         IconButton(
                           icon: const Icon(Icons.close_rounded, color: Colors.white70),
-                          onPressed: () => Navigator.pop(context),
+                          onPressed: () => Navigator.pop(sheetCtx),
                         ),
                       ],
                     ),

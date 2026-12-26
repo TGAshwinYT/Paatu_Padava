@@ -200,6 +200,7 @@ class AuthManager {
           } else if (data.event == supa.AuthChangeEvent.signedOut) {
             tokenNotifier.value = null;
             await SecureStorageService.delete(_secureTokenKey);
+            await _clearSessionData(includePending: false);
             await loginAsGuest();
           }
         } catch (e, stack) {
@@ -349,7 +350,6 @@ class AuthManager {
             'history_sessions_box',
           ]
         : const [
-            'favorite_songs',
             'history_box',
             'history_sessions_box',
           ];
@@ -362,7 +362,9 @@ class AuthManager {
         AppLogger.debug('AuthManager', 'Session clear ($boxName) notice: $e');
       }
     }
-    FavoritesManager.favoritesNotifier.value = const [];
+    if (includePending) {
+      FavoritesManager.favoritesNotifier.value = const [];
+    }
     HistoryManager.historyEntriesNotifier.value = const [];
     HistoryManager.historyNotifier.value = const [];
     HistoryManager.historySessionsNotifier.value = const [];

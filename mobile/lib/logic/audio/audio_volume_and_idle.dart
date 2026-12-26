@@ -261,7 +261,7 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
           _currentTrackIsFromUserQueue = false;
         } else if (_effectiveLoopMode == LoopMode.all && _contextQueue.isNotEmpty) {
           _contextIndex = 0;
-          final next = _isShuffleEnabled
+          final next = (_isShuffleEnabled && _contextShuffleIndices.isNotEmpty)
               ? _contextQueue[_contextShuffleIndices[0]]
               : _contextQueue[0];
           if (_currentTrack != null) {

@@ -214,11 +214,12 @@ class CrossfadeEngine {
               _state == CrossfadeState.crossfading) {
             final wasCommitted = _swapCommitted;
             final rollback = _onSwapRollback;
+            final expectedTx = _transitionToken + 1;
             unawaited(cancelCrossfade().then((_) async {
               if (!wasCommitted) {
                 await _disposeStandbyOnError();
               }
-              if (wasCommitted && _state == CrossfadeState.idle) {
+              if (wasCommitted && _transitionToken == expectedTx) {
                 rollback?.call();
               }
             }));
@@ -429,8 +430,9 @@ class CrossfadeEngine {
             if (txToken == _transitionToken &&
                 _state == CrossfadeState.crossfading) {
               final rollback = _onSwapRollback;
+              final expectedTx = _transitionToken + 1;
               unawaited(cancelCrossfade().then((_) async {
-                if (_state == CrossfadeState.idle) {
+                if (_transitionToken == expectedTx) {
                   rollback?.call();
                 }
               }));

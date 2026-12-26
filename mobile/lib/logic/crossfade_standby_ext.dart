@@ -74,7 +74,10 @@ extension CrossfadeStandbyExt on CrossfadeEngine {
         _standbyPlaylistSource = playlistSource;
 
         await standby.setVolume(0.0);
-        await standby.setLoopMode(_activePlayer.loopMode);
+        // Never propagate LoopMode.all onto a 1-item standby source
+        await standby.setLoopMode(
+          _activePlayer.loopMode == LoopMode.one ? LoopMode.one : LoopMode.off,
+        );
         if (attempt != _preloadAttemptToken ||
             _state == CrossfadeState.crossfading) {
           return;
@@ -140,10 +143,13 @@ extension CrossfadeStandbyExt on CrossfadeEngine {
 
     try {
       await standby.setVolume(targetIn);
+      if (txToken != _transitionToken) {
+        await standby.stop().catchError((_) {});
+        return false;
+      }
       unawaited(standby.play().catchError((Object e) {
         AppLogger.log('CrossfadeEngine', 'Instant standby play error: $e');
       }));
-      if (txToken != _transitionToken) return false;
 
       final committed = onSwapCommitted();
       if (!committed) {

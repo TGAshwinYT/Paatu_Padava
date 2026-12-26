@@ -431,11 +431,16 @@ class SupabaseService {
       final p = Hive.box('auth_box').get('pending_user_taste');
       if (p is Map) {
         final m = Map<String, dynamic>.from(p);
+        final ownerId = m['user_id']?.toString();
+        final activeId = currentUser?.id;
+        if (activeId == null || (ownerId != null && ownerId.isNotEmpty && ownerId != activeId)) {
+          return;
+        }
         final langs = (m['languages'] as List?)?.map((e) => e.toString()).toList() ?? [];
         final artists = (m['artists'] as List?)?.map((e) => e.toString()).toList() ?? [];
         if (langs.isNotEmpty || artists.isNotEmpty) {
           await saveUserTaste(
-            userId: m['user_id']?.toString(),
+            userId: activeId,
             languages: langs,
             artistNames: artists,
           );

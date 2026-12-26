@@ -441,6 +441,7 @@ class SyncManager {
   static Future<void> upsertTrackToCloud(String playlistId, Song song, int position) async {
     final client = SupabaseService.client;
     if (SupabaseService.currentUser == null || client == null) return;
+    final pl = PlaylistManager.getPlaylist(playlistId);
     final row = {
       'id': _uuid.v4(),
       'playlist_id': playlistId,
@@ -453,13 +454,12 @@ class SyncManager {
       'position': position,
     };
     try {
-      await client.from('playlist_tracks').upsert({...row, 'added_by': song.addedBy ?? 'Collaborator'}, onConflict: 'playlist_id, track_id');
+      await client.from('playlist_tracks').upsert({...row, 'added_by': song.addedBy ?? AuthManager.currentUser?.username ?? 'Collaborator'}, onConflict: 'playlist_id, track_id');
     } catch (_) {
       try {
         await client.from('playlist_tracks').upsert(row, onConflict: 'playlist_id, track_id');
       } catch (err) {
-        await CollaborativePlaylistService.queuePendingTrackAdd(playlistId, song, position);
-        debugPrint('[SyncManager] Remote track insert notice: $err');
+        if (pl?.isCollaborative == true) await CollaborativePlaylistService.queuePendingTrackAdd(playlistId, song, position);
       }
     }
   }

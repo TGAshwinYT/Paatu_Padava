@@ -10,6 +10,8 @@ import '../../../services/storage/playlist_manager.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/batch_download_button.dart';
 import '../../widgets/common/song_tile.dart';
+import '../../widgets/desktop/desktop_shell_scope.dart';
+import '../../widgets/desktop/desktop_track_table.dart';
 import '../../widgets/playlist/playlist_delete_dialog.dart';
 import '../../theme/app_theme.dart';
 
@@ -692,7 +694,47 @@ class _PlaylistScreenState extends State<PlaylistScreen> {
                         ),
                       ),
                     )
-                  else
+                  else if (DesktopShellScope.maybeOf(context) != null) ...[
+                    SliverToBoxAdapter(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 1480),
+                          child: const DesktopTrackTableHeader(onHasRemove: true),
+                        ),
+                      ),
+                    ),
+                    SliverFixedExtentList(
+                      itemExtent: 56,
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final song = tracks[index];
+                          return Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1480),
+                              child: DesktopTrackRow(
+                                key: ValueKey(song.id),
+                                song: song,
+                                index: index,
+                                queue: tracks,
+                                playbackContext: playbackCtx,
+                                onRemove: () {
+                                  PlaylistManager.removeSongFromPlaylist(widget.playlistId, song.id);
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Removed "${song.title}" from playlist'),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                                removeTooltip: 'Remove',
+                              ),
+                            ),
+                          );
+                        },
+                        childCount: tracks.length,
+                      ),
+                    ),
+                  ] else
                     SliverList(
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {

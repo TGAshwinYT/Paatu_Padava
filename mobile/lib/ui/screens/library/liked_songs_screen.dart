@@ -6,6 +6,8 @@ import '../../../services/storage/download_manager.dart';
 import '../../theme/app_dimensions.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/common/song_tile.dart';
+import '../../widgets/desktop/desktop_shell_scope.dart';
+import '../../widgets/desktop/desktop_track_table.dart';
 
 class LikedSongsScreen extends StatefulWidget {
   const LikedSongsScreen({Key? key}) : super(key: key);
@@ -296,6 +298,43 @@ class _LikedSongsScreenState extends State<LikedSongsScreen> {
                     )
                   else
                     // Songs List
+                    if (DesktopShellScope.maybeOf(context) != null) ...[
+                      SliverToBoxAdapter(
+                        child: Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1480),
+                            child: const DesktopTrackTableHeader(),
+                          ),
+                        ),
+                      ),
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          12, 4, 12,
+                          AppDimensions.bottomClearance(context, hasBottomNav: false),
+                        ),
+                        sliver: SliverFixedExtentList(
+                          itemExtent: 56,
+                          delegate: SliverChildBuilderDelegate(
+                            (context, index) => Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(maxWidth: 1480),
+                                child: DesktopTrackRow(
+                                  song: filtered[index],
+                                  index: index,
+                                  queue: filtered,
+                                  playbackContext: const PlaybackContext(
+                                    id: 'liked_songs',
+                                    title: 'Liked Songs',
+                                    type: 'liked',
+                                  ),
+                                ),
+                              ),
+                            ),
+                            childCount: filtered.length,
+                          ),
+                        ),
+                      ),
+                    ] else
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(
                         12,

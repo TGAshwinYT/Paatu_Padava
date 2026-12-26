@@ -6,6 +6,8 @@ import '../../../services/audio/player_handler.dart';
 import '../../theme/app_dimensions.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/common/song_tile.dart';
+import '../../widgets/desktop/desktop_shell_scope.dart';
+import '../../widgets/desktop/desktop_track_table.dart';
 
 class OfflineScreen extends StatefulWidget {
   const OfflineScreen({super.key});
@@ -248,6 +250,48 @@ class _OfflineScreenState extends State<OfflineScreen> {
                       ),
 
                       // Tracks List
+                      if (DesktopShellScope.maybeOf(context) != null) ...[
+                        SliverToBoxAdapter(
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1480),
+                              child: const DesktopTrackTableHeader(onHasRemove: true),
+                            ),
+                          ),
+                        ),
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            16, 4, 16,
+                            AppDimensions.bottomClearance(context, hasBottomNav: false),
+                          ),
+                          sliver: SliverFixedExtentList(
+                            itemExtent: 56,
+                            delegate: SliverChildBuilderDelegate(
+                              (context, index) {
+                                final song = filtered[index];
+                                return Center(
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 1480),
+                                    child: DesktopTrackRow(
+                                      song: song,
+                                      index: index,
+                                      queue: filtered,
+                                      playbackContext: const PlaybackContext(
+                                        id: 'offline',
+                                        title: 'Downloaded Music',
+                                        type: 'downloads',
+                                      ),
+                                      onRemove: () async => DownloadManager.deleteSong(song.id),
+                                      removeTooltip: 'Delete',
+                                    ),
+                                  ),
+                                );
+                              },
+                              childCount: filtered.length,
+                            ),
+                          ),
+                        ),
+                      ] else
                       SliverPadding(
                         padding: EdgeInsets.fromLTRB(
                           16,

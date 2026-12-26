@@ -44,7 +44,8 @@ class SmartCacheService {
     final file = File(savePath);
     final sink = file.openWrite();
     try {
-      await response.pipe(sink).timeout(const Duration(seconds: 25));
+      await for (final chunk in response.timeout(const Duration(seconds: 25))) { sink.add(chunk); }
+      await sink.flush();
     } finally {
       await sink.close();
     }

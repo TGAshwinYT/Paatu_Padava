@@ -77,9 +77,10 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
     return;
   }
 
-  // E4: Resume joiner if host is playing and any local interruption pause has ended
+  // E4: Resume joiner if host is playing and neither interrupted nor paused manually/unplugged (N2)
   if (!audioHandler.playbackState.value.playing &&
       !audioHandler.isAudioInterrupted &&
+      !audioHandler.isUserOrNoisyPaused &&
       audioHandler.currentSong != null) {
     unawaited(audioHandler.play());
   }

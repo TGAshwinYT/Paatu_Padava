@@ -174,8 +174,6 @@ extension QueueListenersExt on AudioQueueHandler {
           if (player.position > Duration.zero) {
             _networkStallOffset = player.position;
           }
-        } else if (!state.playing) {
-          _wasStalledByNetwork = false;
         }
       }
 

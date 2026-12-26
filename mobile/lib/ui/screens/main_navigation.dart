@@ -182,7 +182,9 @@ class _MainNavigationState extends State<MainNavigation> with WidgetsBindingObse
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       final keepPolling = isAudioHandlerInitialized &&
-          (audioHandler.player.playing || audioHandler.queueHandler.isRecovering);
+          (audioHandler.player.playing ||
+              audioHandler.queueHandler.isRecovering ||
+              audioHandler.queueHandler.isStalledByNetwork);
       if (!keepPolling) {
         ConnectivityService.pausePolling();
       }

@@ -19,7 +19,6 @@ part of 'party_sync_coordinator.dart';
     final m = Map<String, dynamic>.from(s.toMap());
     m.remove('lyrics');
     m.remove('encryptedMediaUrl');
-    m.remove('coverUrl');
     if (s.id != activeSongId) {
       m.remove('streamUrl');
     }

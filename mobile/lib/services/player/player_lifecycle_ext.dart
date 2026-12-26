@@ -109,6 +109,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
       _becomingNoisySub = session.becomingNoisyEventStream.listen((_) async {
         AppLogger.log('PlayerHandler', 'ACTION_AUDIO_BECOMING_NOISY (headset/BT unplugged) -> auto-pausing immediately');
         _resumeOnInterruptionEnd = false;
+        _pausedManuallyOrNoisy = true;
         await pause();
       });
 
@@ -125,6 +126,7 @@ extension PlayerLifecycleExt on PaatuAudioHandler {
             case AudioInterruptionType.unknown:
               _resumeOnInterruptionEnd = _player.playing;
               await pause();
+              _pausedManuallyOrNoisy = false;
               break;
           }
         } else {

@@ -220,6 +220,8 @@ class AudioQueueHandler {
   }
   bool _isRecovering = false;
   bool get isRecovering => _isRecovering;
+  bool get isStalledByNetwork => _wasStalledByNetwork;
+  void clearNetworkStall() => _wasStalledByNetwork = false;
   bool _hasTriggered25PctRecs = false;
   bool _hasAttemptedStandbyPreload = false;
   bool _hasSentPartyLookahead = false;

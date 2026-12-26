@@ -2,6 +2,7 @@ part of '../audio/player_handler.dart';
 
 extension PlayerControlsExt on PaatuAudioHandler {
   Future<void> _playImpl() async {
+    _pausedManuallyOrNoisy = false;
     if (DesktopAudioAdapter.supportsAudioSession) {
       try {
         await ensureAudioSessionConfigured();
@@ -45,6 +46,10 @@ extension PlayerControlsExt on PaatuAudioHandler {
   }
 
   Future<void> _pauseImpl({bool isPartyDriven = false}) async {
+    if (!isPartyDriven) {
+      _pausedManuallyOrNoisy = true;
+      _queueHandler.clearNetworkStall();
+    }
     if (_queueHandler.crossfadeEngine.isCrossfading) {
       await _queueHandler.crossfadeEngine.pauseCrossfade();
     }

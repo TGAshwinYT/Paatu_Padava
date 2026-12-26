@@ -189,7 +189,10 @@ class PartySyncCoordinator {
     return sha256.convert(utf8.encode(normalized)).toString();
   }
 
-  static Map<String, dynamic> _signCloudPayload(Map<String, dynamic> payload) {
+  static Map<String, dynamic> _signCloudPayload(
+    Map<String, dynamic> payload, {
+    String event = 'msg',
+  }) {
     final clean = Map<String, dynamic>.from(payload)
       ..remove('token')
       ..remove('type')
@@ -200,7 +203,7 @@ class PartySyncCoordinator {
     final unsigned = Map<String, dynamic>.from(clean)..remove('sig');
     clean['sig'] = PartyLanAccelerator.computePacketSignature(
       partyCode ?? '',
-      'msg',
+      event,
       ts,
       unsigned,
       _sessionSecret,
@@ -216,7 +219,7 @@ class PartySyncCoordinator {
     if (channel == null) return;
     channel.sendBroadcastMessage(
       event: event,
-      payload: _signCloudPayload(payload),
+      payload: _signCloudPayload(payload, event: event),
     );
   }
 
@@ -240,6 +243,7 @@ class PartySyncCoordinator {
     if (sig == null || sig.isEmpty || ts == null) return false;
     final now = DateTime.now().millisecondsSinceEpoch;
     if ((now - ts).abs() > 300000) return false;
+    final eventName = payload['event']?.toString() ?? 'msg';
     final unsigned = Map<String, dynamic>.from(payload)
       ..remove('sig')
       ..remove('token')
@@ -247,7 +251,7 @@ class PartySyncCoordinator {
       ..remove('event');
     final expectedSig = PartyLanAccelerator.computePacketSignature(
       partyCode ?? '',
-      'msg',
+      eventName,
       ts,
       unsigned,
       _sessionSecret,

@@ -336,3 +336,34 @@ jobs:
         env:
           CXXFLAGS: "-Wno-error=deprecated-declarations"
         run: flutter build linux --release
+
+  macos-desktop:
+    name: macOS Desktop Build (Flutter + Rust dylib)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          flutter-version: '3.47.5'
+          cache: true
+
+      - name: Set up Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Ensure FRB bindings exist
+        uses: ./.github/actions/ensure-frb-codegen
+
+      - name: Build Rust Core dylib
+        working-directory: rust_core
+        run: cargo build --release
+
+      - name: Get Flutter Dependencies
+        working-directory: mobile
+        run: flutter pub get
+
+      - name: Build macOS Release Bundle
+        working-directory: mobile
+        run: flutter build macos --release

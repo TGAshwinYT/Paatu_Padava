@@ -133,7 +133,7 @@ jobs:
 
       - name: Upload Analysis Log
         if: always() && needs.prepare-private-release.outputs.ci_passed != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: flutter-analyze-output
           path: mobile/analyze.txt

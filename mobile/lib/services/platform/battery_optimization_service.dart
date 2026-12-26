@@ -129,6 +129,16 @@ class BatteryOptimizationService {
     }
   }
 
+  /// Keeps the device screen awake while enabled (Android FLAG_KEEP_SCREEN_ON).
+  static Future<void> setKeepScreenOn(bool enabled) async {
+    if (!Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<bool>('setKeepScreenOn', {'enabled': enabled});
+    } catch (e) {
+      AppLogger.debug('BatteryOptimizationService', 'setKeepScreenOn notice: $e');
+    }
+  }
+
   /// Explicitly releases native CPU WakeLocks by deactivating audio session
   static Future<void> releaseWakeLock() async {
     if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) return;

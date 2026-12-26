@@ -299,6 +299,32 @@ class CollaborativePlaylistService {
   ) async {
     try {
       await flushPendingTrackAdds();
+      final pendingDeleteKeys = <String>{};
+      if (Hive.isBoxOpen(SettingsManager.boxName)) {
+        final box = Hive.box(SettingsManager.boxName);
+        final uid = SupabaseService.currentUser?.id;
+        final key = (uid != null && uid.isNotEmpty)
+            ? 'pending_deleted_playlist_tracks_$uid'
+            : 'pending_deleted_playlist_tracks';
+        final raw = box.get(key);
+        if (raw is List) {
+          final remaining = <String>[];
+          for (final entry in raw.map((e) => e.toString())) {
+            if (entry.startsWith('$playlistId::')) {
+              final tid = entry.substring(playlistId.length + 2);
+              try {
+                await client.from('playlist_tracks').delete().eq('playlist_id', playlistId).eq('track_id', tid);
+              } catch (_) {
+                remaining.add(entry);
+                pendingDeleteKeys.add(entry);
+              }
+            } else {
+              remaining.add(entry);
+            }
+          }
+          await box.put(key, remaining);
+        }
+      }
       List<dynamic> trackRows;
       try {
         trackRows = await client
@@ -315,7 +341,9 @@ class CollaborativePlaylistService {
             .order('position', ascending: true);
       }
 
-      final updatedSongs = trackRows.map((t) {
+      final updatedSongs = trackRows
+          .where((t) => !pendingDeleteKeys.contains('$playlistId::${t['track_id']?.toString() ?? ''}'))
+          .map((t) {
         return Song(
           id: t['track_id']?.toString() ?? '',
           title: TrackEntity.sanitize(t['title'], fallback: 'Unknown Track'),

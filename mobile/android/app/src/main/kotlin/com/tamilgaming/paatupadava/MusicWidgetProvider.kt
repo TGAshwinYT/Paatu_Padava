@@ -33,6 +33,37 @@ class MusicWidgetProvider : AppWidgetProvider() {
         @Volatile private var lastArtist: String = "Tap to play"
         @Volatile private var lastIsPlaying: Boolean = false
         @Volatile private var lastCoverBytes: ByteArray? = null
+        @Volatile private var lastCoverUrl: String? = null
+
+        private fun fetchRemoteCoverBytes(urlStr: String): ByteArray? {
+            return try {
+                val conn = (java.net.URL(urlStr).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 4000
+                    readTimeout = 4000
+                    instanceFollowRedirects = true
+                }
+                try {
+                    if (conn.responseCode !in 200..299) return null
+                    conn.inputStream.use { input ->
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(8192)
+                        var total = 0
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            total += n
+                            if (total > 524288) return null
+                            out.write(buf, 0, n)
+                        }
+                        out.toByteArray()
+                    }
+                } finally {
+                    conn.disconnect()
+                }
+            } catch (_: Throwable) {
+                null
+            }
+        }
 
         private fun ensurePrefsLoaded(context: Context) {
             try {
@@ -68,7 +99,8 @@ class MusicWidgetProvider : AppWidgetProvider() {
             title: String?,
             artist: String?,
             isPlaying: Boolean,
-            coverBytes: ByteArray? = null
+            coverBytes: ByteArray? = null,
+            remoteCoverUrl: String? = null
         ) {
             val appCtx = context.applicationContext
             ensurePrefsLoaded(appCtx)
@@ -95,13 +127,28 @@ class MusicWidgetProvider : AppWidgetProvider() {
             val snapPlaying = lastIsPlaying
             val snapBytes = lastCoverBytes
             val hasNewBytes = coverBytes != null
+            val needRemoteFetch = !hasNewBytes &&
+                !remoteCoverUrl.isNullOrEmpty() &&
+                remoteCoverUrl.startsWith("http") &&
+                remoteCoverUrl != lastCoverUrl
             val gen = updateGen.incrementAndGet()
 
             decodeExecutor.execute {
                 if (gen != updateGen.get()) return@execute
-                val decodedBmp = decodeBoundedBitmap(snapBytes)
+                var resolvedBytes = snapBytes
+                var updatedCache = hasNewBytes
+                if (needRemoteFetch && remoteCoverUrl != null) {
+                    val fetched = fetchRemoteCoverBytes(remoteCoverUrl)
+                    if (fetched != null && fetched.isNotEmpty()) {
+                        resolvedBytes = fetched
+                        lastCoverBytes = fetched
+                        lastCoverUrl = remoteCoverUrl
+                        updatedCache = true
+                    }
+                }
+                val decodedBmp = decodeBoundedBitmap(resolvedBytes)
                     ?: loadCachedArtBitmap(appCtx)
-                if (hasNewBytes && decodedBmp != null) {
+                if (updatedCache && decodedBmp != null) {
                     saveCachedArtBitmap(appCtx, decodedBmp)
                 }
                 if (gen != updateGen.get()) return@execute

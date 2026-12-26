@@ -24,6 +24,8 @@ class PartyLanAccelerator {
   static const int maxClockSkewMs = 10000;
   /// Measured clock offset (`senderEpochMs - localEpochMs`) applied during LAN packet checks (M8).
   static int peerClockOffsetMs = 0;
+  /// Host-side per-joiner clock offsets (`joinerEpochMs - hostEpochMs`) measured via ntp_ping (D6).
+  static final Map<String, int> peerClockOffsets = {};
   static const int _maxSeenSignatures = 512;
   static final LinkedHashSet<String> _seenPacketSigs = LinkedHashSet<String>();
   static RawDatagramSocket? _socket;

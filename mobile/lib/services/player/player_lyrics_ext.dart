@@ -63,10 +63,20 @@ extension PlayerLyricsExt on PaatuAudioHandler {
     await LyricsClient.instance.saveLyricsOffset(curSong.id, 0);
   }
 
+  void _bindEqualizerForKaraoke() {
+    try {
+      final sid = _player.androidAudioSessionId;
+      if (sid != null && sid != 0 && EqualizerService.activeSessionId != sid) {
+        unawaited(EqualizerService.setAudioSessionId(sid));
+      }
+    } catch (_) {}
+  }
+
   void toggleKaraokeMode() {
     final next = !isKaraokeModeNotifier.value;
     isKaraokeModeNotifier.value = next;
     if (next) {
+      _bindEqualizerForKaraoke();
       final target = vocalAttenuationNotifier.value > 0.0 ? vocalAttenuationNotifier.value : 0.85;
       vocalAttenuationNotifier.value = target;
       EqualizerService.setVocalAttenuation(target);
@@ -79,6 +89,7 @@ extension PlayerLyricsExt on PaatuAudioHandler {
     final clamped = factor.clamp(0.0, 1.0);
     vocalAttenuationNotifier.value = clamped;
     isKaraokeModeNotifier.value = clamped > 0.0;
+    if (clamped > 0.0) _bindEqualizerForKaraoke();
     EqualizerService.setVocalAttenuation(clamped);
   }
 

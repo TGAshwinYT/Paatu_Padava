@@ -452,7 +452,7 @@ class SyncManager {
       'artwork_url': song.coverUrl,
       'stream_url': song.streamUrl,
       'source_type': song.source,
-      'position': position,
+      'position': (pl?.isCollaborative == true) ? null : position,
     };
     try {
       await client.from('playlist_tracks').upsert({...row, 'added_by': song.addedBy ?? AuthManager.currentUser?.username ?? 'Collaborator'}, onConflict: 'playlist_id, track_id');
@@ -565,8 +565,7 @@ class SyncManager {
     }
   }
 
-  /// Pushes a local playlist and all its tracks up to Supabase
-  /// Enforces ON CONFLICT (user_id, title) to update existing instead of creating duplicate
+  /// Pushes a local playlist and its tracks to Supabase.
   static Future<void> pushPlaylistToCloud(UserPlaylist pl, String userId) async {
     final client = SupabaseService.client;
     if (client == null) return;

@@ -320,7 +320,7 @@ class AuthManager {
       await _box.delete('access_token');
       await _box.put('user_profile', guest.toJson());
     }
-    await PlaylistManager.clearAccountPlaylistsOnLogout(prevUserId);
+    await PlaylistManager.clearAccountPlaylistsOnLogout(prevUserId, preserveBoxOnDisk: true);
   }
 
   static Future<void> logout() async {
@@ -350,6 +350,7 @@ class AuthManager {
             'history_sessions_box',
           ]
         : const [
+            'favorite_songs',
             'history_box',
             'history_sessions_box',
           ];
@@ -362,9 +363,7 @@ class AuthManager {
         AppLogger.debug('AuthManager', 'Session clear ($boxName) notice: $e');
       }
     }
-    if (includePending) {
-      FavoritesManager.favoritesNotifier.value = const [];
-    }
+    FavoritesManager.favoritesNotifier.value = const [];
     HistoryManager.historyEntriesNotifier.value = const [];
     HistoryManager.historyNotifier.value = const [];
     HistoryManager.historySessionsNotifier.value = const [];

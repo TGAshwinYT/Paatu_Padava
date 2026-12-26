@@ -107,12 +107,23 @@ bool _verifyIncomingPacketImpl(
 
   final now = nowEpochMs ?? DateTime.now().millisecondsSinceEpoch;
   final isClockSyncPacket = event == 'ntp_ping' || event == 'ntp_pong';
-  final expectedSenderNow = now + PartyLanAccelerator.peerClockOffsetMs;
-  if (!isClockSyncPacket && (expectedSenderNow - ts).abs() > PartyLanAccelerator.maxClockSkewMs) {
+  final payloadMap = Map<String, dynamic>.from(json['payload'] as Map);
+  final senderKey = (payloadMap['senderId'] ?? payloadMap['peerId'])?.toString();
+  final hasPeerOffset = PartyLanAccelerator._isHost &&
+      senderKey != null &&
+      PartyLanAccelerator.peerClockOffsets.containsKey(senderKey);
+  final effectiveOffset = hasPeerOffset
+      ? PartyLanAccelerator.peerClockOffsets[senderKey]!
+      : (PartyLanAccelerator._isHost ? 0 : PartyLanAccelerator.peerClockOffsetMs);
+  final isBootstrapEvent = event == 'joiner_probe' || event == 'peer_join' || event == 'request_state';
+  final allowedSkewMs = (PartyLanAccelerator._isHost && !hasPeerOffset && isBootstrapEvent)
+      ? 300000
+      : PartyLanAccelerator.maxClockSkewMs;
+  final expectedSenderNow = now + effectiveOffset;
+  if (!isClockSyncPacket && (expectedSenderNow - ts).abs() > allowedSkewMs) {
     return false;
   }
 
-  final payloadMap = Map<String, dynamic>.from(json['payload'] as Map);
   final expectedSig = _computePacketSignatureImpl(code, event, ts, payloadMap, expectedRoomToken);
   return _constantTimeEqualsImpl(sig, expectedSig);
 }
@@ -212,6 +223,9 @@ void _handleIncomingDatagramImpl(Datagram datagram) {
       final senderId = payload['senderId']?.toString();
       final isRolling = payload['isRolling'] == true;
       if (senderId != null && senderId.isNotEmpty) {
+        if (t0 != null) {
+          PartyLanAccelerator.peerClockOffsets[senderId] = t0 - t1;
+        }
         PartyLanAccelerator._registeredJoiners[senderId] = LanJoinerPeer(
           id: senderId,
           address: datagram.address,

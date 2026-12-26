@@ -176,6 +176,17 @@ class MainActivity: AudioServiceActivity() {
                     }
                     result.success(true)
                 }
+                "setKeepScreenOn" -> {
+                    val enabled = call.argument<Boolean>("enabled") ?: false
+                    runOnUiThread {
+                        if (enabled) {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                    }
+                    result.success(true)
+                }
                 "stopDataSync" -> {
                     isDataSyncActive = false
                     try {
@@ -260,8 +271,8 @@ class MainActivity: AudioServiceActivity() {
                     val artist = call.argument<String>("artist")
                     val isPlaying = call.argument<Boolean>("isPlaying") ?: false
                     var coverBytes = call.argument<ByteArray>("coverBytes")
+                    val coverUrl = call.argument<String>("coverUrl")
                     if (coverBytes == null) {
-                        val coverUrl = call.argument<String>("coverUrl")
                         if (!coverUrl.isNullOrEmpty() && !coverUrl.startsWith("http")) {
                             try {
                                 val f = java.io.File(coverUrl.removePrefix("file://"))
@@ -271,7 +282,7 @@ class MainActivity: AudioServiceActivity() {
                             } catch (_: Exception) {}
                         }
                     }
-                    MusicWidgetProvider.updateAllWidgets(applicationContext, title, artist, isPlaying, coverBytes)
+                    MusicWidgetProvider.updateAllWidgets(applicationContext, title, artist, isPlaying, coverBytes, coverUrl)
                     result.success(true)
                 }
                 else -> result.notImplemented()

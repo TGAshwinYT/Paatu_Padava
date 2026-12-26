@@ -105,8 +105,12 @@ class PlaylistManager {
     _refreshList();
   }
 
-  /// Purges all account playlists from memory & local Hive cache on logout
-  static Future<void> clearAccountPlaylistsOnLogout(String? userId) async {
+  /// Closes account playlists from memory on logout. When [preserveBoxOnDisk] is true,
+  /// the per-user Hive box is kept intact on disk so unsynced playlists survive offline logout (A7).
+  static Future<void> clearAccountPlaylistsOnLogout(
+    String? userId, {
+    bool preserveBoxOnDisk = false,
+  }) async {
     final targetUserId = userId ?? _activeUserId;
     _activeUserId = null;
     accountPlaylistsNotifier.value = [];
@@ -115,10 +119,12 @@ class PlaylistManager {
       final accName = accountBoxName(targetUserId);
       try {
         if (Hive.isBoxOpen(accName)) {
-          await Hive.box(accName).clear();
+          if (!preserveBoxOnDisk) {
+            await Hive.box(accName).clear();
+          }
           await Hive.box(accName).close();
         }
-        if (await Hive.boxExists(accName)) {
+        if (!preserveBoxOnDisk && await Hive.boxExists(accName)) {
           await Hive.deleteBoxFromDisk(accName);
         }
       } catch (e) {

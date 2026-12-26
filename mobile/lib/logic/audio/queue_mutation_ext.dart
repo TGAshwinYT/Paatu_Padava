@@ -106,7 +106,8 @@ extension QueueMutationExt on AudioQueueHandler {
 
   int _combinedToContextIndex(int combinedIndex) {
     final curIdx = currentIndex;
-    final ctxOffset = (combinedIndex > curIdx) ? (combinedIndex - _userQueue.length) : combinedIndex;
+    final userShift = _userQueue.length + (_currentTrackIsFromUserQueue ? 1 : 0);
+    final ctxOffset = (combinedIndex > curIdx) ? (combinedIndex - userShift) : combinedIndex;
     return ctxOffset.clamp(0, _contextQueue.length);
   }
 
@@ -233,23 +234,20 @@ extension QueueMutationExt on AudioQueueHandler {
     }
 
     if (isRemovingCurrent) {
+      if (_currentTrackIsFromUserQueue && _userQueue.isNotEmpty && identical(_userQueue.first, target)) _userQueue.removeAt(0);
       if (_userQueue.isNotEmpty) {
-        final next = _userQueue.removeAt(0);
-        _currentTrack = next;
-        _currentTrackIsFromUserQueue = true;
-        await _playTrackEntity(next);
+        _currentTrack = _userQueue.removeAt(0); _currentTrackIsFromUserQueue = true;
+        await _playTrackEntity(_currentTrack!);
       } else if (_contextQueue.isNotEmpty) {
         final maxLen = _isShuffleEnabled ? _contextShuffleIndices.length : _contextQueue.length;
-        if (maxLen > 0) _contextIndex = _contextIndex.clamp(0, maxLen - 1);
-        final next = _isShuffleEnabled
-            ? _contextQueue[_contextShuffleIndices[_contextIndex]]
-            : _contextQueue[_contextIndex];
-        _currentTrack = next;
+        if (_currentTrackIsFromUserQueue) {
+          if (_contextIndex + 1 >= maxLen) { await clear(); return; }
+          _contextIndex++;
+        } else if (maxLen > 0) { _contextIndex = _contextIndex.clamp(0, maxLen - 1); }
+        _currentTrack = _isShuffleEnabled ? _contextQueue[_contextShuffleIndices[_contextIndex]] : _contextQueue[_contextIndex];
         _currentTrackIsFromUserQueue = false;
-        await _playTrackEntity(next);
-      } else {
-        await clear();
-      }
+        await _playTrackEntity(_currentTrack!);
+      } else { await clear(); }
     } else {
       _syncState();
       _invalidateUpcomingPlaylistSource();
@@ -287,7 +285,7 @@ extension QueueMutationExt on AudioQueueHandler {
           if (oldCtxIdx == -1) oldCtxIdx = _contextQueue.indexWhere((t) => t.id == movingItem.id);
           final oldShufflePos = _contextShuffleIndices.indexOf(oldCtxIdx);
           if (oldShufflePos != -1) {
-            final deltaFromCur = newIndex - curIdx - _userQueue.length;
+            final deltaFromCur = newIndex - curIdx - _userQueue.length - (_currentTrackIsFromUserQueue ? 1 : 0);
             final targetShufflePos = (_contextIndex + deltaFromCur)
                 .clamp(0, _contextShuffleIndices.length - 1);
             final removed = _contextShuffleIndices.removeAt(oldShufflePos);

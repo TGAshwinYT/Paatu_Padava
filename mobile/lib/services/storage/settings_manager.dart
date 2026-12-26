@@ -3,6 +3,7 @@ import 'package:hive_flutter/hive_flutter.dart';
 import '../auth/auth_manager.dart';
 import '../audio/equalizer_service.dart';
 import '../network/connectivity_service.dart';
+import '../platform/battery_optimization_service.dart';
 
 part 'settings_manager_eq_ext.dart';
 
@@ -189,6 +190,7 @@ class SettingsManager {
     dynamicBackgroundNotifier.value = _box.get('dynamic_background', defaultValue: true) as bool;
     indicRomanizationNotifier.value = _box.get('indic_romanization', defaultValue: true) as bool;
     keepScreenAwakeNotifier.value = _box.get('keep_screen_awake', defaultValue: false) as bool;
+    BatteryOptimizationService.setKeepScreenOn(keepScreenAwakeNotifier.value);
     downloadWifiOnlyNotifier.value = _box.get('download_wifi_only', defaultValue: false) as bool;
     smartCacheWifiOnlyNotifier.value = _box.get('smart_cache_wifi_only', defaultValue: true) as bool;
     downloadPathNotifier.value = _box.get('download_path', defaultValue: 'Internal Storage') as String;
@@ -272,6 +274,7 @@ class SettingsManager {
 
   static Future<void> setKeepScreenAwake(bool enabled) async {
     keepScreenAwakeNotifier.value = enabled;
+    BatteryOptimizationService.setKeepScreenOn(enabled);
     await _box.put('keep_screen_awake', enabled);
   }
 

@@ -98,14 +98,87 @@ extension CrossfadeStandbyExt on CrossfadeEngine {
           _standbyPlaylistSource = null;
         }
         AppLogger.log('CrossfadeEngine',
-            'Standby preload failed (will fallback to gapless): $e');
-        await _disposeStandbyOnError();
+            'Standby preload failed (keeping player alive, will fallback to gapless): $e');
+        try {
+          await facade?.standbyPlayer?.stop();
+        } catch (stopErr) {
+          AppLogger.debug('CrossfadeEngine', 'Standby stop after error notice: $stopErr');
+        }
       } finally {
         if (attempt == _preloadAttemptToken) {
           _inFlightPreloadSongId = null;
         }
       }
     });
+  }
+
+  /// Instantly swaps to the preloaded standby player without a fade timer
+  /// (BloomeeTunes `activatePreloaded` pattern for `crossfadeSeconds == 0`).
+  Future<bool> activatePreloadedStandby({
+    required Song incoming,
+    required double incomingNorm,
+    required bool Function() onSwapCommitted,
+    required VoidCallback onCompleted,
+  }) async {
+    if (!canStartDualCrossfade(nextSongId: incoming.id)) {
+      return false;
+    }
+    final standby = facade?.standbyPlayer;
+    if (standby == null) return false;
+
+    final outgoingPlayer = _activePlayer;
+    final txToken = ++_transitionToken;
+    _transportOpToken++;
+    _orchestratorTimer?.cancel();
+    _cancelFadeTimer();
+    _tempoRampTimer?.cancel();
+
+    final targetIn = incomingNorm.clamp(0.0, 1.0);
+    _incomingNorm = targetIn;
+    _isPaused = false;
+    _swapCommitted = false;
+
+    try {
+      await standby.setVolume(targetIn);
+      unawaited(standby.play().catchError((Object e) {
+        AppLogger.log('CrossfadeEngine', 'Instant standby play error: $e');
+      }));
+      if (txToken != _transitionToken) return false;
+
+      final committed = onSwapCommitted();
+      if (!committed) {
+        await standby.stop().catchError((_) {});
+        await standby.setVolume(0.0).catchError((_) {});
+        return false;
+      }
+
+      facade?.swapRoles();
+      _preloadedSongId = null;
+      _isPreloadedReady = false;
+      _standbyPlaylistSource = null;
+      _lastPreparedPairKey = null;
+      _setState(CrossfadeState.idle);
+
+      unawaited(outgoingPlayer.stop().catchError((Object e) {
+        AppLogger.debug('CrossfadeEngine', 'Instant swap outgoing stop notice: $e');
+      }));
+      unawaited(outgoingPlayer.setSpeed(1.0).catchError((_) {}));
+      unawaited(
+        onIncomingTrackStarted(
+          _activePlayer,
+          isCurrent: () => txToken == _transitionToken,
+        ),
+      );
+      onCompleted();
+      return true;
+    } catch (e) {
+      AppLogger.log('CrossfadeEngine', 'Instant standby activation failed: $e');
+      await standby.stop().catchError((_) {});
+      _preloadedSongId = null;
+      _isPreloadedReady = false;
+      _standbyPlaylistSource = null;
+      return false;
+    }
   }
 
   /// Clears any preloaded standby track when the upcoming queue changes.

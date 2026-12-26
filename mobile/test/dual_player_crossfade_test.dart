@@ -453,4 +453,107 @@ void main() {
     engine.dispose();
     await facade.dispose();
   });
+
+  test('preloadStandby error keeps standby player alive instead of disposing it', () async {
+    final p1 = _MockDualPlayer()..isPlaying = true;
+    final p2 = _MockDualPlayer()..shouldThrowOnSetSource = true;
+    final facade = ActivePlayerFacade(initialPlayer: p1);
+    final engine = CrossfadeEngine(
+      primaryPlayer: p1,
+      facade: facade,
+      standbyFactory: () => p2,
+    );
+
+    await engine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse('https://example.com/b.mp4')),
+    );
+
+    expect(engine.canStartDualCrossfade(nextSongId: songB.id), isFalse);
+    expect(facade.standbyPlayer, same(p2));
+    expect(p2.wasDisposed, isFalse);
+
+    engine.dispose();
+    await facade.dispose();
+  });
+
+  test('activatePreloadedStandby swaps roles immediately with zero fade timer', () async {
+    final p1 = _MockDualPlayer()..isPlaying = true;
+    final p2 = _MockDualPlayer();
+    final facade = ActivePlayerFacade(initialPlayer: p1);
+    final engine = CrossfadeEngine(
+      primaryPlayer: p1,
+      facade: facade,
+      standbyFactory: () => p2,
+    );
+
+    await engine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse('https://example.com/b.mp4')),
+    );
+
+    var committed = false;
+    var completed = false;
+    final ok = await engine.activatePreloadedStandby(
+      incoming: songB,
+      incomingNorm: 0.85,
+      onSwapCommitted: () {
+        committed = true;
+        return true;
+      },
+      onCompleted: () => completed = true,
+    );
+
+    expect(ok, isTrue);
+    expect(committed, isTrue);
+    expect(completed, isTrue);
+    expect(engine.state, CrossfadeState.idle);
+    expect(facade.activePlayer, same(p2));
+    expect(facade.standbyPlayer, same(p1));
+    expect(p2.isPlaying, isTrue);
+    expect(p2.currentVolume, closeTo(0.85, 0.01));
+    expect(p1.wasStopped, isTrue);
+
+    engine.dispose();
+    await facade.dispose();
+  });
+
+  test('cancelCrossfade(promoteCommittedStandby: true) promotes incoming and resets outgoing to 0.0', () async {
+    final p1 = _MockDualPlayer()..isPlaying = true;
+    final p2 = _MockDualPlayer();
+    final facade = ActivePlayerFacade(initialPlayer: p1);
+    final engine = CrossfadeEngine(
+      primaryPlayer: p1,
+      facade: facade,
+      standbyFactory: () => p2,
+    );
+
+    await engine.preloadStandby(
+      songId: songB.id,
+      source: AudioSource.uri(Uri.parse('https://example.com/b.mp4')),
+    );
+    await engine.startDualCrossfade(
+      outgoing: songA,
+      incoming: songB,
+      outgoingNorm: 0.7,
+      incomingNorm: 0.9,
+      durationMs: 600,
+      onSwapCommitted: () => true,
+      onCrossfadeCompleted: () {},
+    );
+
+    await engine.cancelCrossfade(
+      snapActiveToFull: false,
+      promoteCommittedStandby: true,
+    );
+
+    expect(facade.activePlayer, same(p2));
+    expect(p2.currentVolume, closeTo(0.9, 0.01));
+    expect(p1.wasStopped, isTrue);
+    expect(p1.currentVolume, equals(0.0));
+    expect(engine.state, CrossfadeState.idle);
+
+    engine.dispose();
+    await facade.dispose();
+  });
 }

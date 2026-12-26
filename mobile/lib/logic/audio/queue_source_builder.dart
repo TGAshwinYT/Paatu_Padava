@@ -48,8 +48,7 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
     final source = await _buildAudioSource(song, allowNetworkResolve: false);
     if (source == null || preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
 
-    if (SettingsManager.crossfadeSeconds > 0 &&
-        SettingsManager.isDualPlayerCrossfadeEnabled &&
+    if (SettingsManager.isDualPlayerCrossfadeEnabled &&
         !PartySyncCoordinator.isActive) {
       await _crossfadeEngine.preloadStandby(songId: next.id, source: source);
       if (preloadTok != _preloadToken || token != _sessionToken || _isDisposed) return;
@@ -146,6 +145,7 @@ extension AudioQueueHandlerSourceBuilder on AudioQueueHandler {
   Future<void> _invalidateUpcomingPlaylistSource() async {
     _preloadToken++;
     _playlistBaseIndex = currentIndex;
+    unawaited(_crossfadeEngine.invalidateStandby());
     if (_playlistSource.length <= 1) return;
     int currentPlaying = 0;
     try {

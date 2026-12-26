@@ -73,11 +73,23 @@ class DesktopAudioAdapter {
     );
   }
 
+  static VoidCallback? _mediaKitEqSwapListener;
+  static ActivePlayerFacade? _mediaKitEqFacade;
+
   /// Binds Android's hardware 5-band equalizer to [ActivePlayerFacade] so it
   /// reattaches automatically when active/standby players swap roles.
   static void bindEqualizerFacade(ActivePlayerFacade facade) {
     if (isDesktop || isMediaKitActive) {
+      if (_mediaKitEqFacade != null && _mediaKitEqSwapListener != null) {
+        _mediaKitEqFacade!.activePlayerNotifier
+            .removeListener(_mediaKitEqSwapListener!);
+      }
       EqualizerService.bindMediaKit();
+      _mediaKitEqFacade = facade;
+      _mediaKitEqSwapListener = () {
+        EqualizerService.applyCurrentBands();
+      };
+      facade.activePlayerNotifier.addListener(_mediaKitEqSwapListener!);
       return;
     }
     int? initialSessionId;

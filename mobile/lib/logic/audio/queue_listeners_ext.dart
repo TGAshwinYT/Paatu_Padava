@@ -52,7 +52,9 @@ extension QueueListenersExt on AudioQueueHandler {
       if (pos > Duration.zero && player.playing) {
         _lastCompletedTrackId = null;
 
-        if (!_hasEnforcedInitialVolume) {
+        if (!_hasEnforcedInitialVolume &&
+            !_crossfadeEngine.isCrossfading &&
+            !isDuckingOrFadingVolume) {
           _hasEnforcedInitialVolume = true;
           final targetNorm = getEffectiveVolumeForSong(currentSong);
           try {
@@ -94,8 +96,8 @@ extension QueueListenersExt on AudioQueueHandler {
         final preloadLeadSec = max(15, SettingsManager.crossfadeSeconds + 12);
         if (!_hasAttemptedStandbyPreload && (progressRatio >= 0.70 || remainingSec <= preloadLeadSec)) {
           _hasAttemptedStandbyPreload = true;
-          AppLogger.log('AudioQueueHandler', '70% milestone: JIT stream pre-cache for index + 1.');
-          if (hasNext) {
+          if (hasNext && !_crossfadeEngine.isStandbyReady) {
+            AppLogger.log('AudioQueueHandler', '70% milestone: retry standby preload for index + 1.');
             unawaited(preloadUpcomingTracks());
           }
         }

@@ -52,15 +52,8 @@ part 'audio/queue_mutation_ext.dart';
 part 'audio/queue_suggestions_ext.dart';
 part 'audio/queue_listeners_ext.dart';
 
-/// AudioQueueHandler: Two-Tier Decoupled Queue Engine matching Spotify and YouTube Music.
-/// 
-/// Decouples manual user additions from the album/playlist context queue:
-/// 1. `_contextQueue` (List<TrackEntity>): Immutable/persistent album or playlist context.
-/// 2. `_userQueue` (List<TrackEntity>): High-priority manual user queue ("Play Next" & "Add to Queue").
-/// 3. `_contextShuffleIndices` (List<int>): Non-destructive index permutation table applied ONLY to `_contextQueue`.
-/// 4. `_playbackHistory` (List<TrackEntity>): Previous track stack for backward navigation.
-///
-/// Priority Order: [Current Track] -> [_userQueue] -> [Remaining _contextQueue]
+/// Two-tier queue engine: `_contextQueue` (album/playlist) + `_userQueue` (manual FIFO).
+/// Priority: [Current] -> [_userQueue] -> [Remaining _contextQueue].
 class AudioQueueHandler {
   final ActivePlayerFacade playerFacade;
   final bool _ownsFacade;
@@ -114,9 +107,9 @@ class AudioQueueHandler {
 
   void _schedulePreload() {
     _preloadDebounceTimer?.cancel();
-    _preloadDebounceTimer = Timer(const Duration(seconds: 2), () {
-      if (!_isDisposed && player.playing && !_isPreparing) {
-        preloadUpcomingTracks();
+    _preloadDebounceTimer = Timer(const Duration(milliseconds: 200), () {
+      if (!_isDisposed && !_isPreparing && nextTrack != null) {
+        unawaited(preloadUpcomingTracks());
       }
     });
   }

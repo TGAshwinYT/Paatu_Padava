@@ -305,18 +305,8 @@ extension QueuePlaybackExt on AudioQueueHandler {
 
       final sources = <AudioSource>[activeSrc];
 
-      if (!PartySyncCoordinator.isActive) {
-        final next = nextTrack;
-        if (next != null) {
-          final nextSong = next.toSong();
-          final nextSrc = await _buildAudioSource(nextSong, allowNetworkResolve: true);
-          if (token != _sessionToken || activeToken != _activeLoadToken) return;
-          if (nextSrc != null) {
-            sources.add(nextSrc);
-          }
-        }
-      }
-
+      // Start playback immediately with [activeSrc] without blocking on next-track
+      // network resolution/probing. Upcoming preload runs asynchronously right after.
       _playlistSource = ConcatenatingAudioSource(
         children: sources,
         useLazyPreparation: true,

@@ -18,15 +18,13 @@ extension QueueSkipExt on AudioQueueHandler {
       if (isUserInitiated) {
         _lastCompletedTrackId = null;
         if (_crossfadeEngine.isCrossfading) {
-          await _crossfadeEngine.cancelCrossfade();
-        } else if (SettingsManager.crossfadeSeconds > 0 &&
-            !PartySyncCoordinator.isActive &&
-            player.playing) {
+          await _crossfadeEngine.cancelCrossfade(promoteCommittedStandby: true);
+        } else if (!PartySyncCoordinator.isActive &&
+            SettingsManager.isDualPlayerCrossfadeEnabled &&
+            _effectiveLoopMode != LoopMode.one) {
           final outgoing = _currentTrack?.toSong();
           final incomingEntity = nextTrack;
-          if (SettingsManager.isDualPlayerCrossfadeEnabled &&
-              _effectiveLoopMode != LoopMode.one &&
-              outgoing != null &&
+          if (outgoing != null &&
               incomingEntity != null &&
               _crossfadeEngine.canStartDualCrossfade(
                   nextSongId: incomingEntity.id)) {
@@ -35,31 +33,54 @@ extension QueueSkipExt on AudioQueueHandler {
             final standbySource = _crossfadeEngine.standbyPlaylistSource;
             _volumeWatchdogTimer?.cancel();
             _fadeToken++;
-            final started = await _crossfadeEngine.startDualCrossfade(
-              outgoing: outgoing,
-              incoming: incomingSong,
-              outgoingNorm: getEffectiveVolumeForSong(outgoing),
-              incomingNorm: getEffectiveVolumeForSong(incomingSong),
-              durationMs: 250,
-              onSwapCommitted: () => _commitDualCrossfadeAdvance(
-                expectedSongId: incomingEntity.id,
-                expectedSessionToken: expectedToken,
-                standbyPlaylistSource: standbySource,
-                allowDuringTransition: true,
-              ),
-              onSwapRollback: () {
-                if (!_isDisposed && currentSong != null) {
-                  _startVolumeWatchdog(currentSong!);
-                }
-              },
-              onCrossfadeCompleted: () {
-                if (!_isDisposed && currentSong != null) {
-                  _startVolumeWatchdog(currentSong);
-                  preloadUpcomingTracks();
-                }
-              },
-            );
-            if (started) {
+            final crossfadeSec = SettingsManager.crossfadeSeconds;
+            final bool switched;
+            if (crossfadeSec > 0 && player.playing) {
+              // Cap manual skip crossfade at min(crossfadeSeconds, 2s) for snappy, crash-safe skips.
+              final skipFadeMs = (crossfadeSec * 1000).clamp(250, 2000);
+              switched = await _crossfadeEngine.startDualCrossfade(
+                outgoing: outgoing,
+                incoming: incomingSong,
+                outgoingNorm: getEffectiveVolumeForSong(outgoing),
+                incomingNorm: getEffectiveVolumeForSong(incomingSong),
+                durationMs: skipFadeMs,
+                onSwapCommitted: () => _commitDualCrossfadeAdvance(
+                  expectedSongId: incomingEntity.id,
+                  expectedSessionToken: expectedToken,
+                  standbyPlaylistSource: standbySource,
+                  allowDuringTransition: true,
+                ),
+                onSwapRollback: () {
+                  if (!_isDisposed && currentSong != null) {
+                    _startVolumeWatchdog(currentSong!);
+                  }
+                },
+                onCrossfadeCompleted: () {
+                  if (!_isDisposed && currentSong != null) {
+                    _startVolumeWatchdog(currentSong);
+                    preloadUpcomingTracks();
+                  }
+                },
+              );
+            } else {
+              switched = await _crossfadeEngine.activatePreloadedStandby(
+                incoming: incomingSong,
+                incomingNorm: getEffectiveVolumeForSong(incomingSong),
+                onSwapCommitted: () => _commitDualCrossfadeAdvance(
+                  expectedSongId: incomingEntity.id,
+                  expectedSessionToken: expectedToken,
+                  standbyPlaylistSource: standbySource,
+                  allowDuringTransition: true,
+                ),
+                onCompleted: () {
+                  if (!_isDisposed && currentSong != null) {
+                    _startVolumeWatchdog(currentSong);
+                    preloadUpcomingTracks();
+                  }
+                },
+              );
+            }
+            if (switched) {
               NextTrackStrategyFactory.recordSkip(
                 outgoing,
                 listenedSeconds: player.position.inSeconds,
@@ -70,9 +91,11 @@ extension QueueSkipExt on AudioQueueHandler {
               return;
             }
           }
-          await _crossfadeEngine
-              .smoothFadeVolumeTo(player, 0.0, durationMs: 250)
-              .timeout(const Duration(milliseconds: 400), onTimeout: () {});
+          if (SettingsManager.crossfadeSeconds > 0 && player.playing) {
+            await _crossfadeEngine
+                .smoothFadeVolumeTo(player, 0.0, durationMs: 250)
+                .timeout(const Duration(milliseconds: 400), onTimeout: () {});
+          }
         }
       }
 

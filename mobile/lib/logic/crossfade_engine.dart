@@ -214,12 +214,11 @@ class CrossfadeEngine {
               _state == CrossfadeState.crossfading) {
             final wasCommitted = _swapCommitted;
             final rollback = _onSwapRollback;
-            final expectedTx = _transitionToken + 1;
             unawaited(cancelCrossfade().then((_) async {
               if (!wasCommitted) {
                 await _disposeStandbyOnError();
               }
-              if (wasCommitted && _transitionToken == expectedTx) {
+              if (wasCommitted && _state == CrossfadeState.idle) {
                 rollback?.call();
               }
             }));
@@ -423,20 +422,15 @@ class CrossfadeEngine {
           AppLogger.debug('CrossfadeEngine', 'resume active play notice: $e');
         }),
       );
-      if (standby != null) {
+      if (standby != null && _swapCommitted) {
         unawaited(
           standby.play().catchError((Object e) {
             AppLogger.debug('CrossfadeEngine', 'resume standby play notice: $e');
             if (txToken == _transitionToken &&
                 _state == CrossfadeState.crossfading) {
-              final wasCommitted = _swapCommitted;
               final rollback = _onSwapRollback;
-              final expectedTx = _transitionToken + 1;
               unawaited(cancelCrossfade().then((_) async {
-                if (!wasCommitted) {
-                  await _disposeStandbyOnError();
-                }
-                if (wasCommitted && _transitionToken == expectedTx) {
+                if (_state == CrossfadeState.idle) {
                   rollback?.call();
                 }
               }));
@@ -485,6 +479,7 @@ class CrossfadeEngine {
     _activeBeatMatchPlan = null;
     final standby = facade?.standbyPlayer;
 
+    final bool shouldPromote = promoteCommittedStandby && wasCommitted;
     if (standby != null) {
       try {
         await standby.stop();
@@ -493,7 +488,7 @@ class CrossfadeEngine {
             'CrossfadeEngine', 'cancelCrossfade standby stop notice: $e');
       }
       try {
-        await standby.setVolume(wasCommitted ? 1.0 : 0.0);
+        await standby.setVolume((wasCommitted && !shouldPromote) ? 1.0 : 0.0);
         await standby.setSpeed(1.0);
       } catch (e) {
         AppLogger.debug(
@@ -501,11 +496,13 @@ class CrossfadeEngine {
       }
     }
 
-    if (snapActiveToFull && previousState != CrossfadeState.idle) {
-      final targetRestore =
-          (wasCommitted || previousState == CrossfadeState.completed)
-              ? _incomingNorm
-              : _outgoingNorm;
+    if ((snapActiveToFull || shouldPromote) &&
+        previousState != CrossfadeState.idle) {
+      final targetRestore = (shouldPromote ||
+              wasCommitted ||
+              previousState == CrossfadeState.completed)
+          ? _incomingNorm
+          : _outgoingNorm;
       try {
         await _activePlayer.setVolume(targetRestore);
         await _activePlayer.setSpeed(1.0);

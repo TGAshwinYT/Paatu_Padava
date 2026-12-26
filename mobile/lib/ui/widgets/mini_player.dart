@@ -10,6 +10,8 @@ import 'artist_picker_sheet.dart';
 import 'cover_art_image.dart';
 import 'desktop/desktop_shell_scope.dart';
 import 'player/mini_player_actions.dart';
+import 'player/mini_player_backdrop.dart';
+import 'player/mini_player_wave.dart';
 import 'player/player_scrubber.dart';
 import '../theme/app_theme.dart';
 
@@ -197,8 +199,13 @@ class _MiniPlayerState extends State<MiniPlayer>
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(18),
-                child: Column(
+                child: Stack(
                   children: [
+                    Positioned.fill(
+                      child: MiniPlayerBackdrop(song: song),
+                    ),
+                    Column(
+                      children: [
                     // Top Tiny Playback Progress Line
                     StreamBuilder<Duration>(
                       stream: audioHandler.throttledPositionStream,
@@ -259,16 +266,32 @@ class _MiniPlayerState extends State<MiniPlayer>
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    song.title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textHeightBehavior: AppTheme.defaultTextHeightBehavior,
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: AppDimensions.isCompact(context) ? 13 : 14,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                  StreamBuilder<bool>(
+                                    stream: audioHandler.playbackState
+                                        .map((s) => s.playing)
+                                        .distinct(),
+                                    initialData: audioHandler.playbackState.value.playing,
+                                    builder: (context, playingSnap) {
+                                      final isPlaying = playingSnap.data ?? false;
+                                      return Row(
+                                        children: [
+                                          MiniPlayerWave(isPlaying: isPlaying),
+                                          Expanded(
+                                            child: Text(
+                                              song.title,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              textHeightBehavior: AppTheme.defaultTextHeightBehavior,
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: AppDimensions.isCompact(context) ? 13 : 14,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      );
+                                    },
                                   ),
                                   const SizedBox(height: 2),
                                   GestureDetector(
@@ -335,6 +358,8 @@ class _MiniPlayerState extends State<MiniPlayer>
                         ),
                       ),
                     ),
+                  ],
+                ),
                   ],
                 ),
               ),

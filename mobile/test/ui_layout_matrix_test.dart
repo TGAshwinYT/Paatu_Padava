@@ -24,6 +24,7 @@ import 'package:paatu_padava_mobile/ui/screens/settings/home_settings_screen.dar
 import 'package:paatu_padava_mobile/ui/screens/library/library_screen.dart';
 import 'package:paatu_padava_mobile/ui/screens/library/liked_songs_screen.dart';
 import 'package:paatu_padava_mobile/ui/screens/library/offline_screen.dart';
+import 'package:paatu_padava_mobile/ui/screens/notifications_screen.dart';
 import 'package:paatu_padava_mobile/ui/screens/settings/party_sync_settings_screen.dart';
 import 'package:paatu_padava_mobile/ui/screens/library/playlists_screen.dart';
 import 'package:paatu_padava_mobile/ui/screens/settings/settings_screen.dart';
@@ -56,6 +57,8 @@ final List<ScreenCase> registeredScreens = [
   ScreenCase('HomeSettingsScreen', 'home_settings_screen.dart', () => const HomeSettingsScreen()),
   ScreenCase('StorageSettingsScreen', 'storage_settings_screen.dart',
       () => const StorageSettingsScreen()),
+  ScreenCase('NotificationsScreen', 'notifications_screen.dart',
+      () => const NotificationsScreen()),
 ];
 
 /// Screens that exist today but are NOT yet covered. Each needs fixtures

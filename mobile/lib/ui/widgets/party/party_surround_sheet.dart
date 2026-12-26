@@ -19,7 +19,6 @@ class PartySurroundSheet extends StatefulWidget {
 }
 
 class _PartySurroundSheetState extends State<PartySurroundSheet> {
-  Map<String, SpeakerRole> _roles = const {};
   String? _statusMessage;
   bool _calibrating = false;
   bool _sweeping = false;
@@ -28,48 +27,54 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
     final next = PartySpeakerRoles.autoAssign(peers.map((p) => p.id).toList());
     PartySyncCoordinator.broadcastSpeakerRoles(next);
     setState(() {
-      _roles = next;
       _statusMessage = 'Assigned roles for ${peers.length} phone(s).';
     });
   }
 
   void _assignRole(String peerId, SpeakerRole role) {
     if (!PartySyncCoordinator.isHost) return;
-    final next = Map<String, SpeakerRole>.from(_roles)..[peerId] = role;
+    final next =
+        Map<String, SpeakerRole>.from(PartySyncCoordinator.speakerRolesNotifier.value)
+          ..[peerId] = role;
     PartySyncCoordinator.broadcastSpeakerRoles(next);
     setState(() {
-      _roles = next;
       _statusMessage = 'Updated role to ${PartySpeakerRoles.specFor(role).label}.';
     });
   }
 
-  Future<void> _playCornerSweep(List<PeerDeviceInfo> peers) async {
+  Future<void> _playCornerSweep(
+    List<PeerDeviceInfo> peers,
+    Map<String, SpeakerRole> roles,
+  ) async {
     if (_sweeping || peers.isEmpty) return;
     setState(() => _sweeping = true);
     try {
       for (final peer in peers) {
         if (!mounted) return;
-        final role = _roles[peer.id] ?? SpeakerRole.all;
-        final label = '${peer.deviceName} (${PartySpeakerRoles.specFor(role).label})';
-        await _playTestTone(label);
+        final role = roles[peer.id] ?? SpeakerRole.all;
+        final label =
+            '${peer.deviceName} (${PartySpeakerRoles.specFor(role).label})';
+        await _identifyPeer(peer.id, label);
         if (!mounted) return;
-        await Future<void>.delayed(const Duration(milliseconds: 350));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
       }
     } finally {
       if (mounted) setState(() => _sweeping = false);
     }
   }
 
-  Future<void> _playTestTone(String label) async {
-    final chirp = AcousticChirpCalibrator.generateChirp();
-    final playedAt = await PartyAcousticPlatform.playChirp(
-      samples: chirp.map((e) => e.toDouble()).toList(growable: false),
-    );
+  Future<void> _identifyPeer(String peerId, String label) async {
+    if (PartySyncCoordinator.isHost) {
+      await PartySyncCoordinator.sendIdentifySpeaker(peerId);
+    } else {
+      final chirp = AcousticChirpCalibrator.generateChirp();
+      await PartyAcousticPlatform.playChirp(
+        samples: chirp.map((e) => e.toDouble()).toList(growable: false),
+      );
+    }
     if (!mounted) return;
     setState(() {
-      _statusMessage = playedAt != null
-          ? 'Played test tone for $label'
-          : 'Test tone requires Android hardware audio';
+      _statusMessage = 'Sent test tone to $label';
     });
   }
 
@@ -90,10 +95,43 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
       });
       return;
     }
-    setState(() => _statusMessage = 'Listening for calibration chirp...');
     final ref = AcousticChirpCalibrator.generateChirp()
         .map((e) => e.toDouble())
         .toList(growable: false);
+    final peers = PartySyncCoordinator.connectedPeersNotifier.value;
+    if (PartySyncCoordinator.isHost && peers.isNotEmpty) {
+      int calibrated = 0;
+      for (final peer in peers) {
+        if (!mounted) return;
+        setState(() => _statusMessage = 'Calibrating ${peer.deviceName}...');
+        final res = await PartyAcousticPlatform.calibrateWithRetry(
+          referenceChirp: ref,
+          isCancelled: () => !mounted,
+          recordFn: () {
+            // Trigger target peer's chirp concurrently while recording on host.
+            PartySyncCoordinator.sendIdentifySpeaker(peer.id);
+            return PartyAcousticPlatform.recordChirpWindow(durationMs: 600);
+          },
+        );
+        if (!mounted) return;
+        if (res.isValid) {
+          PartySyncCoordinator.broadcastCalibrationDelay(
+            peer.id,
+            res.lagMs!.round(),
+          );
+          calibrated++;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _calibrating = false;
+        _statusMessage = calibrated > 0
+            ? 'Calibrated & applied delay for $calibrated/${peers.length} phone(s).'
+            : 'Calibration failed — use manual delay sliders.';
+      });
+      return;
+    }
+    setState(() => _statusMessage = 'Listening for calibration chirp...');
     final res = await PartyAcousticPlatform.calibrateWithRetry(
       referenceChirp: ref,
       isCancelled: () => !mounted,
@@ -119,6 +157,9 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
             return ValueListenableBuilder<List<PeerDeviceInfo>>(
               valueListenable: PartySyncCoordinator.connectedPeersNotifier,
               builder: (context, peers, _) {
+                return ValueListenableBuilder<Map<String, SpeakerRole>>(
+                  valueListenable: PartySyncCoordinator.speakerRolesNotifier,
+                  builder: (context, roles, _) {
                 return Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -146,12 +187,15 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
                         Switch(
                           value: isSameRoom,
                           activeColor: AppColors.electricCyan,
-                          onChanged: (enabled) {
-                            PartySyncCoordinator.syncProfileNotifier.value =
-                                enabled
-                                    ? PartySyncProfile.sameRoom
-                                    : PartySyncProfile.listenTogether;
-                          },
+                          onChanged: PartySyncCoordinator.isHost
+                              ? (enabled) {
+                                  PartySyncCoordinator.setSyncProfile(
+                                    enabled
+                                        ? PartySyncProfile.sameRoom
+                                        : PartySyncProfile.listenTogether,
+                                  );
+                                }
+                              : null,
                         ),
                       ],
                     ),
@@ -196,7 +240,9 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
                             ),
                             icon: const Icon(Icons.surround_sound_rounded, size: 18),
                             label: Text(_sweeping ? 'Sweeping...' : 'Test Sweep'),
-                            onPressed: _sweeping ? null : () => _playCornerSweep(peers),
+                            onPressed: _sweeping
+                                ? null
+                                : () => _playCornerSweep(peers, roles),
                           ),
                       ],
                     ),
@@ -220,17 +266,18 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
                       ),
                     ],
                     const SizedBox(height: 14),
-                    PartyRoomMapPreview(assignedRoles: _roles.values),
+                    PartyRoomMapPreview(assignedRoles: roles.values),
                     const SizedBox(height: 14),
                     for (final peer in peers) ...[
                       _PeerRoleTile(
                         peer: peer,
                         spec: PartySpeakerRoles.specFor(
-                          _roles[peer.id] ?? SpeakerRole.all,
+                          roles[peer.id] ?? SpeakerRole.all,
                         ),
                         canEditRole: PartySyncCoordinator.isHost,
                         onRoleSelected: (r) => _assignRole(peer.id, r),
-                        onTestTone: () => _playTestTone(peer.deviceName),
+                        onTestTone: () =>
+                            _identifyPeer(peer.id, peer.deviceName),
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -246,6 +293,8 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
                         ),
                       ),
                   ],
+                );
+                  },
                 );
               },
             );

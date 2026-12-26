@@ -95,11 +95,13 @@ class RustAudioProcessor : BaseAudioProcessor() {
 
     @Synchronized
     override fun onConfigure(inputAudioFormat: AudioFormat): AudioFormat {
-        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT || inputAudioFormat.channelCount != 2) {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT ||
+            (inputAudioFormat.channelCount != 1 && inputAudioFormat.channelCount != 2)
+        ) {
             return AudioFormat.NOT_SET
         }
         partySurround.onSampleRateChanged(inputAudioFormat.sampleRate)
-        if (nativeLoaded) {
+        if (nativeLoaded && inputAudioFormat.channelCount == 2) {
             if (nativeHandle != 0L) {
                 val oldHandle = nativeHandle
                 nativeHandle = 0L
@@ -132,7 +134,10 @@ class RustAudioProcessor : BaseAudioProcessor() {
             return
         }
 
-        val runNative = nativeLoaded && nativeHandle != 0L && (karaokeStrength > 0.001f || hasActiveEq)
+        val runNative = nativeLoaded &&
+            nativeHandle != 0L &&
+            inputAudioFormat.channelCount == 2 &&
+            (karaokeStrength > 0.001f || hasActiveEq)
         if (runNative) {
             var scratch = directScratch
             if (scratch == null || scratch.capacity() < remaining) {
@@ -155,7 +160,11 @@ class RustAudioProcessor : BaseAudioProcessor() {
         }
 
         if (partySurround.isEnabled) {
-            partySurround.processPcm16InPlace(out, 0, remaining)
+            if (inputAudioFormat.channelCount == 1) {
+                partySurround.processPcm16MonoInPlace(out, 0, remaining)
+            } else {
+                partySurround.processPcm16InPlace(out, 0, remaining)
+            }
         }
         out.flip()
     }

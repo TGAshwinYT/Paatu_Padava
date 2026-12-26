@@ -93,6 +93,15 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
       case 'speaker_role_map':
         PartySyncCoordinator.handleSpeakerRoleMap(payload);
         break;
+      case 'sync_profile':
+        PartySyncCoordinator.handleSyncProfile(payload);
+        break;
+      case 'identify_speaker':
+        PartySyncCoordinator.handleIdentifySpeaker(payload);
+        break;
+      case 'calibration_delay':
+        PartySyncCoordinator.handleCalibrationDelay(payload);
+        break;
     }
   };
 
@@ -158,6 +167,30 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
         callback: (payload) {
           if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
           PartySyncCoordinator.handleSpeakerRoleMap(payload);
+        },
+      );
+
+      ch.onBroadcast(
+        event: 'sync_profile',
+        callback: (payload) {
+          if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+          PartySyncCoordinator.handleSyncProfile(payload);
+        },
+      );
+
+      ch.onBroadcast(
+        event: 'identify_speaker',
+        callback: (payload) {
+          if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+          PartySyncCoordinator.handleIdentifySpeaker(payload);
+        },
+      );
+
+      ch.onBroadcast(
+        event: 'calibration_delay',
+        callback: (payload) {
+          if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+          PartySyncCoordinator.handleCalibrationDelay(payload);
         },
       );
 

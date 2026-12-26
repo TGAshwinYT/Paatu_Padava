@@ -100,6 +100,40 @@ class PartySurroundProcessor {
         }
     }
 
+    /** Processes an interleaved mono PCM-16 little-endian [buffer] in-place. */
+    fun processPcm16MonoInPlace(buffer: ByteBuffer, byteOffset: Int, byteLength: Int) {
+        if (!isEnabled || byteLength < 2) return
+        val order = buffer.order()
+        buffer.order(ByteOrder.LITTLE_ENDIAN)
+        val sampleCount = byteLength / 2
+        val useHp = highPassHz > 1.0f
+        val useDelay = delayFrames > 0 && delayBuf.size >= delayFrames * 2
+        val gain = maxOf(leftGain, rightGain).coerceIn(0.0f, 1.5f) *
+            if (diffMix > 0.001f) fallbackFloor.coerceIn(0.25f, 1.0f) else 1.0f
+
+        var pos = byteOffset
+        for (i in 0 until sampleCount) {
+            var s = buffer.getShort(pos).toFloat() * gain
+            if (useHp) {
+                val y = hpAlpha * (prevOutL + s - prevInL)
+                prevInL = s
+                prevOutL = y
+                s = y
+            }
+            if (useDelay) {
+                val baseIdx = writeIdx * 2
+                val delayed = delayBuf[baseIdx]
+                delayBuf[baseIdx] = s
+                delayBuf[baseIdx + 1] = s
+                writeIdx = (writeIdx + 1) % delayFrames
+                s = delayed
+            }
+            buffer.putShort(pos, s.roundToInt().coerceIn(-32768, 32767).toShort())
+            pos += 2
+        }
+        buffer.order(order)
+    }
+
     /** Processes an interleaved stereo PCM-16 little-endian [buffer] in-place. */
     fun processPcm16InPlace(buffer: ByteBuffer, byteOffset: Int, byteLength: Int) {
         if (!isEnabled || byteLength < 4) return

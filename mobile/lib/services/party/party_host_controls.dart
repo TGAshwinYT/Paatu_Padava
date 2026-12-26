@@ -267,6 +267,10 @@ void _broadcastCurrentStateImpl() {
 
   final seq = ++PartySyncCoordinator._currentHostSeq;
   final directUrl = currentSong?.streamUrl ?? DefaultStreamResolver.getCachedStream(currentSong?.id ?? '');
+  final rolesMap = PartySyncCoordinator.speakerRolesNotifier.value;
+  final serializedRoles = rolesMap.isNotEmpty
+      ? rolesMap.map((k, v) => MapEntry(k, v.name))
+      : null;
   final payload = {
     'seq': seq,
     'isPlaying': isPlaying,
@@ -279,6 +283,8 @@ void _broadcastCurrentStateImpl() {
     'peerCount': PartySyncCoordinator._knownPeers.length,
     'lanIps': PartySyncCoordinator._localIps,
     'lanPort': PartyLanAccelerator.defaultPort,
+    'syncProfile': PartySyncCoordinator.syncProfileNotifier.value.name,
+    if (serializedRoles != null) 'roles': serializedRoles,
   };
 
   PartySyncCoordinator._sendCloudBroadcast(
@@ -296,6 +302,8 @@ void _broadcastCurrentStateImpl() {
     'referenceHostEpochMs': now,
     'referencePositionMs': pos,
     'peerCount': PartySyncCoordinator._knownPeers.length,
+    'syncProfile': PartySyncCoordinator.syncProfileNotifier.value.name,
+    if (serializedRoles != null) 'roles': serializedRoles,
   });
 }
 

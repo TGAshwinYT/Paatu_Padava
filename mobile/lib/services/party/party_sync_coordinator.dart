@@ -8,9 +8,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 import '../../logic/party_sync_engine.dart';
 import '../../logic/audio_queue_handler.dart';
+import '../../logic/acoustic_chirp_calibrator.dart';
 import '../../logic/stream_resolver.dart';
 import '../../domain/models/song.dart';
 import '../../platform/audio_platform.dart';
+import '../../platform/party_acoustic_platform.dart';
 import '../../platform/sync_platform.dart';
 import '../storage/download_manager.dart';
 import '../storage/settings_manager.dart';
@@ -24,6 +26,7 @@ part 'party_host_controls.dart';
 part 'party_host_flow.dart';
 part 'party_joiner_flow.dart';
 part 'party_drift_controller.dart';
+part 'party_surround_sync.dart';
 
 enum PartyRole { none, host, joiner }
 
@@ -97,6 +100,10 @@ class PartySyncCoordinator {
       ValueNotifier<PartySyncProfile>(PartySyncProfile.listenTogether);
   static final ValueNotifier<SpeakerRole> activeSpeakerRoleNotifier =
       ValueNotifier<SpeakerRole>(SpeakerRole.all);
+  static final ValueNotifier<Map<String, SpeakerRole>> speakerRolesNotifier =
+      ValueNotifier<Map<String, SpeakerRole>>(const {});
+  static final ValueNotifier<Map<String, int>> peerCalibrationDelayMsNotifier =
+      ValueNotifier<Map<String, int>>(const {});
   static final ValueNotifier<String?> partyCodeNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<String?> partyPinNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<int> clockOffsetMsNotifier = ValueNotifier<int>(0);
@@ -182,34 +189,22 @@ class PartySyncCoordinator {
   static void _handlePeerReady(Map<String, dynamic> payload) =>
       _handlePeerReadyImpl(payload);
 
-  /// Broadcasts Room Surround (Beta) role assignments over LAN + cloud (host only).
-  static void broadcastSpeakerRoles(Map<String, SpeakerRole> assignments) {
-    if (!isHost) return;
-    final payload = PartySpeakerRoles.toPayload(assignments);
-    handleSpeakerRoleMap(payload);
-    _sendCloudBroadcast(_partyChannel, 'speaker_role_map', payload);
-    PartyLanAccelerator.sendSyncEvent('speaker_role_map', payload);
-  }
-
-  /// Applies the local device's assigned [SpeakerRole] from a `speaker_role_map`
-  /// and pushes the party-only matrix to the native audio processor.
-  static void handleSpeakerRoleMap(Map<String, dynamic> payload) {
-    final roles = PartySpeakerRoles.fromPayload(payload);
-    final role = roles[_clientId] ?? SpeakerRole.all;
-    activeSpeakerRoleNotifier.value = role;
-    final spec = PartySpeakerRoles.specFor(role);
-    unawaited(
-      AudioPlatform.setPartySurround(
-        enabled: role != SpeakerRole.all,
-        leftGain: spec.leftGain,
-        rightGain: spec.rightGain,
-        diffMix: spec.diffMix,
-        fallbackFloor: spec.fallbackFloor,
-        highPassHz: spec.highPassHz,
-        delayMs: spec.extraRearDelayMs,
-      ),
-    );
-  }
+  static void setSyncProfile(PartySyncProfile profile) =>
+      _setSyncProfileImpl(profile);
+  static void handleSyncProfile(Map<String, dynamic> payload) =>
+      _handleSyncProfileImpl(payload);
+  static Future<void> sendIdentifySpeaker(String targetPeerId) =>
+      _sendIdentifySpeakerImpl(targetPeerId);
+  static void handleIdentifySpeaker(Map<String, dynamic> payload) =>
+      _handleIdentifySpeakerImpl(payload);
+  static void broadcastCalibrationDelay(String targetPeerId, int delayMs) =>
+      _broadcastCalibrationDelayImpl(targetPeerId, delayMs);
+  static void handleCalibrationDelay(Map<String, dynamic> payload) =>
+      _handleCalibrationDelayImpl(payload);
+  static void broadcastSpeakerRoles(Map<String, SpeakerRole> assignments) =>
+      _broadcastSpeakerRolesImpl(assignments);
+  static void handleSpeakerRoleMap(Map<String, dynamic> payload) =>
+      _handleSpeakerRoleMapImpl(payload);
 
   /// User-friendly name for this local phone device
   static String get localDeviceName {

@@ -195,6 +195,7 @@ class AuthManager {
               await SecureStorageService.write(_secureTokenKey, sessionToken);
             }
             await _loadCachedUserOrSupabase(user);
+            await _restoreOfflineLikesBackup(user.id);
             // Automatically sync cloud library on sign in / session refresh
             SyncManager.syncAll();
           } else if (data.event == supa.AuthChangeEvent.signedOut) {
@@ -336,12 +337,34 @@ class AuthManager {
     }
     await loginAsGuest();
     if (prevUserId != null && prevUserId.isNotEmpty && prevUserId != 'guest') {
-      await _clearSessionData(includePending: syncSucceeded);
+      await _clearSessionData(
+        includePending: syncSucceeded,
+        prevUserId: prevUserId,
+      );
     }
     await SupabaseService.signOut();
   }
 
-  static Future<void> _clearSessionData({required bool includePending}) async {
+  static Future<void> _clearSessionData({
+    required bool includePending,
+    String? prevUserId,
+  }) async {
+    // Preserve unsynced likes in a per-user backup box when pre-logout sync fails.
+    if (!includePending &&
+        prevUserId != null &&
+        prevUserId.isNotEmpty &&
+        prevUserId != 'guest' &&
+        Hive.isBoxOpen('favorite_songs')) {
+      try {
+        final favBox = Hive.box('favorite_songs');
+        if (favBox.isNotEmpty) {
+          final backup = await Hive.openBox('offline_likes_backup_$prevUserId');
+          await backup.putAll(favBox.toMap());
+        }
+      } catch (e) {
+        AppLogger.debug('AuthManager', 'Offline likes backup notice: $e');
+      }
+    }
     final boxesToClear = includePending
         ? const [
             'favorite_songs',
@@ -367,6 +390,27 @@ class AuthManager {
     HistoryManager.historyEntriesNotifier.value = const [];
     HistoryManager.historyNotifier.value = const [];
     HistoryManager.historySessionsNotifier.value = const [];
+  }
+
+  static Future<void> _restoreOfflineLikesBackup(String userId) async {
+    final boxName = 'offline_likes_backup_$userId';
+    try {
+      final exists = await Hive.boxExists(boxName);
+      if (!exists) return;
+      final backup = await Hive.openBox(boxName);
+      if (backup.isNotEmpty && Hive.isBoxOpen('favorite_songs')) {
+        final favBox = Hive.box('favorite_songs');
+        for (final key in backup.keys) {
+          if (!favBox.containsKey(key)) {
+            await favBox.put(key, backup.get(key));
+          }
+        }
+        await backup.clear();
+        await FavoritesManager.init();
+      }
+    } catch (e) {
+      AppLogger.debug('AuthManager', 'Offline likes restore notice: $e');
+    }
   }
 
   /// Revokes all active sessions across devices on both FastAPI backend and Supabase.

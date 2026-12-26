@@ -246,6 +246,8 @@ Future<void> _leavePartyImpl() async {
   PartySyncCoordinator.roleNotifier.value = PartyRole.none;
   PartySyncCoordinator.syncProfileNotifier.value = PartySyncProfile.listenTogether;
   PartySyncCoordinator.activeSpeakerRoleNotifier.value = SpeakerRole.all;
+  PartySyncCoordinator.speakerRolesNotifier.value = const {};
+  PartySyncCoordinator.peerCalibrationDelayMsNotifier.value = const {};
   unawaited(AudioPlatform.setPartySurround(enabled: false));
   PartySyncCoordinator.partyCodeNotifier.value = null;
   PartySyncCoordinator.partyPinNotifier.value = null;
@@ -309,12 +311,10 @@ void _handlePeerReadyImpl(Map<String, dynamic> payload) {
   }
   if (PartySyncCoordinator._pendingPrepareCmdId != null &&
       cmdId == PartySyncCoordinator._pendingPrepareCmdId) {
-    if (peerId != null && peerId.isNotEmpty) {
-      PartySyncCoordinator._ackedPeersForCmd.add(peerId);
-    }
     final hostSong = audioHandler.currentSong;
+    final profile = PartySyncCoordinator.syncProfileNotifier.value;
     final warning = validatePeerReadyPayload(
-      profile: PartySyncCoordinator.syncProfileNotifier.value,
+      profile: profile,
       payload: payload,
       hostSource: hostSong?.source,
       hostDurationSec: hostSong?.duration ?? 0,
@@ -322,6 +322,10 @@ void _handlePeerReadyImpl(Map<String, dynamic> payload) {
     if (warning != null) {
       AppLogger.warn('PartySyncCoordinator', 'Peer $peerId warning: $warning');
       PartySyncCoordinator.syncStatusDescription.value = warning;
+      if (profile == PartySyncProfile.sameRoom) return;
+    }
+    if (peerId != null && peerId.isNotEmpty) {
+      PartySyncCoordinator._ackedPeersForCmd.add(peerId);
     }
     final activeRemotePeerIds = PartySyncCoordinator._knownPeers.values
         .where((p) => !p.isSelf)

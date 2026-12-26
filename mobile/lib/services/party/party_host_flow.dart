@@ -244,6 +244,7 @@ Future<void> _leavePartyImpl() async {
   }
 
   PartySyncCoordinator.roleNotifier.value = PartyRole.none;
+  PartySyncCoordinator.syncProfileNotifier.value = PartySyncProfile.listenTogether;
   PartySyncCoordinator.partyCodeNotifier.value = null;
   PartySyncCoordinator.partyPinNotifier.value = null;
   PartySyncCoordinator._sessionSecret = '';
@@ -308,6 +309,17 @@ void _handlePeerReadyImpl(Map<String, dynamic> payload) {
       cmdId == PartySyncCoordinator._pendingPrepareCmdId) {
     if (peerId != null && peerId.isNotEmpty) {
       PartySyncCoordinator._ackedPeersForCmd.add(peerId);
+    }
+    final hostSong = audioHandler.currentSong;
+    final warning = validatePeerReadyPayload(
+      profile: PartySyncCoordinator.syncProfileNotifier.value,
+      payload: payload,
+      hostSource: hostSong?.source,
+      hostDurationSec: hostSong?.duration ?? 0,
+    );
+    if (warning != null) {
+      AppLogger.warn('PartySyncCoordinator', 'Peer $peerId warning: $warning');
+      PartySyncCoordinator.syncStatusDescription.value = warning;
     }
     final activeRemotePeerIds = PartySyncCoordinator._knownPeers.values
         .where((p) => !p.isSelf)

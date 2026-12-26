@@ -99,9 +99,14 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
   final drift = currentPos - expectedPos;
   PartySyncCoordinator.currentDriftMsNotifier.value = drift;
 
+  final profile = PartySyncCoordinator.syncProfileNotifier.value;
   final isLan = PartyLanAccelerator.isLanActiveNotifier.value;
   final rtt = PartySyncCoordinator.measuredRttMsNotifier.value.round();
-  final deadband = DriftReconciler.calculateAdaptiveDeadband(rttMs: rtt, isLan: isLan);
+  final deadband = DriftReconciler.calculateAdaptiveDeadband(
+    rttMs: rtt,
+    isLan: isLan,
+    profile: profile,
+  );
   final microMax = DriftReconciler.calculateAdaptiveMicroAdjustMax(rttMs: rtt, isLan: isLan);
 
   _driftSmoother.addSample(drift);
@@ -111,6 +116,7 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
     deadbandMs: deadband,
     microAdjustMaxMs: microMax,
     wasInSync: PartySyncCoordinator.syncStatusDescription.value.startsWith('In Sync'),
+    profile: profile,
   );
 
   if (action.isHardSeek && action.seekTargetMs != null) {

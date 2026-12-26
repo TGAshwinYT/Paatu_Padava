@@ -1,4 +1,6 @@
 import 'dart:math';
+import 'party_sync_profile.dart';
+export 'party_sync_profile.dart';
 
 /// Party Synchronization Modes:
 enum PartySyncMode {
@@ -147,11 +149,12 @@ class DriftReconciler {
   /// Computes a jitter-aware deadband threshold.
   /// On local Wi-Fi / Hotspot (LAN), keeps a crisp 25ms window for multi-speaker acoustic alignment.
   /// On cellular / cloud, scales with RTT (35ms floor up to 110ms ceiling) to absorb jitter and prevent pitch warble.
-  static int calculateAdaptiveDeadband({required int rttMs, bool isLan = false}) {
-    if (isLan) return 40;
-    // Cellular / Cloud: 60ms floor up to 110ms ceiling based on 40% of RTT
-    return max(60, min(110, (rttMs * 0.4).round()));
-  }
+  static int calculateAdaptiveDeadband({
+    required int rttMs,
+    bool isLan = false,
+    PartySyncProfile profile = PartySyncProfile.listenTogether,
+  }) =>
+      profile.deadbandMs(rttMs: rttMs, isLan: isLan);
 
   /// Computes the micro-adjustment ceiling threshold before falling back to hard seek.
   /// Expanded to 1500ms so minor network jitter and buffer variance are smoothed by
@@ -178,13 +181,13 @@ class DriftReconciler {
     int microAdjustMaxMs = 1500,
     int seekLatencyMs = 0,
     bool wasInSync = false,
+    PartySyncProfile profile = PartySyncProfile.listenTogether,
   }) {
     final drift = currentPositionMs - expectedPositionMs;
     final absDrift = drift.abs();
 
-    // Hysteresis deadband: if previously in sync, allow slightly larger margin (deadband + 15ms)
-    // before kicking out of inSync, preventing hunting/oscillation on boundary.
-    final effectiveDeadband = wasInSync ? (deadbandMs + 15) : deadbandMs;
+    final effectiveDeadband =
+        wasInSync ? (deadbandMs + profile.hysteresisMs) : deadbandMs;
 
     if (absDrift < effectiveDeadband) {
       return DriftAction(
@@ -195,11 +198,11 @@ class DriftReconciler {
     }
 
     if (absDrift < microAdjustMaxMs) {
-      // Tier 1: Small drift (under 120ms) -> Gentle ±0.8% speed adjustment
       if (absDrift < 120) {
+        final delta = profile.smallDriftSpeedDelta;
         return DriftAction(
           type: drift > 0 ? DriftActionType.slowDown : DriftActionType.speedUp,
-          playbackSpeed: drift > 0 ? 0.992 : 1.008,
+          playbackSpeed: drift > 0 ? (1.0 - delta) : (1.0 + delta),
           driftMs: drift,
         );
       }
@@ -329,6 +332,7 @@ class DriftSmoother {
     required int deadbandMs,
     required int microAdjustMaxMs,
     required bool wasInSync,
+    PartySyncProfile profile = PartySyncProfile.listenTogether,
   }) {
     final rawDrift = currentPositionMs - expectedPositionMs;
     if (rawDrift.abs() >= microAdjustMaxMs) {
@@ -339,6 +343,7 @@ class DriftSmoother {
         microAdjustMaxMs: microAdjustMaxMs,
         seekLatencyMs: 80,
         wasInSync: wasInSync,
+        profile: profile,
       );
     }
 
@@ -348,7 +353,8 @@ class DriftSmoother {
       medianDrift = sorted[sorted.length ~/ 2];
     }
 
-    final effectiveDeadband = wasInSync ? (deadbandMs + 15) : deadbandMs;
+    final effectiveDeadband =
+        wasInSync ? (deadbandMs + profile.hysteresisMs) : deadbandMs;
     if (medianDrift.abs() < effectiveDeadband) {
       _consecutiveOutOfDeadband = 0;
       return DriftAction(
@@ -359,7 +365,7 @@ class DriftSmoother {
     }
 
     _consecutiveOutOfDeadband++;
-    if (_consecutiveOutOfDeadband < 2) {
+    if (_consecutiveOutOfDeadband < profile.minConsecutiveSamples) {
       return DriftAction(
         type: DriftActionType.inSync,
         playbackSpeed: 1.0,
@@ -373,6 +379,7 @@ class DriftSmoother {
       deadbandMs: deadbandMs,
       microAdjustMaxMs: microAdjustMaxMs,
       wasInSync: wasInSync,
+      profile: profile,
     );
   }
 

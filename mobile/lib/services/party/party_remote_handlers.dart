@@ -13,7 +13,9 @@ Future<void> _handleRemotePrepareNextImpl(Map<String, dynamic> payload) async {
     final localCopy = PartySyncCoordinator.resolveLocalDownloadedCopy(song);
     if (localCopy == null) {
       final rawUrl = payload['streamUrl']?.toString() ?? song.streamUrl;
-      final directUrl = rawUrl != null && rawUrl.isNotEmpty
+      final directUrl = (rawUrl != null &&
+              rawUrl.isNotEmpty &&
+              !PartySyncCoordinator.isIpBoundStreamUrl(rawUrl))
           ? PartySyncCoordinator._optimizeStreamUrlForNetwork(rawUrl)
           : null;
       if (directUrl != null && directUrl.isNotEmpty) {
@@ -61,12 +63,15 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
         song = localCopy;
         hasLocalFile = true;
       } else {
-        final directStreamUrl = rawStreamUrl != null
+        final directStreamUrl = (rawStreamUrl != null &&
+                !PartySyncCoordinator.isIpBoundStreamUrl(rawStreamUrl))
             ? PartySyncCoordinator._optimizeStreamUrlForNetwork(rawStreamUrl)
             : null;
         if (directStreamUrl != null && directStreamUrl.isNotEmpty) {
           song.streamUrl = directStreamUrl;
           DefaultStreamResolver.cacheStream(song.id, directStreamUrl);
+        } else if (PartySyncCoordinator.isIpBoundStreamUrl(song.streamUrl)) {
+          song.streamUrl = null;
         }
       }
     }
@@ -117,12 +122,15 @@ Future<void> _handleRemotePrepareImpl(Map<String, dynamic> payload) async {
       await audioHandler.seek(Duration.zero, isPartyDriven: true);
     }
 
+    final resolvedSong = audioHandler.currentSong ?? song;
     final ackPayload = {
       'peerId': PartySyncCoordinator._clientId,
       'cmdId': payload['cmdId'],
       'epoch': payload['epoch'],
       'songId': songId ?? song?.id,
       'hasLocalFile': hasLocalFile,
+      'source': resolvedSong?.source,
+      'durationSec': resolvedSong?.duration,
     };
     if (!PartySyncCoordinator._firstBarrierLogged && PartySyncCoordinator._joinStartEpochMs > 0) {
       PartySyncCoordinator._firstBarrierLogged = true;

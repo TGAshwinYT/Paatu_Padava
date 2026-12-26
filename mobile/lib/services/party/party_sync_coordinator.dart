@@ -92,6 +92,8 @@ class PartySyncCoordinator {
   static const Uuid _uuid = Uuid();
 
   static final ValueNotifier<PartyRole> roleNotifier = ValueNotifier<PartyRole>(PartyRole.none);
+  static final ValueNotifier<PartySyncProfile> syncProfileNotifier =
+      ValueNotifier<PartySyncProfile>(PartySyncProfile.listenTogether);
   static final ValueNotifier<String?> partyCodeNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<String?> partyPinNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<int> clockOffsetMsNotifier = ValueNotifier<int>(0);
@@ -150,11 +152,23 @@ class PartySyncCoordinator {
   static int get _effectiveBluetoothDelayMs {
     final manual = SettingsManager.bluetoothDelayMs;
     if (manual != 0) return manual;
-    // Zero-Touch auto-calibration: automatically compensate standard Bluetooth A2DP DAC lag
+    // Zero-Touch auto-calibration: positive advance compensates standard
+    // Bluetooth A2DP DAC lag (remainingDelay = start - now - offset).
     if (DeviceConnectCoordinator.instance.isBluetoothActive) {
-      return -140;
+      return 140;
     }
     return 0;
+  }
+
+  /// Returns true when a stream URL is likely IP/session-bound to the host's
+  /// network (e.g. YouTube `googlevideo.com`) and should not be reused blindly
+  /// by joiners on other networks (PS3).
+  static bool isIpBoundStreamUrl(String? url) {
+    if (url == null || url.isEmpty) return false;
+    final lower = url.toLowerCase();
+    return lower.contains('googlevideo.com') ||
+        lower.contains('youtube.com/api') ||
+        lower.contains('youtubei.googleapis.com');
   }
 
   /// Downshifts high-bitrate 320k streams to 96k/160k on cellular connections or high network latency.

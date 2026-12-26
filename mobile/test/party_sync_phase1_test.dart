@@ -161,5 +161,95 @@ void main() {
       await PartyLanAccelerator.stop();
       expect(PartyLanAccelerator.lanBindErrorNotifier.value, isNull);
     });
+
+    test('PS1: positive BT delay advances scheduled start earlier (matches +120/+200 presets)', () {
+      const startAtEpochMs = 200000;
+      const estimatedHostTimeMs = 199000;
+      const btAutoAdvanceMs = 140;
+      const remainingDelayNoBt = startAtEpochMs - estimatedHostTimeMs - 0;
+      const remainingDelayWithBt = startAtEpochMs - estimatedHostTimeMs - btAutoAdvanceMs;
+      expect(remainingDelayWithBt, lessThan(remainingDelayNoBt));
+      expect(remainingDelayWithBt, equals(860));
+
+      final expectedPos = ScheduledPlaybackCalculator.calculateExpectedPositionMs(
+        referenceHostEpochMs: 100000,
+        referenceTrackPositionMs: 12000,
+        currentLocalEpochMs: 103000,
+        clockOffsetMs: 0,
+        bluetoothDelayMs: btAutoAdvanceMs,
+        hardwareLatencyMs: 0,
+        isPlaying: true,
+      );
+      expect(expectedPos, equals(15140));
+    });
+
+    test('PS3: isIpBoundStreamUrl flags YouTube CDN URLs and allows non-IP-bound URLs', () {
+      expect(
+        PartySyncCoordinator.isIpBoundStreamUrl(
+          'https://rr3---sn-gwpa-cagz.googlevideo.com/videoplayback?expire=123',
+        ),
+        isTrue,
+      );
+      expect(
+        PartySyncCoordinator.isIpBoundStreamUrl(
+          'https://www.youtube.com/api/manifest/dash/id/abc',
+        ),
+        isTrue,
+      );
+      expect(
+        PartySyncCoordinator.isIpBoundStreamUrl(
+          'https://aac.saavncdn.com/123/audio_320.mp4',
+        ),
+        isFalse,
+      );
+      expect(PartySyncCoordinator.isIpBoundStreamUrl(null), isFalse);
+      expect(PartySyncCoordinator.isIpBoundStreamUrl(''), isFalse);
+    });
+
+    test('PS5: PartySyncProfile.sameRoom enforces 10ms LAN deadband, +3ms hysteresis, 1-sample reaction, and ±2.5% catch-up', () {
+      expect(
+        DriftReconciler.calculateAdaptiveDeadband(
+          rttMs: 5,
+          isLan: true,
+          profile: PartySyncProfile.listenTogether,
+        ),
+        equals(40),
+      );
+      expect(
+        DriftReconciler.calculateAdaptiveDeadband(
+          rttMs: 5,
+          isLan: true,
+          profile: PartySyncProfile.sameRoom,
+        ),
+        equals(10),
+      );
+
+      // sameRoom reacts on the very first 16ms sample (vs listenTogether waiting for 2 samples)
+      final smoother = DriftSmoother();
+      smoother.addSample(16);
+      final action = smoother.computeAction(
+        currentPositionMs: 10016,
+        expectedPositionMs: 10000,
+        deadbandMs: 10,
+        microAdjustMaxMs: 1000,
+        wasInSync: true,
+        profile: PartySyncProfile.sameRoom,
+      );
+      expect(action.isMicroAdjusting, isTrue);
+      expect(action.playbackSpeed, equals(0.975));
+
+      // listenTogether stays inSync on a single 45ms sample when previously in sync (40 + 15 hysteresis)
+      final ltSmoother = DriftSmoother();
+      ltSmoother.addSample(45);
+      final ltAction = ltSmoother.computeAction(
+        currentPositionMs: 10045,
+        expectedPositionMs: 10000,
+        deadbandMs: 40,
+        microAdjustMaxMs: 1000,
+        wasInSync: true,
+        profile: PartySyncProfile.listenTogether,
+      );
+      expect(ltAction.isInSync, isTrue);
+    });
   });
 }

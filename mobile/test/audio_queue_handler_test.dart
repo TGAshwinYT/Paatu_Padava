@@ -7,6 +7,7 @@ import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
 import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
 import 'package:paatu_padava_mobile/logic/stream_resolver.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 
 class MockAudioPlayer extends Fake implements AudioPlayer {
   final StreamController<int?> _currentIndexController = StreamController<int?>.broadcast();
@@ -174,6 +175,7 @@ void main() {
   late AudioQueueHandler queueHandler;
 
   setUp(() {
+    SettingsManager.dualPlayerCrossfadeNotifier.value = false;
     player = MockAudioPlayer();
     queueHandler = AudioQueueHandler(player: player);
   });
@@ -181,6 +183,7 @@ void main() {
   tearDown(() async {
     queueHandler.dispose();
     await player.dispose();
+    SettingsManager.dualPlayerCrossfadeNotifier.value = true;
   });
 
   Song createSampleSong(String id, String title) {

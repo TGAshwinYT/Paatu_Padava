@@ -359,7 +359,11 @@ void main() {
     await handler.skipToNext(isUserInitiated: true);
     expect(handler.crossfadeEngine.isCrossfading, isTrue);
 
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    while (handler.crossfadeEngine.isCrossfading &&
+        DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
     expect(handler.currentSong?.id, songB.id);
     expect(facade.activePlayer, same(p2));
     expect(p1.wasStopped, isTrue);

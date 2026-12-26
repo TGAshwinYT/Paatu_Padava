@@ -5,6 +5,7 @@ import 'package:paatu_padava_mobile/logic/audio_queue_handler.dart';
 import 'package:paatu_padava_mobile/domain/models/track_entity.dart';
 import 'package:paatu_padava_mobile/domain/models/song.dart';
 import 'package:paatu_padava_mobile/services/audio/sleep_timer_service.dart';
+import 'package:paatu_padava_mobile/services/storage/settings_manager.dart';
 
 /// Lightweight mock player for queue alignment and anti-double-skip testing.
 class _MockPlayer extends Fake implements AudioPlayer {
@@ -101,6 +102,7 @@ void main() {
   );
 
   setUp(() {
+    SettingsManager.dualPlayerCrossfadeNotifier.value = false;
     player = _MockPlayer();
     handler = AudioQueueHandler(player: player);
   });
@@ -108,6 +110,7 @@ void main() {
   tearDown(() async {
     handler.dispose();
     await player.dispose();
+    SettingsManager.dualPlayerCrossfadeNotifier.value = true;
   });
 
   const tick = Duration(milliseconds: 60);

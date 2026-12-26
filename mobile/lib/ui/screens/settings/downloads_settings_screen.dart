@@ -184,7 +184,7 @@ class _DownloadsSettingsScreenState extends State<DownloadsSettingsScreen> {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed == true && mounted) {
       setState(() => _isDeleting = true);
       await DownloadManager.deleteAllDownloads();
       if (mounted) {

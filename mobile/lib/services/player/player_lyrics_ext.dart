@@ -78,6 +78,7 @@ extension PlayerLyricsExt on PaatuAudioHandler {
   void setVocalAttenuation(double factor) {
     final clamped = factor.clamp(0.0, 1.0);
     vocalAttenuationNotifier.value = clamped;
+    isKaraokeModeNotifier.value = clamped > 0.0;
     EqualizerService.setVocalAttenuation(clamped);
   }
 

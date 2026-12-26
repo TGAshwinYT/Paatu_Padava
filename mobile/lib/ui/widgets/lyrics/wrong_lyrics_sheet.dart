@@ -19,13 +19,13 @@ class WrongLyricsSheet {
       ),
       builder: (bottomSheetContext) {
         return StatefulBuilder(
-          builder: (context, setSheetState) {
+          builder: (sheetCtx, setSheetState) {
             void performSearch() async {
               final q = searchController.text.trim();
               if (q.isEmpty) return;
               setSheetState(() => isSearching = true);
               final results = await SongRepository.searchLyricsCandidates(q);
-              if (!context.mounted) return;
+              if (!sheetCtx.mounted) return;
               setSheetState(() {
                 searchResults = results;
                 isSearching = false;
@@ -34,7 +34,7 @@ class WrongLyricsSheet {
 
             return Padding(
               padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom,
+                bottom: MediaQuery.of(sheetCtx).viewInsets.bottom,
                 left: 16,
                 right: 16,
                 top: 16,
@@ -108,8 +108,11 @@ class WrongLyricsSheet {
                                 icon: const Icon(Icons.paste_rounded, size: 16),
                                 label: const Text('Paste Custom Lyrics / LRC'),
                                 onPressed: () {
-                                  Navigator.pop(context);
-                                  showPasteCustomLyricsDialog(context, song);
+                                  final parentCtx = context;
+                                  Navigator.pop(sheetCtx);
+                                  if (parentCtx.mounted) {
+                                    showPasteCustomLyricsDialog(parentCtx, song);
+                                  }
                                 },
                               ),
                             ],
@@ -158,9 +161,10 @@ class WrongLyricsSheet {
                               ),
                               onTap: () {
                                 if (chosen != null && chosen.trim().isNotEmpty) {
+                                  final messenger = ScaffoldMessenger.maybeOf(context);
                                   audioHandler.setCustomLyrics(chosen);
-                                  Navigator.pop(context);
-                                  ScaffoldMessenger.of(context).showSnackBar(
+                                  Navigator.pop(sheetCtx);
+                                  messenger?.showSnackBar(
                                     const SnackBar(content: Text('Lyrics updated for track')),
                                   );
                                 }
@@ -178,7 +182,7 @@ class WrongLyricsSheet {
       },
     );
     } finally {
-      searchController.dispose();
+      Future.delayed(const Duration(milliseconds: 350), searchController.dispose);
     }
   }
 

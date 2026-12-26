@@ -261,7 +261,7 @@ class _OfflineScreenState extends State<OfflineScreen> {
                               final song = filtered[index];
                               return SongTile(
                                 song: song,
-                                queue: downloadedSongs,
+                                queue: filtered,
                                 index: index,
                                 playbackContext: const PlaybackContext(
                                   id: 'offline',

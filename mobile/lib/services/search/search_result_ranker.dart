@@ -552,6 +552,13 @@ class SearchResultRanker {
             deduplicatedPool[idx] = updated;
           }
           if (fp.isNotEmpty) canonicalMap[fp] = updated;
+          final matchedFp = SearchQueryPlanner.generateCanonicalFingerprint(
+            matchedPrimary.title,
+            matchedPrimary.artist,
+          );
+          if (matchedFp.isNotEmpty && matchedFp != fp) {
+            canonicalMap[matchedFp] = updated;
+          }
           if (matchedPrimary.cleanTitleKey.isNotEmpty) {
             final b = bucketByCleanKey[matchedPrimary.cleanTitleKey];
             if (b != null) {

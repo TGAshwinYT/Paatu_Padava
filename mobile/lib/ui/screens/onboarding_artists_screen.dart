@@ -209,7 +209,7 @@ class _OnboardingArtistsScreenState extends State<OnboardingArtistsScreen> with 
   ];
 
   final Set<String> _expandedArtistTriggers = {};
-  final GlobalKey<AnimatedGridState> _gridKey = GlobalKey<AnimatedGridState>();
+  GlobalKey<AnimatedGridState> _gridKey = GlobalKey<AnimatedGridState>();
 
   @override
   void initState() {
@@ -256,6 +256,7 @@ class _OnboardingArtistsScreenState extends State<OnboardingArtistsScreen> with 
           }
           _displayedArtists.clear();
           _displayedArtists.addAll(dynamicArtists);
+          _gridKey = GlobalKey<AnimatedGridState>();
         });
       }
     } catch (e) {
@@ -554,6 +555,9 @@ class _OnboardingArtistsScreenState extends State<OnboardingArtistsScreen> with 
                       : (MediaQuery.textScalerOf(context).scale(1.0) > 1.2 ? 0.72 : 0.80),
                 ),
                 itemBuilder: (context, index, animation) {
+                  if (index < 0 || index >= _displayedArtists.length) {
+                    return const SizedBox.shrink();
+                  }
                   final artist = _displayedArtists[index];
                   final name = artist['name']!;
                   final image = artist['image']!;

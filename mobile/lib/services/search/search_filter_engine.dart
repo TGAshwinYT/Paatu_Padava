@@ -27,7 +27,7 @@ class SearchFilterEngine {
 
       if (cleanLang != null) {
         final artistLang = (item['language'] ?? item['more_info']?['language'] ?? '').toString().toLowerCase().trim();
-        final isDirectNameMatch = name.toLowerCase() == qLower || name.toLowerCase().contains(qLower);
+        final isDirectNameMatch = qLower.isNotEmpty && (name.toLowerCase() == qLower || name.toLowerCase().contains(qLower));
         if (!isDirectNameMatch && artistLang.isNotEmpty && artistLang != cleanLang) {
           continue;
         }

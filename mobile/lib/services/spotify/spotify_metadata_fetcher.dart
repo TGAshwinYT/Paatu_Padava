@@ -33,7 +33,7 @@ Future<SpotifyPlaylistMetadata?> _fetchSpotifyMetadataImpl(String url) async {
 
           while (true) {
             final pageUri = Uri.parse(
-              'https://api.spotify.com/v1/playlists/$id/tracks?offset=$offset&limit=$limit&fields=items(track(name,artists(name),album(name,images),duration_ms)),total',
+              'https://api.spotify.com/v1/playlists/$id/tracks?offset=$offset&limit=$limit&fields=items(track(id,uri,name,artists(name),album(name,images),duration_ms)),total',
             );
             final pageRes = await http.get(pageUri, headers: authHeaders).timeout(const Duration(seconds: 10));
             if (pageRes.statusCode != 200) break;
@@ -48,7 +48,11 @@ Future<SpotifyPlaylistMetadata?> _fetchSpotifyMetadataImpl(String url) async {
 
               final rawTitle = track['name']?.toString() ?? '';
               final artists = track['artists'] as List<dynamic>? ?? [];
-              final artistName = artists.isNotEmpty ? artists[0]['name']?.toString() ?? '' : 'Artist';
+              final joinedArtists = artists
+                  .map((a) => a['name']?.toString().trim() ?? '')
+                  .where((n) => n.isNotEmpty)
+                  .join(', ');
+              final artistName = joinedArtists.isNotEmpty ? joinedArtists : 'Artist';
               final albumName = track['album']?['name']?.toString();
               final durationSec = SpotifyImportService.parseDurationSeconds(track['duration_ms']);
               final trkImages = track['album']?['images'] as List<dynamic>? ?? [];
@@ -109,7 +113,11 @@ Future<SpotifyPlaylistMetadata?> _fetchSpotifyMetadataImpl(String url) async {
             for (final track in items) {
               final rawTitle = track['name']?.toString() ?? '';
               final artists = track['artists'] as List<dynamic>? ?? [];
-              final artistName = artists.isNotEmpty ? artists[0]['name']?.toString() ?? '' : 'Artist';
+              final joinedArtists = artists
+                  .map((a) => a['name']?.toString().trim() ?? '')
+                  .where((n) => n.isNotEmpty)
+                  .join(', ');
+              final artistName = joinedArtists.isNotEmpty ? joinedArtists : 'Artist';
               final durationSec = SpotifyImportService.parseDurationSeconds(track['duration_ms']);
               final trackId = track['id']?.toString();
               final trackUri = track['uri']?.toString();

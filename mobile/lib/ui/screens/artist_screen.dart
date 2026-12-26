@@ -201,7 +201,7 @@ class _ArtistScreenState extends State<ArtistScreen> {
                 ),
                 flexibleSpace: FlexibleSpaceBar(
                   centerTitle: false,
-                  titlePadding: const EdgeInsets.only(left: 20, bottom: 16, right: 20),
+                  titlePadding: const EdgeInsetsDirectional.only(start: 72, bottom: 16, end: 20),
                   title: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [

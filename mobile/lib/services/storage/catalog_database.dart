@@ -533,7 +533,9 @@ class CatalogDatabase {
 
     if (_useInMemoryFallback || _db == null) {
       return _memSongs.values
-          .where((s) => s.movieTitle.toLowerCase().contains(q) || q.contains(s.movieTitle.toLowerCase()))
+          .where((s) =>
+              s.movieTitle.isNotEmpty &&
+              (s.movieTitle.toLowerCase().contains(q) || q.contains(s.movieTitle.toLowerCase())))
           .take(limit)
           .map((s) => s.toSong())
           .toList();

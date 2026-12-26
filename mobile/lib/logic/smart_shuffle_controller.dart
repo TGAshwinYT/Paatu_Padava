@@ -484,6 +484,7 @@ class SmartShuffleController {
   }
 
   void dispose() {
+    SleepTimerService.instance.isActiveNotifier.removeListener(_onSleepTimerStateChanged);
     queueHandler?.currentIndexNotifier.removeListener(_onQueueProgress);
     queueHandler?.queueNotifier.removeListener(_onQueueProgress);
     modeNotifier.dispose();

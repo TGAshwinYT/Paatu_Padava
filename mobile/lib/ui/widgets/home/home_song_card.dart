@@ -17,7 +17,7 @@ void showHomeSongContextMenu(BuildContext context, Song song) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
     ),
-    builder: (context) => SafeArea(
+    builder: (sheetContext) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -25,9 +25,10 @@ void showHomeSongContextMenu(BuildContext context, Song song) {
             leading: const Icon(Icons.radio_rounded, color: AppColors.neonViolet),
             title: const Text('Start Song Radio', style: TextStyle(color: Colors.white)),
             onTap: () {
-              Navigator.pop(context);
+              final messenger = ScaffoldMessenger.maybeOf(context);
+              Navigator.pop(sheetContext);
               audioHandler.startSongRadio(song);
-              ScaffoldMessenger.of(context).showSnackBar(
+              messenger?.showSnackBar(
                 SnackBar(content: Text('Starting radio for "$cleanTitle"...')),
               );
             },
@@ -36,9 +37,10 @@ void showHomeSongContextMenu(BuildContext context, Song song) {
             leading: const Icon(Icons.playlist_play_rounded, color: AppColors.neonViolet),
             title: const Text('Play Next', style: TextStyle(color: Colors.white)),
             onTap: () {
+              final messenger = ScaffoldMessenger.maybeOf(context);
               audioHandler.insertNext(song);
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
+              Navigator.pop(sheetContext);
+              messenger?.showSnackBar(
                 SnackBar(content: Text('Playing "$cleanTitle" next')),
               );
             },
@@ -47,9 +49,10 @@ void showHomeSongContextMenu(BuildContext context, Song song) {
             leading: const Icon(Icons.queue_music_rounded, color: Colors.white70),
             title: const Text('Add to Queue', style: TextStyle(color: Colors.white)),
             onTap: () {
+              final messenger = ScaffoldMessenger.maybeOf(context);
               audioHandler.addToQueue(song);
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
+              Navigator.pop(sheetContext);
+              messenger?.showSnackBar(
                 SnackBar(content: Text('Added "$cleanTitle" to queue')),
               );
             },
@@ -58,8 +61,10 @@ void showHomeSongContextMenu(BuildContext context, Song song) {
             leading: const Icon(Icons.playlist_add_rounded, color: AppColors.electricCyan),
             title: const Text('Add to Playlist', style: TextStyle(color: Colors.white)),
             onTap: () {
-              Navigator.pop(context);
-              AddToPlaylistDialog.show(context, song);
+              Navigator.pop(sheetContext);
+              if (context.mounted) {
+                AddToPlaylistDialog.show(context, song);
+              }
             },
           ),
           ListTile(
@@ -67,7 +72,7 @@ void showHomeSongContextMenu(BuildContext context, Song song) {
             title: const Text('Download Offline', style: TextStyle(color: Colors.white)),
             onTap: () {
               DownloadManager.downloadSong(song);
-              Navigator.pop(context);
+              Navigator.pop(sheetContext);
             },
           ),
           ListTile(

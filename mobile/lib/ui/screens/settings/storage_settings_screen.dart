@@ -23,6 +23,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
   }
 
   Future<void> _refreshStorage() async {
+    if (!mounted) return;
     setState(() => _isLoading = true);
     final breakdown = await CacheManager.getDetailedBreakdown();
     if (mounted) {
@@ -88,7 +89,7 @@ class _StorageSettingsScreenState extends State<StorageSettingsScreen> {
       ),
     );
 
-    if (confirmed == true) {
+    if (confirmed == true && mounted) {
       setState(() => _isCleaning = true);
       await DownloadManager.deleteAllDownloads();
       await _refreshStorage();

@@ -4,7 +4,6 @@ import 'package:cached_network_image/cached_network_image.dart';
 import '../../../domain/models/song.dart';
 import '../../../services/storage/search_history_manager.dart';
 import '../../theme/app_theme.dart';
-import '../spotify_import_dialog.dart';
 
 class SearchPreContent extends StatelessWidget {
   final List<String> trendingArtists;
@@ -65,48 +64,7 @@ class SearchPreContent extends StatelessWidget {
         12,
       ),
       children: [
-        // 1. Spotify Import Quick Action
-        Container(
-          margin: const EdgeInsets.only(bottom: 16),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surfaceElevated,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.surfaceBorderHighlight),
-          ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.neonViolet.withValues(alpha: 0.2),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.album_rounded, color: AppColors.neonViolet, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Paste Spotify Link to Import',
-                  style: GoogleFonts.outfit(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-                ),
-              ),
-              ElevatedButton(
-                onPressed: () => SpotifyImportDialog.show(context),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neonViolet,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  minimumSize: const Size(48, 36),
-                ),
-                child: Text('Import', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, fontSize: 12)),
-              ),
-            ],
-          ),
-        ),
-
-        // 2. Quick Vibe / Era Collections (Functional starting points)
+        // 1. Quick Vibe / Era Collections (Functional starting points)
         Text(
           'Quick Vibes & Eras',
           style: GoogleFonts.outfit(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),

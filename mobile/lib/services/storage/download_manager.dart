@@ -532,9 +532,13 @@ class DownloadManager {
         audioUrl = SaavnBitrateHelper.toBitrate(audioUrl, q);
       }
 
-      // 2. Prepare Storage Directory (N2: honor custom download path when configured)
-      final dir = await getApplicationDocumentsDirectory();
-      Directory audioDir = Directory('${dir.path}/offline_audio');
+      // 2. Prepare Storage Directory (N2: honor custom download path & desktop base dir)
+      final basePath = _documentsDirPath ??
+          (await ((Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                  ? getApplicationSupportDirectory()
+                  : getApplicationDocumentsDirectory()))
+              .path;
+      Directory audioDir = Directory('$basePath/offline_audio');
       final customPath = SettingsManager.downloadPath.trim();
       if (customPath.isNotEmpty && customPath != 'Internal Storage') {
         final candidateDir = Directory(customPath);
@@ -544,7 +548,7 @@ class DownloadManager {
           }
           audioDir = candidateDir;
         } catch (_) {
-          audioDir = Directory('${dir.path}/offline_audio');
+          audioDir = Directory('$basePath/offline_audio');
         }
       }
       if (!audioDir.existsSync()) {
@@ -586,7 +590,7 @@ class DownloadManager {
         }
       }
 
-      final coversDir = Directory('${dir.path}/offline_covers');
+      final coversDir = Directory('$basePath/offline_covers');
       if (!coversDir.existsSync()) {
         coversDir.createSync(recursive: true);
       }
@@ -801,10 +805,30 @@ class DownloadManager {
     _downloadQueue.clear();
     queueLengthNotifier.value = 0;
 
-    // Delete all files in offline_audio directory
+    // Delete recorded local files (including custom download paths) + default dirs
     try {
-      final dir = await getApplicationDocumentsDirectory();
-      final audioDir = Directory('${dir.path}/offline_audio');
+      for (final key in _box.keys) {
+        final raw = _box.get(key);
+        if (raw is Map) {
+          for (final field in const ['localFilePath', 'localCoverPath']) {
+            final p = raw[field]?.toString();
+            if (p != null && p.isNotEmpty) {
+              try {
+                final f = File(p);
+                if (f.existsSync()) f.deleteSync();
+              } catch (e) {
+                AppLogger.debug('DownloadManager', 'Error deleting $p: $e');
+              }
+            }
+          }
+        }
+      }
+      final basePath = _documentsDirPath ??
+          (await ((Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+                  ? getApplicationSupportDirectory()
+                  : getApplicationDocumentsDirectory()))
+              .path;
+      final audioDir = Directory('$basePath/offline_audio');
       if (audioDir.existsSync()) {
         final files = audioDir.listSync();
         for (final file in files) {
@@ -817,7 +841,7 @@ class DownloadManager {
           }
         }
       }
-      final coversDir = Directory('${dir.path}/offline_covers');
+      final coversDir = Directory('$basePath/offline_covers');
       if (coversDir.existsSync()) {
         final files = coversDir.listSync();
         for (final file in files) {

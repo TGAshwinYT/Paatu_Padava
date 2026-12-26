@@ -63,7 +63,17 @@ class CatalogSchema {
 
       await db.execute('''
         CREATE TRIGGER IF NOT EXISTS songs_ad AFTER DELETE ON songs BEGIN
-          DELETE FROM songs_fts WHERE rowid = old.rowid;
+          INSERT INTO songs_fts(songs_fts, rowid, title, movie_title, composer, singers, starring)
+          VALUES('delete', old.rowid, old.title, old.movie_title, old.composer, old.singers, old.starring);
+        END;
+      ''');
+
+      await db.execute('''
+        CREATE TRIGGER IF NOT EXISTS songs_au AFTER UPDATE ON songs BEGIN
+          INSERT INTO songs_fts(songs_fts, rowid, title, movie_title, composer, singers, starring)
+          VALUES('delete', old.rowid, old.title, old.movie_title, old.composer, old.singers, old.starring);
+          INSERT INTO songs_fts(rowid, title, movie_title, composer, singers, starring)
+          VALUES (new.rowid, new.title, new.movie_title, new.composer, new.singers, new.starring);
         END;
       ''');
     } catch (_) {

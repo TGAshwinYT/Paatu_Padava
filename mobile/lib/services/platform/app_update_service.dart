@@ -140,12 +140,12 @@ class AppUpdateService {
       );
 
       final response = await http.get(uri).timeout(const Duration(seconds: 6));
-      if (box != null) {
-        await box.put(_lastCheckKey, nowMs);
-      }
       if (response.statusCode != 200) {
         AppLogger.debug('AppUpdateService', 'Update check returned HTTP ${response.statusCode}');
         return null;
+      }
+      if (box != null) {
+        await box.put(_lastCheckKey, nowMs);
       }
 
       final data = jsonDecode(response.body);
@@ -168,7 +168,8 @@ class AppUpdateService {
       final updateAvailable = serverSaysUpdate || localSaysUpdate;
 
       final forceUpdate = data['force_update'] == true ||
-          (minSupported.isNotEmpty && isNewerVersion(minSupported, currentVersion));
+          (minSupported.isNotEmpty &&
+              isNewerVersion(minSupported, currentVersion, currentBuild: currentBuild));
 
       if (!manual && !forceUpdate && box != null) {
         final skipped = (box.get(_skippedTagKey) ?? '').toString().trim();

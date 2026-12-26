@@ -62,8 +62,10 @@ class LyricsErrorView extends StatelessWidget {
               style: const TextStyle(color: Colors.white60, fontSize: 13),
             ),
             const SizedBox(height: 18),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
               children: [
                 OutlinedButton.icon(
                   icon: const Icon(Icons.refresh_rounded, size: 16, color: Colors.white),
@@ -73,7 +75,6 @@ class LyricsErrorView extends StatelessWidget {
                   ),
                   onPressed: onRetry,
                 ),
-                const SizedBox(width: 12),
                 OutlinedButton.icon(
                   icon: const Icon(Icons.search_rounded, size: 16, color: Color(0xFF818CF8)),
                   label: const Text('Search Lyrics', style: TextStyle(color: Colors.white)),

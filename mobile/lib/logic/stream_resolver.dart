@@ -654,7 +654,8 @@ class DefaultStreamResolver implements StreamResolver {
 
       void launchYouTube() {
         if (ytFuture != null || completer.isCompleted) return;
-        ytFuture = _resolveViaYouTube(song, deadline: deadline).then((res) async {
+        final ytSong = song.copyWith();
+        ytFuture = _resolveViaYouTube(ytSong, deadline: deadline).then((res) async {
           ytDone = true;
           ytResult = res;
           if (res != null && res.isNotEmpty && !saavnDone) {
@@ -679,7 +680,8 @@ class DefaultStreamResolver implements StreamResolver {
         });
       }
 
-      saavnFuture = _resolveViaSaavn(song, cleanTitleOnly: cleanTitleOnly).then((res) {
+      final saavnSong = song.copyWith();
+      saavnFuture = _resolveViaSaavn(saavnSong, cleanTitleOnly: cleanTitleOnly).then((res) {
         saavnDone = true;
         saavnResult = res;
         if (res != null && res.isNotEmpty && !completer.isCompleted) {

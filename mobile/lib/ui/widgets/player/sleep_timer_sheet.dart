@@ -61,19 +61,12 @@ class _SleepTimerSheetState extends State<SleepTimerSheet> with SingleTickerProv
       if (preset.isEndOfQueue) {
         _isEndOfQueue = true;
         _isEndOfTrack = false;
-      _isEndOfQueue = false;
-        _isEndOfQueue = false;
-
-  
       } else if (preset.isEndOfTrack) {
         _isEndOfTrack = true;
         _isEndOfQueue = false;
       } else {
         _isEndOfTrack = false;
-      _isEndOfQueue = false;
         _isEndOfQueue = false;
-
-  
         _selectedDuration = Duration(minutes: preset.minutes);
       }
     });

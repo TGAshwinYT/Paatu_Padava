@@ -41,6 +41,10 @@ class PlaylistTrackReplacer {
           await PlaylistManager.savePlaylistDirectly(pl, scope: scope);
           if (scope == PlaylistScope.account) {
             await SyncManager.removeSongFromPlaylist(pl.id, oldTrackId);
+            final newIdx = pl.tracks.indexWhere((t) => t.id == replacement.id);
+            if (newIdx >= 0) {
+              await SyncManager.upsertTrackToCloud(pl.id, pl.tracks[newIdx], newIdx);
+            }
           }
           updatedCount++;
         }

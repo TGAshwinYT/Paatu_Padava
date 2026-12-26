@@ -49,7 +49,9 @@ class LanguageSettingsCard extends StatelessWidget {
                 spacing: 8,
                 runSpacing: 8,
                 children: allLanguages.map((lang) {
-                  final isSelected = currentLangs.contains(lang);
+                  final langNorm = lang.trim().toLowerCase();
+                  final isSelected = currentLangs
+                      .any((l) => l.trim().toLowerCase() == langNorm);
                   return FilterChip(
                     label: Text(lang),
                     selected: isSelected,
@@ -65,9 +67,13 @@ class LanguageSettingsCard extends StatelessWidget {
                     onSelected: (selected) {
                       final updated = List<String>.from(currentLangs);
                       if (selected) {
-                        if (!updated.contains(lang)) updated.add(lang);
+                        if (!updated.any((l) => l.trim().toLowerCase() == langNorm)) {
+                          updated.add(lang);
+                        }
                       } else {
-                        if (updated.length > 1) updated.remove(lang);
+                        if (updated.length > 1) {
+                          updated.removeWhere((l) => l.trim().toLowerCase() == langNorm);
+                        }
                       }
                       SettingsManager.setPreferredLanguages(updated);
                     },
@@ -86,7 +92,9 @@ class LanguageSettingsCard extends StatelessWidget {
                 valueListenable: SettingsManager.lyricsPreferredLanguageNotifier,
                 builder: (context, preferredLang, _) {
                   final isEnglish = preferredLang == 'english';
-                  return Row(
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
                     children: [
                       ChoiceChip(
                         label: const Text('Default / Native Script'),
@@ -102,7 +110,6 @@ class LanguageSettingsCard extends StatelessWidget {
                           if (val) SettingsManager.setLyricsPreferredLanguage('default');
                         },
                       ),
-                      const SizedBox(width: 8),
                       ChoiceChip(
                         label: const Text('Romanized English'),
                         selected: isEnglish,

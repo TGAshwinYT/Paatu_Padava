@@ -18,7 +18,14 @@ class DiagnosticsSettingsCard extends StatelessWidget {
           children: [
             Icon(Icons.terminal_rounded, color: Color(0xFF818CF8), size: 20),
             SizedBox(width: 8),
-            Text('Diagnostics & Crash Logs', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold)),
+            Expanded(
+              child: Text(
+                'Diagnostics & Crash Logs',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+            ),
           ],
         ),
         content: SizedBox(

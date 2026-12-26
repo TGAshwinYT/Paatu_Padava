@@ -122,20 +122,7 @@ class _ListeningRecapScreenState extends State<ListeningRecapScreen> with Ticker
             onLongPressEnd: (_) => _resumeProgress(),
             child: Stack(
               children: [
-                // Slide Content PageView
-                PageView(
-                  controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  children: [
-                    RecapMinutesSlide(recap: recap),
-                    RecapTopSongsSlide(recap: recap),
-                    RecapTopArtistsSlide(recap: recap),
-                    RecapPersonaSlide(recap: recap),
-                    RecapShareCardSlide(recap: recap),
-                  ],
-                ),
-
-                // Touch Target Overlay for Tap Left / Tap Right Navigation
+                // Touch Target Overlay sits behind interactive slide content
                 Positioned.fill(
                   child: Row(
                     children: [
@@ -157,6 +144,19 @@ class _ListeningRecapScreenState extends State<ListeningRecapScreen> with Ticker
                       ),
                     ],
                   ),
+                ),
+
+                // Slide Content PageView
+                PageView(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  children: [
+                    RecapMinutesSlide(recap: recap),
+                    RecapTopSongsSlide(recap: recap),
+                    RecapTopArtistsSlide(recap: recap),
+                    RecapPersonaSlide(recap: recap),
+                    RecapShareCardSlide(recap: recap),
+                  ],
                 ),
 
                 // Top Progress Indicators & Close Action

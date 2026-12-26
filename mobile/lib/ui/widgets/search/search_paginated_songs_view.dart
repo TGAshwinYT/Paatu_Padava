@@ -54,10 +54,13 @@ class _SearchPaginatedSongsViewState extends State<SearchPaginatedSongsView> {
     _scrollController.addListener(_onScroll);
   }
 
+  int _requestEpoch = 0;
+
   @override
   void didUpdateWidget(SearchPaginatedSongsView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.query != widget.query || oldWidget.initialSongs != widget.initialSongs) {
+      _requestEpoch++;
       _songs = List<Song>.from(widget.initialSongs);
       _seenIds = _songs.map((s) => s.id).toSet();
       _currentPage = 1;
@@ -68,6 +71,7 @@ class _SearchPaginatedSongsViewState extends State<SearchPaginatedSongsView> {
 
   @override
   void dispose() {
+    _requestEpoch++;
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     super.dispose();
@@ -89,6 +93,7 @@ class _SearchPaginatedSongsViewState extends State<SearchPaginatedSongsView> {
 
     setState(() => _isLoadingMore = true);
     final nextPage = _currentPage + 1;
+    final epoch = _requestEpoch;
 
     try {
       final nextBatch = await SearchService.searchSongsPaged(
@@ -97,7 +102,7 @@ class _SearchPaginatedSongsViewState extends State<SearchPaginatedSongsView> {
         limit: 20,
       );
 
-      if (!mounted) return;
+      if (!mounted || epoch != _requestEpoch) return;
 
       final newUnique = nextBatch.where((s) => s.id.isNotEmpty && _seenIds.add(s.id)).toList();
 
@@ -114,8 +119,11 @@ class _SearchPaginatedSongsViewState extends State<SearchPaginatedSongsView> {
         });
       }
     } catch (_) {
-      if (mounted) {
-        setState(() => _isLoadingMore = false);
+      if (mounted && epoch == _requestEpoch) {
+        setState(() {
+          _hasReachedEnd = true;
+          _isLoadingMore = false;
+        });
       }
     }
   }

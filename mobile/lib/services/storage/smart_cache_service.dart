@@ -355,8 +355,13 @@ class SmartCacheService {
           if (file != null && await file.exists()) {
             await file.delete();
           }
+          if (file != null) {
+            final sidecar = File('${file.path}.size');
+            if (await sidecar.exists()) await sidecar.delete();
+          }
           _cachedAudioMap.remove(songId);
           _cacheSizeBytes.remove(songId);
+          _expectedSizeBytes.remove(songId);
           _cacheLastAccessed.remove(songId);
           _totalCacheBytes -= size;
           evicted++;

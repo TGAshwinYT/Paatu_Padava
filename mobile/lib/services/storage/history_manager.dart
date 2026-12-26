@@ -344,7 +344,10 @@ class HistoryManager {
         debugPrint('[HistoryManager] Cloud history write failed, queuing for retry: $e');
         try {
           final key = '${song.id}_${DateTime.now().millisecondsSinceEpoch}';
-          await _pendingBox?.put(key, song.toMap());
+          await _pendingBox?.put(key, {
+            'user_id': userId,
+            'song': song.toMap(),
+          });
         } catch (err) {
           AppLogger.log('HistoryManager', 'Pending box write failed: $err');
         }
@@ -380,8 +383,13 @@ class HistoryManager {
         for (final k in pendingKeys) {
           final data = _pendingBox!.get(k);
           if (data is Map) {
+            final ownerId = data['user_id']?.toString();
+            if (ownerId != null && ownerId.isNotEmpty && ownerId != supaUser.id) {
+              continue;
+            }
+            final songMap = (data['song'] is Map) ? data['song'] as Map : data;
             try {
-              final song = Song.fromMap(data);
+              final song = Song.fromMap(songMap);
               await SupabaseService.recordUserHistory(supaUser.id, song);
               await _pendingBox!.delete(k);
             } catch (err) {

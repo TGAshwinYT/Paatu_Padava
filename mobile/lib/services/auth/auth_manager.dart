@@ -172,18 +172,7 @@ class AuthManager {
           authNoticeNotifier.value = 'Session expired. Please sign in again.';
           tokenNotifier.value = null;
           await SecureStorageService.delete(_secureTokenKey);
-          for (final boxName in const ['history_box', 'history_sessions_box']) {
-            try {
-              if (Hive.isBoxOpen(boxName)) {
-                await Hive.box(boxName).clear();
-              }
-            } catch (e) {
-              AppLogger.debug('AuthManager', 'Expired session clear ($boxName) notice: $e');
-            }
-          }
-          HistoryManager.historyEntriesNotifier.value = const [];
-          HistoryManager.historyNotifier.value = const [];
-          HistoryManager.historySessionsNotifier.value = const [];
+          await _clearSessionData(includePending: false);
           await loginAsGuest();
         } else {
           authNotifier.value = parsed;
@@ -339,42 +328,44 @@ class AuthManager {
     if (prevUserId != null && prevUserId.isNotEmpty && prevUserId != 'guest') {
       try {
         await SyncManager.syncAll().timeout(const Duration(seconds: 4));
-        syncSucceeded = true;
+        syncSucceeded = SyncManager.syncStatusNotifier.value == SyncStatus.synced;
       } catch (e) {
         AppLogger.debug('AuthManager', 'Pre-logout sync flush notice: $e');
       }
     }
     await loginAsGuest();
     if (prevUserId != null && prevUserId.isNotEmpty && prevUserId != 'guest') {
-      // Only clear pending offline queues after a successful sync flush (M4)
-      final boxesToClear = syncSucceeded
-          ? const [
-              'favorite_songs',
-              'history_box',
-              'pending_history_box',
-              'history_sessions_box',
-            ]
-          : const [
-              'history_box',
-              'history_sessions_box',
-            ];
-      for (final boxName in boxesToClear) {
-        try {
-          if (Hive.isBoxOpen(boxName)) {
-            await Hive.box(boxName).clear();
-          }
-        } catch (e) {
-          AppLogger.debug('AuthManager', 'Logout box clear ($boxName) notice: $e');
-        }
-      }
-      if (syncSucceeded) {
-        FavoritesManager.favoritesNotifier.value = const [];
-      }
-      HistoryManager.historyEntriesNotifier.value = const [];
-      HistoryManager.historyNotifier.value = const [];
-      HistoryManager.historySessionsNotifier.value = const [];
+      await _clearSessionData(includePending: syncSucceeded);
     }
     await SupabaseService.signOut();
+  }
+
+  static Future<void> _clearSessionData({required bool includePending}) async {
+    final boxesToClear = includePending
+        ? const [
+            'favorite_songs',
+            'history_box',
+            'pending_history_box',
+            'history_sessions_box',
+          ]
+        : const [
+            'favorite_songs',
+            'history_box',
+            'history_sessions_box',
+          ];
+    for (final boxName in boxesToClear) {
+      try {
+        if (Hive.isBoxOpen(boxName)) {
+          await Hive.box(boxName).clear();
+        }
+      } catch (e) {
+        AppLogger.debug('AuthManager', 'Session clear ($boxName) notice: $e');
+      }
+    }
+    FavoritesManager.favoritesNotifier.value = const [];
+    HistoryManager.historyEntriesNotifier.value = const [];
+    HistoryManager.historyNotifier.value = const [];
+    HistoryManager.historySessionsNotifier.value = const [];
   }
 
   /// Revokes all active sessions across devices on both FastAPI backend and Supabase.
@@ -397,6 +388,7 @@ class AuthManager {
       }
     }
     await loginAsGuest();
+    await _clearSessionData(includePending: false);
     try {
       await SupabaseService.signOut(global: true);
     } catch (e, st) {

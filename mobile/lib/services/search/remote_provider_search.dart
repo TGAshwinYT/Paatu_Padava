@@ -356,7 +356,9 @@ class RemoteProviderSearch {
       entities: offlineEntities,
     );
 
-    typeaheadBundleCache.put(cacheKey, bundle);
+    if (ytCompletions.isNotEmpty || saavnData.isNotEmpty || songs.isNotEmpty || albums.isNotEmpty) {
+      typeaheadBundleCache.put(cacheKey, bundle);
+    }
     return bundle;
   }
 
@@ -426,7 +428,7 @@ class RemoteProviderSearch {
 
         final matchedAlb = extractedAlbums.firstWhere(
           (a) => QueryNormalizer.isAlbumOrMovieEntityMatch((a['title'] ?? a['name'] ?? '').toString(), clean),
-          orElse: () => typeaheadBundleCache.get(clean)?.albums.firstWhere(
+          orElse: () => typeaheadBundleCache.get(clean.toLowerCase())?.albums.firstWhere(
                 (a) => QueryNormalizer.isAlbumOrMovieEntityMatch((a['title'] ?? a['name'] ?? '').toString(), clean),
                 orElse: () => <String, dynamic>{},
               ) ?? <String, dynamic>{},

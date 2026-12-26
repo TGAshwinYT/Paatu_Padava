@@ -24,7 +24,7 @@ class LyricsWordTagParser {
       final m = matches[i];
       final min = int.tryParse(m.group(1)!) ?? 0;
       final sec = double.tryParse(m.group(2)!) ?? 0.0;
-      final ms = math.max(0, ((min * 60 + sec) * 1000).toInt() + headerOffsetMs);
+      final ms = math.max(0, ((min * 60 + sec) * 1000).toInt() - headerOffsetMs);
       final segEnd = (i + 1 < matches.length) ? matches[i + 1].start : bodyWithoutLineTags.length;
       final rawSeg = bodyWithoutLineTags.substring(m.end, segEnd);
       final cleanSeg = Song.sanitize(rawSeg).trim();

@@ -187,7 +187,7 @@ class PlayerEqualizerSheet {
                                             overlayColor: const Color(0xFF06B6D4).withValues(alpha: 0.2),
                                           ),
                                           child: Slider(
-                                            value: gain,
+                                            value: gain.clamp(-10.0, 10.0),
                                             min: -10.0,
                                             max: 10.0,
                                             onChanged: (val) {
@@ -249,7 +249,7 @@ class PlayerEqualizerSheet {
                                           thumbColor: Colors.white,
                                         ),
                                         child: Slider(
-                                          value: bass,
+                                          value: bass.clamp(0.0, 1.0),
                                           min: 0.0,
                                           max: 1.0,
                                           onChanged: (v) => EqualizerService.setBassBoost(v),
@@ -294,7 +294,7 @@ class PlayerEqualizerSheet {
                                           thumbColor: Colors.white,
                                         ),
                                         child: Slider(
-                                          value: virt,
+                                          value: virt.clamp(0.0, 1.0),
                                           min: 0.0,
                                           max: 1.0,
                                           onChanged: (v) => EqualizerService.setVirtualizer(v),

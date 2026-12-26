@@ -33,6 +33,7 @@ extension QueueSkipExt on AudioQueueHandler {
             final standbySource = _crossfadeEngine.standbyPlaylistSource;
             _volumeWatchdogTimer?.cancel();
             _fadeToken++;
+            final outgoingListenedSec = player.position.inSeconds;
             final crossfadeSec = SettingsManager.crossfadeSeconds;
             final bool switched;
             if (crossfadeSec > 0 && player.playing) {
@@ -51,8 +52,8 @@ extension QueueSkipExt on AudioQueueHandler {
                   allowDuringTransition: true,
                 ),
                 onSwapRollback: () {
-                  if (!_isDisposed && currentSong != null) {
-                    _startVolumeWatchdog(currentSong!);
+                  if (!_isDisposed && _currentTrack != null) {
+                    unawaited(_playTrackEntity(_currentTrack!));
                   }
                 },
                 onCrossfadeCompleted: () {
@@ -83,9 +84,9 @@ extension QueueSkipExt on AudioQueueHandler {
             if (switched) {
               NextTrackStrategyFactory.recordSkip(
                 outgoing,
-                listenedSeconds: player.position.inSeconds,
+                listenedSeconds: outgoingListenedSec,
               );
-              if (player.position.inSeconds >= 30) {
+              if (outgoingListenedSec >= 30) {
                 _lastCompletedSeedSong = outgoing;
               }
               return;

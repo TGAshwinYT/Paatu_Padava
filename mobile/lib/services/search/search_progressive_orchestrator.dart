@@ -71,10 +71,14 @@ class SearchProgressiveOrchestrator {
     final String? autoCorrectedTo = autoCorrection?.corrected;
     final QueryIntent rankIntent = autoCorrection != null
         ? QueryNormalizer.understandQuery(autoCorrection.corrected.toLowerCase())
+            .copyWith(explicitLanguage: intent.explicitLanguage)
         : intent;
 
     // SWR: Yield fast LRU cache immediately (skipped when user explicitly requested exact query)
-    final cached = forceExactQuery ? null : (SearchCache.get(rawQuery, language: effectiveLang) ?? SearchCache.get(rawQuery));
+    final cached = forceExactQuery
+        ? null
+        : (SearchCache.get(rawQuery, language: effectiveLang) ??
+            (effectiveLang == null ? SearchCache.get(rawQuery) : null));
     if (cached != null) {
       yield SearchResults(
         songs: cached.songs,
@@ -89,6 +93,7 @@ class SearchProgressiveOrchestrator {
         autoCorrectedFrom: cached.autoCorrectedFrom,
         autoCorrectedTo: cached.autoCorrectedTo,
         error: cached.error,
+        isOfflineResult: cached.isOfflineResult,
         isFinal: false,
         isCached: true,
       );
@@ -797,7 +802,6 @@ class SearchProgressiveOrchestrator {
             isOfflineResult: true,
             isFinal: true,
           );
-          SearchCache.put(rawQuery, offlineBundle, language: effectiveLang);
           yield offlineBundle;
           return;
         }

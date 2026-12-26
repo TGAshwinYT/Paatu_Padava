@@ -89,11 +89,22 @@ bool _isValidRefreshImpl(_ProxiedStreamEntry entry, String candidateUrl) {
   }
   final startStr = match.group(1) ?? '';
   final endStr = match.group(2) ?? '';
-  final start = startStr.isEmpty ? 0 : (int.tryParse(startStr) ?? 0);
+  final safeMax = totalLength - 1;
+  if (startStr.isEmpty && endStr.isEmpty) {
+    return (0, safeMax, false);
+  }
+  if (startStr.isEmpty) {
+    final suffix = int.tryParse(endStr) ?? 0;
+    if (suffix <= 0) return (0, safeMax, false);
+    final start = (totalLength - suffix).clamp(0, safeMax);
+    return (start, safeMax, true);
+  }
+  final rawStart = int.tryParse(startStr) ?? 0;
+  final start = rawStart.clamp(0, safeMax);
   final end = endStr.isEmpty
-      ? totalLength - 1
-      : (int.tryParse(endStr) ?? (totalLength - 1)).clamp(start, totalLength - 1);
-  return (start.clamp(0, totalLength - 1), end, true);
+      ? safeMax
+      : (int.tryParse(endStr) ?? safeMax).clamp(start, safeMax);
+  return (start, end, true);
 }
 
 void _writeProxyResponseHeadersImpl(

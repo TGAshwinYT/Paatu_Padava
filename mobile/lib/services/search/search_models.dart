@@ -73,7 +73,7 @@ class QueryIntent {
       cleanQuery: cleanQuery ?? this.cleanQuery,
       coreSubject: coreSubject ?? this.coreSubject,
       detectedScript: detectedScript ?? this.detectedScript,
-      explicitLanguage: explicitLanguage,
+      explicitLanguage: explicitLanguage ?? this.explicitLanguage,
       transliteratedQuery: transliteratedQuery ?? this.transliteratedQuery,
       isRemixIntent: isRemixIntent ?? this.isRemixIntent,
       didYouMeanSuggestion: didYouMeanSuggestion ?? this.didYouMeanSuggestion,

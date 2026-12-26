@@ -85,7 +85,12 @@ extension QueueNavigationExt on AudioQueueHandler {
       }
     }
 
-    final userIdx = _userQueue.indexWhere((t) => t.id == targetEntity.id);
+    final exactUserIdx = _userQueue.indexWhere((t) => identical(t, targetEntity));
+    final userIdx = exactUserIdx != -1
+        ? exactUserIdx
+        : (targetEntity.isUserEnqueued
+            ? _userQueue.indexWhere((t) => t.id == targetEntity.id)
+            : -1);
     if (userIdx != -1) {
       for (int i = 0; i < userIdx; i++) {
         _playbackHistory.add(_userQueue.removeAt(0));

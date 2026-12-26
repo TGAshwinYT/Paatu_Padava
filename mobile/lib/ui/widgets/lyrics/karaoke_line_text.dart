@@ -193,6 +193,7 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
       child: LayoutBuilder(
         builder: (context, constraints) {
           final effectiveWidth = constraints.maxWidth > 0 ? constraints.maxWidth : 300.0;
+          final textScaler = MediaQuery.textScalerOf(context);
           return CustomPaint(
             size: Size(effectiveWidth, widget.fontSize * 1.5),
             painter: _KaraokeSweepPainter(
@@ -201,6 +202,7 @@ class _KaraokeLineTextState extends State<KaraokeLineText> with SingleTickerProv
               activeStyle: activeTextStyle,
               progress: _smoothProgress,
               maxWidth: effectiveWidth,
+              textScaler: textScaler,
             ),
             child: Text(
               displayText,
@@ -220,6 +222,7 @@ class _KaraokeSweepPainter extends CustomPainter {
   final TextStyle activeStyle;
   final double progress;
   final double maxWidth;
+  final TextScaler textScaler;
 
   TextPainter? _cachedBasePainter;
   TextPainter? _cachedActivePainter;
@@ -231,6 +234,7 @@ class _KaraokeSweepPainter extends CustomPainter {
     required this.activeStyle,
     required this.progress,
     required this.maxWidth,
+    required this.textScaler,
   });
 
   void _layoutPainters(double width) {
@@ -238,12 +242,14 @@ class _KaraokeSweepPainter extends CustomPainter {
       _cachedBasePainter = TextPainter(
         text: TextSpan(text: text, style: baseStyle),
         textDirection: TextDirection.ltr,
+        textScaler: textScaler,
         maxLines: 4,
       )..layout(maxWidth: width);
 
       _cachedActivePainter = TextPainter(
         text: TextSpan(text: text, style: activeStyle),
         textDirection: TextDirection.ltr,
+        textScaler: textScaler,
         maxLines: 4,
       )..layout(maxWidth: width);
 
@@ -260,23 +266,37 @@ class _KaraokeSweepPainter extends CustomPainter {
     final active = _cachedActivePainter;
     if (base == null || active == null) return;
 
-    // 1. Draw full unvoiced base text
     base.paint(canvas, Offset.zero);
-
     if (progress <= 0.0) return;
 
-    // 2. Draw active singing highlight with a single clipped canvas pass
-    final highlightWidth = base.width * progress;
+    final metrics = base.computeLineMetrics();
+    if (metrics.length <= 1) {
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(0, 0, base.width * progress, base.height));
+      active.paint(canvas, Offset.zero);
+      canvas.restore();
+      return;
+    }
 
-    canvas.save();
-    canvas.clipRect(Rect.fromLTWH(0, 0, highlightWidth, base.height));
-    active.paint(canvas, Offset.zero);
-    canvas.restore();
+    final totalW = metrics.fold<double>(0.0, (sum, m) => sum + m.width);
+    var remaining = totalW * progress;
+    double top = 0.0;
+    for (final m in metrics) {
+      if (remaining <= 0.0) break;
+      final fillW = remaining >= m.width ? m.width : remaining;
+      canvas.save();
+      canvas.clipRect(Rect.fromLTWH(m.left, top, fillW, m.height));
+      active.paint(canvas, Offset.zero);
+      canvas.restore();
+      top += m.height;
+      remaining -= m.width;
+    }
   }
 
   @override
   bool shouldRepaint(covariant _KaraokeSweepPainter oldDelegate) {
     if (oldDelegate.text != text ||
+        oldDelegate.textScaler != textScaler ||
         oldDelegate.baseStyle != baseStyle ||
         oldDelegate.activeStyle != activeStyle ||
         oldDelegate.maxWidth != maxWidth) {

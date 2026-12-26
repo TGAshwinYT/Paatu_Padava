@@ -122,7 +122,8 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
     final hasNext = _userQueue.isNotEmpty ||
         (_isShuffleEnabled
             ? (_contextIndex + 1 < _contextShuffleIndices.length)
-            : (_contextIndex + 1 < _contextQueue.length));
+            : (_contextIndex + 1 < _contextQueue.length)) ||
+        (_effectiveLoopMode == LoopMode.all && _contextQueue.isNotEmpty);
     if (crossfadeSec > 0 &&
         SettingsManager.isDualPlayerCrossfadeEnabled &&
         player.playing &&
@@ -138,11 +139,7 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
           !_crossfadeEngine.isStandbyReady &&
           !_hasAttemptedStandbyPreload) {
         _hasAttemptedStandbyPreload = true;
-        unawaited(preloadUpcomingTracks().then((_) {
-          if (!_crossfadeEngine.isStandbyReady && !_isDisposed) {
-            _hasAttemptedStandbyPreload = false;
-          }
-        }).catchError((Object e) {
+        unawaited(preloadUpcomingTracks().catchError((Object e) {
           AppLogger.debug('AudioQueueHandler', 'Standby preload notice: $e');
         }));
       }
@@ -170,8 +167,8 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
                 standbyPlaylistSource: standbySource,
               ),
               onSwapRollback: () {
-                if (!_isDisposed && currentSong != null) {
-                  _startVolumeWatchdog(currentSong!);
+                if (!_isDisposed && _currentTrack != null) {
+                  unawaited(_playTrackEntity(_currentTrack!));
                 }
               },
               onCrossfadeCompleted: () {
@@ -252,6 +249,21 @@ extension AudioVolumeAndIdleExt on AudioQueueHandler {
           final next = _isShuffleEnabled
               ? _contextQueue[_contextShuffleIndices[_contextIndex]]
               : _contextQueue[_contextIndex];
+          if (_currentTrack != null) {
+            final prev = _currentTrack!;
+            NextTrackStrategyFactory.recordTransition(prev.toSong(), next.toSong(), isPositive: true);
+            _playbackHistory.add(prev);
+            if (!_actuallyPlayedInSession.any((t) => t.id == prev.id)) {
+              _actuallyPlayedInSession.add(prev);
+            }
+          }
+          _currentTrack = next;
+          _currentTrackIsFromUserQueue = false;
+        } else if (_effectiveLoopMode == LoopMode.all && _contextQueue.isNotEmpty) {
+          _contextIndex = 0;
+          final next = _isShuffleEnabled
+              ? _contextQueue[_contextShuffleIndices[0]]
+              : _contextQueue[0];
           if (_currentTrack != null) {
             final prev = _currentTrack!;
             NextTrackStrategyFactory.recordTransition(prev.toSong(), next.toSong(), isPositive: true);

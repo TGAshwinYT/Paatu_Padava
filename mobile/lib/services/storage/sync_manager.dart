@@ -10,6 +10,7 @@ import 'favorites_manager.dart';
 import 'history_manager.dart';
 import 'playlist_manager.dart';
 import 'collaborative_playlist_service.dart';
+import 'settings_manager.dart';
 import '../auth/supabase_service.dart';
 import '../platform/error_handler.dart';
 import '../platform/app_logger.dart';
@@ -228,7 +229,12 @@ class SyncManager {
       userId: supaUser.id,
       onNeedsCloudPush: toPushToCloud.add,
       onTrackMissingOnCloud: (playlistId, track) {
-        unawaited(addSongToPlaylist(playlistId, track));
+        final idx = localPlaylists
+            .where((p) => p.id == playlistId)
+            .expand((p) => p.tracks)
+            .toList()
+            .indexWhere((t) => t.id == track.id);
+        unawaited(upsertTrackToCloud(playlistId, track, idx >= 0 ? idx : 0));
       },
     );
     for (final pl in toPushToCloud) {
@@ -238,8 +244,7 @@ class SyncManager {
     await PlaylistManager.replaceAccountPlaylists(reconciled);
   }
 
-  /// Reconciles remote Supabase playlists with local Hive playlists without dropping
-  /// unsynced local playlists (including legacy/offline playlists with null ownerId).
+  /// Reconciles remote and local playlists without dropping unsynced local ones.
   @visibleForTesting
   static List<UserPlaylist> reconcileLocalAndRemotePlaylists({
     required Map<String, UserPlaylist> remoteMap,
@@ -419,63 +424,58 @@ class SyncManager {
 
     if (pl.isCollaborative) await CollaborativePlaylistService.flushPendingTrackAdds();
     if (supaUser != null && client != null) {
-      try {
-        // Try inserting with added_by column
-        await client.from('playlist_tracks').upsert({
-          'id': _uuid.v4(),
-          'playlist_id': playlistId,
-          'track_id': song.id,
-          'title': TrackEntity.sanitize(song.title),
-          'artist': TrackEntity.sanitize(song.artist),
-          'artwork_url': song.coverUrl,
-          'stream_url': song.streamUrl,
-          'source_type': song.source,
-          'position': newPosition,
-          'added_by': addedByName,
-        }, onConflict: 'playlist_id, track_id');
-
-        if (pl.tracks.length == 1) {
+      await upsertTrackToCloud(playlistId, trackToAdd, newPosition);
+      if (pl.tracks.length == 1) {
+        try {
           await client
               .from('playlists')
               .update({'cover_url': song.coverUrl})
               .eq('id', playlistId)
               .eq('user_id', supaUser.id);
-        }
-      } catch (e) {
-        // Fallback for database schema without added_by column
-        try {
-          await client.from('playlist_tracks').upsert({
-            'id': _uuid.v4(),
-            'playlist_id': playlistId,
-            'track_id': song.id,
-            'title': TrackEntity.sanitize(song.title),
-            'artist': TrackEntity.sanitize(song.artist),
-            'artwork_url': song.coverUrl,
-            'stream_url': song.streamUrl,
-            'source_type': song.source,
-            'position': newPosition,
-          }, onConflict: 'playlist_id, track_id');
-        } catch (err) {
-          await CollaborativePlaylistService.queuePendingTrackAdd(playlistId, trackToAdd, newPosition);
-          debugPrint('[SyncManager] Remote track insert notice: $err');
-        }
+        } catch (_) {}
       }
     }
     return true;
+  }
+
+  static Future<void> upsertTrackToCloud(String playlistId, Song song, int position) async {
+    final client = SupabaseService.client;
+    if (SupabaseService.currentUser == null || client == null) return;
+    final row = {
+      'id': _uuid.v4(),
+      'playlist_id': playlistId,
+      'track_id': song.id,
+      'title': TrackEntity.sanitize(song.title),
+      'artist': TrackEntity.sanitize(song.artist),
+      'artwork_url': song.coverUrl,
+      'stream_url': song.streamUrl,
+      'source_type': song.source,
+      'position': position,
+    };
+    try {
+      await client.from('playlist_tracks').upsert({...row, 'added_by': song.addedBy ?? 'Collaborator'}, onConflict: 'playlist_id, track_id');
+    } catch (_) {
+      try {
+        await client.from('playlist_tracks').upsert(row, onConflict: 'playlist_id, track_id');
+      } catch (err) {
+        await CollaborativePlaylistService.queuePendingTrackAdd(playlistId, song, position);
+        debugPrint('[SyncManager] Remote track insert notice: $err');
+      }
+    }
   }
 
   static String _scopedKey(String base, String? userId) =>
       (userId != null && userId.isNotEmpty) ? '${base}_$userId' : base;
 
   static List<String> _getPendingList(String base, [String? userId]) {
-    if (!Hive.isBoxOpen('settings')) return const [];
-    final raw = Hive.box('settings').get(_scopedKey(base, userId ?? SupabaseService.currentUser?.id));
+    if (!Hive.isBoxOpen(SettingsManager.boxName)) return const [];
+    final raw = Hive.box(SettingsManager.boxName).get(_scopedKey(base, userId ?? SupabaseService.currentUser?.id));
     return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
   }
 
   static Future<void> _setPendingList(String base, List<String> items, [String? userId]) async {
-    if (!Hive.isBoxOpen('settings')) return;
-    await Hive.box('settings').put(_scopedKey(base, userId ?? SupabaseService.currentUser?.id), items);
+    if (!Hive.isBoxOpen(SettingsManager.boxName)) return;
+    await Hive.box(SettingsManager.boxName).put(_scopedKey(base, userId ?? SupabaseService.currentUser?.id), items);
   }
 
   static List<String> _getPendingTrackDeletes([String? u]) => _getPendingList('pending_deleted_playlist_tracks', u);

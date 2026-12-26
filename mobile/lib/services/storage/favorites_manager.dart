@@ -6,6 +6,7 @@ import '../../domain/models/track_entity.dart';
 import '../../domain/models/song.dart';
 import '../auth/supabase_service.dart';
 import '../platform/app_logger.dart';
+import 'settings_manager.dart';
 
 /// Unified Favorites Manager for Paatu Paadava.
 /// Supports zero-latency local Hive operations with bi-directional Supabase cloud sync (`liked_songs`).
@@ -103,16 +104,16 @@ class FavoritesManager {
   }
 
   static List<String> _getPendingDeletes([String? userId]) {
-    if (!Hive.isBoxOpen('settings')) return const [];
+    if (!Hive.isBoxOpen(SettingsManager.boxName)) return const [];
     final key = _pendingDeleteKeyFor(userId ?? SupabaseService.currentUser?.id);
-    final raw = Hive.box('settings').get(key);
+    final raw = Hive.box(SettingsManager.boxName).get(key);
     return (raw is List) ? raw.map((e) => e.toString()).toList() : const [];
   }
 
   static Future<void> _setPendingDeletes(List<String> ids, [String? userId]) async {
-    if (!Hive.isBoxOpen('settings')) return;
+    if (!Hive.isBoxOpen(SettingsManager.boxName)) return;
     final key = _pendingDeleteKeyFor(userId ?? SupabaseService.currentUser?.id);
-    await Hive.box('settings').put(key, ids);
+    await Hive.box(SettingsManager.boxName).put(key, ids);
   }
 
   /// Asynchronously delete a favorite from Supabase (with user-scoped persistent tombstone retry)

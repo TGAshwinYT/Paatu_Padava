@@ -49,6 +49,7 @@ class BlockedContentModal {
                             activeColor: const Color(0xFFA855F7),
                             onChanged: (val) async {
                               await BlacklistManager.setEnabled(val);
+                              if (!ctx.mounted) return;
                               setModalState(() {});
                             },
                           ),
@@ -96,6 +97,7 @@ class BlockedContentModal {
                                       trailing: TextButton(
                                         onPressed: () async {
                                           await BlacklistManager.unblacklistArtist(artist);
+                                          if (!ctx.mounted) return;
                                           setModalState(() {});
                                         },
                                         child: const Text('Unblock', style: TextStyle(color: Color(0xFF818CF8), fontSize: 12)),
@@ -125,6 +127,7 @@ class BlockedContentModal {
                                       trailing: TextButton(
                                         onPressed: () async {
                                           await BlacklistManager.unblacklistSong(s.id);
+                                          if (!ctx.mounted) return;
                                           setModalState(() {});
                                         },
                                         child: const Text('Unblock', style: TextStyle(color: Color(0xFF818CF8), fontSize: 12)),

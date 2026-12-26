@@ -40,6 +40,7 @@ class _MoodPlaylistSheetState extends State<MoodPlaylistSheet> {
     _controller = TextEditingController(text: widget.initialPrompt ?? '');
     if (widget.initialPrompt != null && widget.initialPrompt!.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
         _handleGenerate(widget.initialPrompt!);
       });
     }

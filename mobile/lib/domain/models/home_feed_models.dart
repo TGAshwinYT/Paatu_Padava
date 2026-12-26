@@ -38,7 +38,7 @@ class HeroShowcase {
             .toList() ??
         [const Color(0xFF7C3AED), const Color(0xFF06B6D4)],
     tracks: (map['tracks'] as List<dynamic>?)
-            ?.map((t) => Song.fromMap(t as Map<String, dynamic>))
+            ?.map((t) => Song.fromMap(t as Map<dynamic, dynamic>))
             .toList() ??
         [],
   );
@@ -67,7 +67,7 @@ class RankedChartSong {
 
   factory RankedChartSong.fromMap(Map<String, dynamic> map) => RankedChartSong(
     rank: (map['rank'] as num?)?.toInt() ?? 1,
-    song: Song.fromMap(map['song'] as Map<String, dynamic>),
+    song: Song.fromMap(map['song'] as Map<dynamic, dynamic>),
     rankChange: (map['rankChange'] as num?)?.toInt() ?? 0,
     isNew: map['isNew'] as bool? ?? false,
   );
@@ -110,7 +110,7 @@ class FeelingMix {
             .toList() ??
         [const Color(0xFF7C3AED), const Color(0xFF9333EA)],
     songs: (map['songs'] as List<dynamic>?)
-            ?.map((s) => Song.fromMap(s as Map<String, dynamic>))
+            ?.map((s) => Song.fromMap(s as Map<dynamic, dynamic>))
             .toList() ??
         [],
   );
@@ -156,7 +156,7 @@ class HomeQuickTile {
             .toList() ??
         [const Color(0xFF6366F1), const Color(0xFF8B5CF6)],
     tracks: (map['tracks'] as List<dynamic>?)
-            ?.map((t) => Song.fromMap(t as Map<String, dynamic>))
+            ?.map((t) => Song.fromMap(t as Map<dynamic, dynamic>))
             .toList() ??
         [],
     type: map['type']?.toString() ?? 'mix',
@@ -197,7 +197,7 @@ class DailyMix {
     coverUrl: map['coverUrl']?.toString() ?? '',
     accentColor: Color((map['accentColor'] as num?)?.toInt() ?? 0xFF10B981),
     tracks: (map['tracks'] as List<dynamic>?)
-            ?.map((t) => Song.fromMap(t as Map<String, dynamic>))
+            ?.map((t) => Song.fromMap(t as Map<dynamic, dynamic>))
             .toList() ??
         [],
   );
@@ -240,7 +240,7 @@ class DecadeMix {
             .toList() ??
         [const Color(0xFFF59E0B), const Color(0xFFD97706)],
     tracks: (map['tracks'] as List<dynamic>?)
-            ?.map((t) => Song.fromMap(t as Map<String, dynamic>))
+            ?.map((t) => Song.fromMap(t as Map<dynamic, dynamic>))
             .toList() ??
         [],
   );

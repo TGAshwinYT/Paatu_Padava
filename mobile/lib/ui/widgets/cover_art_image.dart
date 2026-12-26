@@ -137,13 +137,20 @@ class _CoverArtImageState extends State<CoverArtImage> {
          _resolvedUrl!.contains('dzcdn.net'));
 
     if (widget.autoResolve && !isAlreadyHighRes) {
+      final token = _resolveToken;
       CoverArtResolver.resolveCover(effectiveSong).then((url) {
-        if (mounted && url.isNotEmpty && url != _resolvedUrl && !CoverArtResolver.isPlaylistCover(url)) {
+        if (mounted &&
+            token == _resolveToken &&
+            url.isNotEmpty &&
+            url != _resolvedUrl &&
+            !CoverArtResolver.isPlaylistCover(url)) {
           setState(() {
             _resolvedUrl = url;
           });
         }
-      }).catchError((_) {});
+      }).catchError((Object e) {
+        AppLogger.debug('CoverArtImage', 'Cover resolve notice: $e');
+      });
     }
   }
 

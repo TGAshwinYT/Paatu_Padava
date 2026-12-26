@@ -185,11 +185,19 @@ extension QueueMutationExt on AudioQueueHandler {
     AppLogger.log('AudioQueueHandler', 'removeAt index $index: "${target.title}" (isCurrent=$isRemovingCurrent)');
 
     if (target.isUserEnqueued) {
-      final userOffset = index - (currentIndex + 1);
-      if (userOffset >= 0 && userOffset < _userQueue.length) {
-        _userQueue.removeAt(userOffset);
-      } else {
-        _userQueue.removeWhere((t) => t.id == target.id);
+      if (!isRemovingCurrent) {
+        final userOffset = index - (currentIndex + 1);
+        if (userOffset >= 0 && userOffset < _userQueue.length) {
+          _userQueue.removeAt(userOffset);
+        } else {
+          final exact = _userQueue.indexWhere((t) => identical(t, target));
+          if (exact != -1) {
+            _userQueue.removeAt(exact);
+          } else {
+            final byId = _userQueue.indexWhere((t) => t.id == target.id);
+            if (byId != -1) _userQueue.removeAt(byId);
+          }
+        }
       }
     } else if (!isRemovingCurrent) {
       var ctxIdx = _contextQueue.indexWhere((t) => identical(t, target));
@@ -239,8 +247,9 @@ extension QueueMutationExt on AudioQueueHandler {
         _currentTrackIsFromUserQueue = true;
         await _playTrackEntity(next);
       } else if (_contextQueue.isNotEmpty) {
-        if (_contextIndex >= _contextQueue.length) {
-          _contextIndex = _contextQueue.length - 1;
+        final maxLen = _isShuffleEnabled ? _contextShuffleIndices.length : _contextQueue.length;
+        if (maxLen > 0) {
+          _contextIndex = _contextIndex.clamp(0, maxLen - 1);
         }
         final next = _isShuffleEnabled
             ? _contextQueue[_contextShuffleIndices[_contextIndex]]

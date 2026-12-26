@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../domain/models/track_entity.dart';
 import '../../domain/models/song.dart';
 import 'playlist_manager.dart';
+import 'settings_manager.dart';
 import '../auth/supabase_service.dart';
 import '../platform/app_logger.dart';
 
@@ -30,8 +31,8 @@ class CollaborativePlaylistService {
 
   /// Queues a failed collaborative track addition in Hive so it replays before the next refresh.
   static Future<void> queuePendingTrackAdd(String playlistId, Song song, int position) async {
-    if (!Hive.isBoxOpen('settings')) return;
-    final box = Hive.box('settings');
+    if (!Hive.isBoxOpen(SettingsManager.boxName)) return;
+    final box = Hive.box(SettingsManager.boxName);
     final raw = box.get(_pendingAddsKey);
     final list = (raw is List) ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
     list.removeWhere((m) => m['playlist_id'] == playlistId && m['track_id'] == song.id);
@@ -51,8 +52,8 @@ class CollaborativePlaylistService {
 
   /// Cancels any queued collaborative track add when the track is removed offline (M6).
   static Future<void> cancelPendingTrackAdd(String playlistId, String trackId) async {
-    if (!Hive.isBoxOpen('settings')) return;
-    final box = Hive.box('settings');
+    if (!Hive.isBoxOpen(SettingsManager.boxName)) return;
+    final box = Hive.box(SettingsManager.boxName);
     final raw = box.get(_pendingAddsKey);
     if (raw is! List || raw.isEmpty) return;
     final list = raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -66,8 +67,8 @@ class CollaborativePlaylistService {
   /// Replays queued collaborative track additions before refreshing from cloud.
   static Future<void> flushPendingTrackAdds() async {
     final client = SupabaseService.client;
-    if (client == null || !Hive.isBoxOpen('settings')) return;
-    final box = Hive.box('settings');
+    if (client == null || !Hive.isBoxOpen(SettingsManager.boxName)) return;
+    final box = Hive.box(SettingsManager.boxName);
     final raw = box.get(_pendingAddsKey);
     if (raw is! List || raw.isEmpty) return;
     final remaining = <Map<String, dynamic>>[];

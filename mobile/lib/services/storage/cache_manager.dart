@@ -323,7 +323,7 @@ class CacheManager {
     try {
       final tempDir = await getTemporaryDirectory();
       if (tempDir.existsSync()) {
-        const knownDirs = {'smart_audio_cache', 'cover_cache', 'audio_cache', 'image_cache'};
+        const knownDirs = {'smart_audio_cache', 'cover_cache', 'audio_cache', 'image_cache', 'just_audio_cache'};
         final entities = tempDir.listSync(recursive: false);
         for (final entity in entities) {
           try {

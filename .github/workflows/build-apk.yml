@@ -303,7 +303,7 @@ jobs:
           echo "✅ Generated all 15 iOS app icon resolutions successfully."
 
       - name: Cache CocoaPods
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: mobile/ios/Pods
           key: ${{ runner.os }}-pods-${{ hashFiles('mobile/ios/Podfile.lock') }}

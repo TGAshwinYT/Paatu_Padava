@@ -205,28 +205,36 @@ class AudioQualitySettingsCard extends StatelessWidget {
                     subtitle: 'Dynamically adapts bitrate to network speed to eliminate buffering (Recommended)',
                     value: 'auto',
                     groupValue: streamingQuality,
-                    onChanged: (val) => SettingsManager.setStreamingQuality(val!),
+                    onChanged: (val) {
+                      if (val != null) SettingsManager.setStreamingQuality(val);
+                    },
                   ),
                   _buildQualityRadioTile(
                     title: 'Lossless 320 kbps',
                     subtitle: 'Studio fidelity audio streaming',
                     value: '320kbps',
                     groupValue: streamingQuality,
-                    onChanged: (val) => SettingsManager.setStreamingQuality(val!),
+                    onChanged: (val) {
+                      if (val != null) SettingsManager.setStreamingQuality(val);
+                    },
                   ),
                   _buildQualityRadioTile(
                     title: 'High 160 kbps',
                     subtitle: 'Balanced clarity and moderate data consumption',
                     value: '160kbps',
                     groupValue: streamingQuality,
-                    onChanged: (val) => SettingsManager.setStreamingQuality(val!),
+                    onChanged: (val) {
+                      if (val != null) SettingsManager.setStreamingQuality(val);
+                    },
                   ),
                   _buildQualityRadioTile(
                     title: 'Normal 96 kbps',
                     subtitle: 'Data saving mode for weak mobile networks',
                     value: '96kbps',
                     groupValue: streamingQuality,
-                    onChanged: (val) => SettingsManager.setStreamingQuality(val!),
+                    onChanged: (val) {
+                      if (val != null) SettingsManager.setStreamingQuality(val);
+                    },
                   ),
                 ],
               );

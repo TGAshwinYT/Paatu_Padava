@@ -95,7 +95,7 @@ class RecapShareCardSlide extends StatelessWidget {
                       ),
                       const SizedBox(height: 20),
                       Text(
-                        'MY 2026 IN MUSIC',
+                        'MY ${DateTime.now().year} IN MUSIC',
                         style: GoogleFonts.outfit(
                           color: const Color(0xFF818CF8),
                           fontSize: 12,

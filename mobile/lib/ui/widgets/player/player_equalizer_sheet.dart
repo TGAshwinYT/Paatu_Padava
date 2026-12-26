@@ -325,7 +325,7 @@ class PlayerEqualizerSheet {
                           Text(
                             EqualizerService.isBound
                                 ? 'Native DSP: Active (Session #${EqualizerService.activeSessionId})'
-                                : 'Native DSP: Active',
+                                : 'Native DSP: Inactive',
                             style: const TextStyle(color: Color(0xFF64748B), fontSize: 11),
                           ),
                           TextButton.icon(

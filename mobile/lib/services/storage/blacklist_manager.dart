@@ -113,7 +113,9 @@ class BlacklistManager {
   static Future<void> unblacklistSong(String songId) async {
     final removed = _songsMap.remove(songId);
     _songIdSet.remove(songId);
-    if (removed != null && removed.canonicalBaseKey.isNotEmpty) {
+    if (removed != null &&
+        removed.canonicalBaseKey.isNotEmpty &&
+        !_songsMap.values.any((s) => s.canonicalBaseKey == removed.canonicalBaseKey)) {
       _songIdSet.remove(removed.canonicalBaseKey);
     }
     blacklistedSongsNotifier.value = List.unmodifiable(_songsMap.values.toList());

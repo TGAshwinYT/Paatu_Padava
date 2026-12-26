@@ -153,7 +153,7 @@ Future<void> _drainQuietlyImpl(Future<_PrefetchResult>? pending) async {
   try {
     final res = await pending;
     if (res.response != null) {
-      await res.response!.stream.drain<void>();
+      await res.response!.stream.drain<void>().timeout(const Duration(seconds: 3));
     }
   } catch (e) {
     AppLogger.debug('YouTubeChunkProxy', 'Prefetch drain notice: $e');

@@ -16,7 +16,7 @@ class BatteryOptimizationService {
       return granted ?? true;
     } catch (e) {
       AppLogger.log('BatteryOpt', 'Failed to request notification permission: $e');
-      return true;
+      return false;
     }
   }
 

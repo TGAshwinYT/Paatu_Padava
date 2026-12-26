@@ -176,8 +176,9 @@ class SleepTimerService extends ChangeNotifier {
       try {
         audioHandler.player.setVolume(_preFadeVolume!);
       } catch (e) {
-      AppLogger.debug('SleepTimerService', 'Handled exception: $e');
-    }
+        AppLogger.debug('SleepTimerService', 'Handled exception: $e');
+      }
+      _preFadeVolume = null;
     }
 
     _syncNotificationRemaining();

@@ -111,7 +111,7 @@ class ErrorHandler {
       if (msg.contains('password') && (msg.contains('least') || msg.contains('short') || msg.contains('characters') || msg.contains('weak'))) {
         return const AppError(
           category: AppErrorCategory.authWeakPassword,
-          userMessage: 'Password is too weak. Please use at least 6 characters.',
+          userMessage: 'Password is too weak. Please use at least 8 characters with a letter and a number.',
           actionLabel: 'Retry',
           actionType: AppActionType.retry,
           errorCode: 'ERR_AUTH_WEAK_PASSWORD',

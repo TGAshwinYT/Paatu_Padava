@@ -197,7 +197,7 @@ class SettingsManager {
     homeRememberFeelingNotifier.value = _box.get('home_remember_feeling', defaultValue: false) as bool;
     homeShowQuickPicksNotifier.value = _box.get('home_show_quick_picks', defaultValue: true) as bool;
     smartDownloadsEnabledNotifier.value = _box.get('smart_downloads_enabled', defaultValue: true) as bool;
-    smartDownloadsCapNotifier.value = _box.get('smart_downloads_cap', defaultValue: 50) as int;
+    smartDownloadsCapNotifier.value = (_box.get('smart_downloads_cap', defaultValue: 50) as num).toInt();
     persistentBackgroundPlaybackNotifier.value =
         _box.get('persistent_background_playback', defaultValue: false) as bool;
     sameLanguageLockNotifier.value =

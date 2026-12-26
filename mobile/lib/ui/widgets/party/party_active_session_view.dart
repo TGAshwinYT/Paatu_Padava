@@ -164,13 +164,18 @@ class PartyActiveSessionView extends StatelessWidget {
                   label: const Text('Copy'),
                   onPressed: () {
                     final pin = PartySyncCoordinator.partyPin;
-                    final shareText = (pin != null && pin.isNotEmpty) ? '$code#$pin' : code;
+                    final hasPin = pin != null && pin.isNotEmpty;
+                    final shareText = hasPin ? '$code#$pin' : code;
                     Clipboard.setData(ClipboardData(text: shareText));
                     ScaffoldMessenger.of(context).clearSnackBars();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Party code & PIN copied to clipboard!'),
-                        duration: Duration(seconds: 2),
+                      SnackBar(
+                        content: Text(
+                          hasPin
+                              ? 'Party code & PIN copied to clipboard!'
+                              : 'Party code copied to clipboard!',
+                        ),
+                        duration: const Duration(seconds: 2),
                         behavior: SnackBarBehavior.floating,
                       ),
                     );

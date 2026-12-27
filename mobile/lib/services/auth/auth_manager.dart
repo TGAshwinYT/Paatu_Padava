@@ -15,6 +15,8 @@ import 'encrypted_hive_helper.dart';
 import 'secure_storage_service.dart';
 import '../platform/app_logger.dart';
 
+enum AuthActionResult { signedIn, otpRequired, failed }
+
 class AuthUser {
   final String id;
   final String username;
@@ -274,26 +276,70 @@ class AuthManager {
   }
 
   static Future<bool> register(String username, String email, String password) async {
+    final result = await registerWithResult(username, email, password);
+    return result == AuthActionResult.signedIn;
+  }
+
+  static Future<AuthActionResult> registerWithResult(
+    String username,
+    String email,
+    String password, {
+    String? captchaToken,
+  }) async {
     final res = await SupabaseService.signUp(
       email: email,
       password: password,
       username: username,
+      captchaToken: captchaToken,
     );
     if (res?.user != null) {
       final accessToken = res?.session?.accessToken;
       if (accessToken == null || accessToken.isEmpty) {
-        authNoticeNotifier.value = 'Please confirm your email before signing in.';
-        return false;
+        authNoticeNotifier.value = 'Enter the 6-digit verification code sent to $email.';
+        return AuthActionResult.otpRequired;
       }
-      authNoticeNotifier.value = null;
-      tokenNotifier.value = accessToken;
-      await SecureStorageService.write(_secureTokenKey, accessToken);
-      await _loadCachedUserOrSupabase(res!.user!);
-      SyncManager.syncAll();
-      return true;
+      await _finalizeAuthenticatedSession(res!.user!, accessToken);
+      return AuthActionResult.signedIn;
     }
-    return false;
+    return AuthActionResult.failed;
   }
+
+  static Future<void> _finalizeAuthenticatedSession(supa.User user, String accessToken) async {
+    authNoticeNotifier.value = null;
+    tokenNotifier.value = accessToken;
+    await SecureStorageService.write(_secureTokenKey, accessToken);
+    await _loadCachedUserOrSupabase(user);
+    SyncManager.syncAll();
+  }
+
+  static Future<bool> verifyEmailOtpAndSignIn({
+    required String email,
+    required String code,
+    required supa.OtpType type,
+    String? newPassword,
+  }) async {
+    final res = await SupabaseService.verifyEmailOtp(
+      email: email,
+      token: code,
+      type: type,
+    );
+    final user = res?.user;
+    final accessToken = res?.session?.accessToken;
+    if (user == null || accessToken == null || accessToken.isEmpty) {
+      return false;
+    }
+    if (type == supa.OtpType.recovery && newPassword != null && newPassword.isNotEmpty) {
+      await SupabaseService.updatePassword(newPassword);
+    }
+    await _finalizeAuthenticatedSession(user, accessToken);
+    return true;
+  }
+
+  static Future<void> resendSignupOtp(String email, {String? captchaToken}) =>
+      SupabaseService.resendSignupOtp(email, captchaToken: captchaToken);
+
+  static Future<void> sendPasswordResetOtp(String email, {String? captchaToken}) =>
+      SupabaseService.sendPasswordResetOtp(email, captchaToken: captchaToken);
 
   static Future<bool> loginWithGoogle([String? idToken]) async {
     final res = await SupabaseService.signInWithGoogle();

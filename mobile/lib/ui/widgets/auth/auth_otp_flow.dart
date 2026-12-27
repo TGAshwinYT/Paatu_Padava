@@ -1,0 +1,280 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
+import '../../../services/auth/auth_manager.dart';
+import '../../screens/onboarding_screen.dart';
+import 'otp_verification_step.dart';
+
+/// Encapsulates the 6-digit signup OTP verification and forgot-password recovery
+/// steps so [AuthDialog] stays modular and under the 25 KB file-size limit.
+class AuthOtpFlow extends StatefulWidget {
+  final String initialEmail;
+  final bool isForgotPassword;
+  final bool autoSendOnStart;
+  final VoidCallback onCancel;
+
+  const AuthOtpFlow({
+    super.key,
+    required this.initialEmail,
+    this.isForgotPassword = false,
+    this.autoSendOnStart = false,
+    required this.onCancel,
+  });
+
+  @override
+  State<AuthOtpFlow> createState() => _AuthOtpFlowState();
+}
+
+class _AuthOtpFlowState extends State<AuthOtpFlow> {
+  late final TextEditingController _emailCtrl;
+  late bool _enteringForgotEmail;
+  late String _pendingEmail;
+  bool _isLoading = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _pendingEmail = widget.initialEmail.trim();
+    _emailCtrl = TextEditingController(text: _pendingEmail);
+    _enteringForgotEmail = widget.isForgotPassword;
+    if (widget.autoSendOnStart && !widget.isForgotPassword && _pendingEmail.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _resendSignupOtp());
+    }
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _verifySignupOtp(String code, String? _) async {
+    if (code.length != 6) {
+      setState(() => _errorMessage = 'Please enter the 6-digit verification code.');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final ok = await AuthManager.verifyEmailOtpAndSignIn(
+        email: _pendingEmail,
+        code: code,
+        type: OtpType.signup,
+      );
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (ok) {
+        final nav = Navigator.of(context, rootNavigator: true);
+        nav.pop();
+        nav.push(MaterialPageRoute(builder: (_) => const OnboardingScreen()));
+      } else {
+        setState(() => _errorMessage = 'Verification could not be completed. Please try again.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  Future<void> _resendSignupOtp() async {
+    setState(() => _errorMessage = null);
+    try {
+      await AuthManager.resendSignupOtp(_pendingEmail);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('A new 6-digit code has been sent to your email.'),
+          backgroundColor: Color(0xFF9333EA),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _errorMessage = e.toString());
+    }
+  }
+
+  Future<void> _sendResetOtp() async {
+    final email = _enteringForgotEmail ? _emailCtrl.text.trim() : _pendingEmail;
+    if (email.isEmpty) {
+      setState(() => _errorMessage = 'Please enter your email address.');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      await AuthManager.sendPasswordResetOtp(email);
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _pendingEmail = email;
+        _enteringForgotEmail = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  Future<void> _verifyResetOtp(String code, String? newPassword) async {
+    if (code.length != 6) {
+      setState(() => _errorMessage = 'Please enter the 6-digit recovery code.');
+      return;
+    }
+    if (newPassword == null || newPassword.isEmpty) {
+      setState(() => _errorMessage = 'Please enter your new password.');
+      return;
+    }
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+    try {
+      final ok = await AuthManager.verifyEmailOtpAndSignIn(
+        email: _pendingEmail,
+        code: code,
+        type: OtpType.recovery,
+        newPassword: newPassword,
+      );
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      if (ok) {
+        final nav = Navigator.of(context, rootNavigator: true);
+        final messenger = ScaffoldMessenger.of(nav.context);
+        nav.pop();
+        messenger.showSnackBar(
+          const SnackBar(
+            content: Text('Password updated! You are now signed in.'),
+            backgroundColor: Color(0xFF9333EA),
+          ),
+        );
+      } else {
+        setState(() => _errorMessage = 'Could not reset password. Please try again.');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_enteringForgotEmail) {
+      return Column(
+        key: const ValueKey('forgot_email_step'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'Forgot Password',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Enter your email and we will send a 6-digit recovery code.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white60, fontSize: 12.5),
+          ),
+          const SizedBox(height: 14),
+          if (_errorMessage != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.redAccent.withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+              ),
+            ),
+          Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF0D0B14),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: TextField(
+              controller: _emailCtrl,
+              keyboardType: TextInputType.emailAddress,
+              style: const TextStyle(color: Colors.white, fontSize: 14),
+              decoration: const InputDecoration(
+                prefixIcon: Icon(Icons.email_outlined, color: Colors.white38, size: 20),
+                hintText: 'Email Address',
+                hintStyle: TextStyle(color: Colors.white30, fontSize: 13),
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            height: 48,
+            child: ElevatedButton(
+              onPressed: _isLoading ? null : _sendResetOtp,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF9333EA),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              child: _isLoading
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                  : const Text('Send Recovery Code', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: _isLoading ? null : widget.onCancel,
+            child: const Text('Back to Sign In', style: TextStyle(color: Colors.white60, fontSize: 12.5)),
+          ),
+        ],
+      );
+    }
+
+    if (widget.isForgotPassword) {
+      return OtpVerificationStep(
+        email: _pendingEmail,
+        title: 'Reset Password',
+        subtitle: 'Enter the 6-digit code sent to',
+        submitLabel: 'Update Password',
+        showNewPasswordField: true,
+        isLoading: _isLoading,
+        errorMessage: _errorMessage,
+        onVerify: _verifyResetOtp,
+        onResend: _sendResetOtp,
+        onChangeEmail: () => setState(() {
+          _enteringForgotEmail = true;
+          _errorMessage = null;
+        }),
+      );
+    }
+
+    return OtpVerificationStep(
+      email: _pendingEmail,
+      title: 'Verify Your Email',
+      subtitle: 'Enter the 6-digit code we sent to',
+      submitLabel: 'Verify & Continue',
+      isLoading: _isLoading,
+      errorMessage: _errorMessage,
+      onVerify: _verifySignupOtp,
+      onResend: _resendSignupOtp,
+      onChangeEmail: widget.onCancel,
+    );
+  }
+}

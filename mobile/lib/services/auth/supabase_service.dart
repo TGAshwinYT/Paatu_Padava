@@ -128,18 +128,37 @@ class SupabaseService {
     }
   }
 
-  /// Maps errors specifically without false 422 assumptions
-  static Future<AuthResponse?> signUp({
-    required String email,
-    required String password,
-    String? username,
-  }) async {
-    ensureReady();
+  static void validatePassword(String password) {
     if (password.length < 8 ||
         !RegExp(r'[A-Za-z]').hasMatch(password) ||
         !RegExp(r'\d').hasMatch(password)) {
       throw 'Password must be at least 8 characters and include a letter and a number.';
     }
+  }
+
+  static String _mapOtpError(Object e) {
+    final msg = e is AuthException ? e.message.toLowerCase() : e.toString().toLowerCase();
+    if (e is AuthRetryableFetchException || msg.contains('handshake')) {
+      return 'Unable to reach the verification server. Please try again.';
+    }
+    if (msg.contains('rate limit') || msg.contains('too many') || msg.contains('security purposes')) {
+      return 'Too many attempts. Please wait a minute before trying again.';
+    }
+    if (msg.contains('expired') || msg.contains('invalid') || msg.contains('token')) {
+      return 'Invalid or expired verification code. Please check the code or request a new one.';
+    }
+    return e is AuthException ? e.message : 'Verification failed. Please try again.';
+  }
+
+  /// Maps errors specifically without false 422 assumptions
+  static Future<AuthResponse?> signUp({
+    required String email,
+    required String password,
+    String? username,
+    String? captchaToken,
+  }) async {
+    ensureReady();
+    validatePassword(password);
     final c = client!;
 
     try {
@@ -147,6 +166,7 @@ class SupabaseService {
         email: email.trim(),
         password: password,
         data: username != null ? {'username': username.trim()} : null,
+        captchaToken: (captchaToken != null && captchaToken.isNotEmpty) ? captchaToken : null,
       );
       return res;
     } on AuthException catch (e) {
@@ -158,7 +178,7 @@ class SupabaseService {
         throw 'User already registered';
       }
       if (msg.contains('password') && (msg.contains('least') || msg.contains('short') || msg.contains('weak') || msg.contains('character'))) {
-        throw 'Password is too weak. Please use at least 6 characters.';
+        throw 'Password must be at least 8 characters and include a letter and a number.';
       }
       if (msg.contains('email') && (msg.contains('invalid') || msg.contains('valid email') || msg.contains('format'))) {
         throw 'Please enter a valid email address.';
@@ -184,6 +204,7 @@ class SupabaseService {
   static Future<AuthResponse?> signIn({
     required String email,
     required String password,
+    String? captchaToken,
   }) async {
     ensureReady();
     final c = client!;
@@ -193,11 +214,15 @@ class SupabaseService {
         () => c.auth.signInWithPassword(
           email: email.trim(),
           password: password,
+          captchaToken: (captchaToken != null && captchaToken.isNotEmpty) ? captchaToken : null,
         ),
       );
       return res;
     } on AuthException catch (e) {
       final msg = e.message.toLowerCase();
+      if (msg.contains('email not confirmed') || msg.contains('confirm your email')) {
+        throw 'Please verify your email with the 6-digit code before signing in.';
+      }
       if (e.statusCode == '400' && (msg.contains('invalid login credentials') || msg.contains('invalid credentials') || msg.contains('invalid email or password'))) {
         throw 'Incorrect email or password. Please verify your credentials.';
       }
@@ -272,6 +297,84 @@ class SupabaseService {
         throw 'Google Sign-In is not enabled on this APK or the SHA-1 fingerprint is still registering in Google Cloud. Please sign in with email and password.';
       }
       throw 'Google Sign-In was cancelled or failed. Please try again or use email sign-in.';
+    }
+  }
+
+  /// Verifies a 6-digit email OTP code for signup confirmation or password recovery.
+  static Future<AuthResponse?> verifyEmailOtp({
+    required String email,
+    required String token,
+    required OtpType type,
+  }) async {
+    ensureReady();
+    final cleanToken = token.replaceAll(RegExp(r'\D'), '');
+    if (cleanToken.length != 6) {
+      throw 'Please enter the 6-digit verification code.';
+    }
+    try {
+      return await client!.auth.verifyOTP(
+        email: email.trim(),
+        token: cleanToken,
+        type: type,
+      );
+    } on AuthException catch (e) {
+      throw _mapOtpError(e);
+    } on SocketException {
+      throw 'Unable to connect to the verification server. Please check your internet connection.';
+    } on TimeoutException {
+      throw 'Connection timed out. Please try again.';
+    }
+  }
+
+  /// Resends the 6-digit signup verification code to [email].
+  static Future<void> resendSignupOtp(String email, {String? captchaToken}) async {
+    ensureReady();
+    try {
+      await client!.auth.resend(
+        type: OtpType.signup,
+        email: email.trim(),
+        captchaToken: (captchaToken != null && captchaToken.isNotEmpty) ? captchaToken : null,
+      );
+    } on AuthException catch (e) {
+      throw _mapOtpError(e);
+    } on SocketException {
+      throw 'Unable to connect to the verification server. Please check your internet connection.';
+    } on TimeoutException {
+      throw 'Connection timed out. Please try again.';
+    }
+  }
+
+  /// Sends a 6-digit password recovery code to [email].
+  static Future<void> sendPasswordResetOtp(String email, {String? captchaToken}) async {
+    ensureReady();
+    try {
+      await client!.auth.resetPasswordForEmail(
+        email.trim(),
+        captchaToken: (captchaToken != null && captchaToken.isNotEmpty) ? captchaToken : null,
+      );
+    } on AuthException catch (e) {
+      throw _mapOtpError(e);
+    } on SocketException {
+      throw 'Unable to connect to the verification server. Please check your internet connection.';
+    } on TimeoutException {
+      throw 'Connection timed out. Please try again.';
+    }
+  }
+
+  /// Updates the signed-in user's password after verifying a recovery OTP.
+  static Future<UserResponse> updatePassword(String newPassword) async {
+    ensureReady();
+    validatePassword(newPassword);
+    try {
+      return await client!.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+    } on AuthException catch (e) {
+      throw _mapOtpError(e);
+    } on SocketException {
+      throw 'Unable to connect to the verification server. Please check your internet connection.';
+    } on TimeoutException {
+      throw 'Connection timed out. Please try again.';
     }
   }
 

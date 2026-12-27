@@ -5,8 +5,11 @@ import '../../services/platform/error_handler.dart';
 import '../../domain/models/app_error.dart';
 import '../screens/onboarding_screen.dart';
 import '../theme/app_dimensions.dart';
+import 'auth/auth_otp_flow.dart';
 import 'auth/auth_signed_in_profile_card.dart';
 import 'guest_playlist_import_dialog.dart';
+
+enum _AuthStep { form, signupOtp, forgotPassword }
 
 class AuthDialog extends StatefulWidget {
   const AuthDialog({super.key});
@@ -35,6 +38,10 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
   final TextEditingController _regEmailCtrl = TextEditingController();
   final TextEditingController _regPassCtrl = TextEditingController();
 
+  _AuthStep _step = _AuthStep.form;
+  String _pendingOtpEmail = '';
+  bool _autoSendSignupOtp = false;
+  bool _needsEmailVerifyFromLogin = false;
   bool _isLoading = false;
   String? _errorMessage;
 
@@ -97,16 +104,26 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
           ),
         );
       } else {
-        setState(
-          () => _errorMessage = AuthManager.authNoticeNotifier.value ??
-              'Invalid email or password. Please verify your credentials.',
-        );
+        final notice = AuthManager.authNoticeNotifier.value ??
+            'Invalid email or password. Please verify your credentials.';
+        final lower = notice.toLowerCase();
+        setState(() {
+          _errorMessage = notice;
+          _needsEmailVerifyFromLogin =
+              lower.contains('verify your email') || lower.contains('confirm your email');
+          if (_needsEmailVerifyFromLogin) _pendingOtpEmail = email;
+        });
       }
     } catch (e) {
       if (!mounted) return;
+      final msg = ErrorHandler.resolve(e, context: 'AuthDialog._handleLogin').userMessage;
+      final lower = msg.toLowerCase();
       setState(() {
         _isLoading = false;
-        _errorMessage = ErrorHandler.resolve(e, context: 'AuthDialog._handleLogin').userMessage;
+        _errorMessage = msg;
+        _needsEmailVerifyFromLogin =
+            lower.contains('verify your email') || lower.contains('confirm your email');
+        if (_needsEmailVerifyFromLogin) _pendingOtpEmail = email;
       });
     }
   }
@@ -123,21 +140,32 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _needsEmailVerifyFromLogin = false;
     });
 
     try {
-      final success = await AuthManager.register(username, email, pass);
+      final result = await AuthManager.registerWithResult(username, email, pass);
       if (!mounted) return;
       setState(() => _isLoading = false);
 
-      if (success) {
+      if (result == AuthActionResult.signedIn) {
         Navigator.pop(context);
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const OnboardingScreen()),
         );
+      } else if (result == AuthActionResult.otpRequired) {
+        setState(() {
+          _pendingOtpEmail = email;
+          _autoSendSignupOtp = false;
+          _step = _AuthStep.signupOtp;
+          _errorMessage = null;
+        });
       } else {
-        setState(() => _errorMessage = 'Registration could not be completed. Please try again.');
+        setState(
+          () => _errorMessage = AuthManager.authNoticeNotifier.value ??
+              'Registration could not be completed. Please try again.',
+        );
       }
     } catch (e) {
       final err = ErrorHandler.resolve(e, context: 'AuthDialog._handleRegister');
@@ -259,6 +287,19 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
                   // If already logged in, show User Profile Card
                   if (currentUser != null && !currentUser.isGuest)
                     AuthSignedInProfileCard(currentUser: currentUser)
+                  else if (_step == _AuthStep.signupOtp || _step == _AuthStep.forgotPassword)
+                    AuthOtpFlow(
+                      initialEmail: _pendingOtpEmail,
+                      isForgotPassword: _step == _AuthStep.forgotPassword,
+                      autoSendOnStart: _autoSendSignupOtp,
+                      onCancel: () => setState(() {
+                        final wasSignup = _step == _AuthStep.signupOtp;
+                        _step = _AuthStep.form;
+                        _autoSendSignupOtp = false;
+                        _errorMessage = null;
+                        _tabController.animateTo(wasSignup ? 1 : 0);
+                      }),
+                    )
                   else ...[
                 // Brand Logo & Heading
                 Center(
@@ -362,78 +403,8 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
                   ),
                   child: Row(
                     children: [
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (_tabController.index != 0) {
-                              _tabController.animateTo(0);
-                            }
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            curve: Curves.easeOutCubic,
-                            decoration: BoxDecoration(
-                              color: _tabController.index == 0 ? const Color(0xFF9333EA) : Colors.transparent,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: _tabController.index == 0
-                                  ? [
-                                      BoxShadow(
-                                        color: const Color(0xFF9333EA).withValues(alpha: 0.4),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Center(
-                              child: Text(
-                                'Sign In',
-                                style: GoogleFonts.outfit(
-                                  color: _tabController.index == 0 ? Colors.white : Colors.white60,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: GestureDetector(
-                          onTap: () {
-                            if (_tabController.index != 1) {
-                              _tabController.animateTo(1);
-                            }
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            curve: Curves.easeOutCubic,
-                            decoration: BoxDecoration(
-                              color: _tabController.index == 1 ? const Color(0xFF9333EA) : Colors.transparent,
-                              borderRadius: BorderRadius.circular(20),
-                              boxShadow: _tabController.index == 1
-                                  ? [
-                                      BoxShadow(
-                                        color: const Color(0xFF9333EA).withValues(alpha: 0.4),
-                                        blurRadius: 10,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Center(
-                              child: Text(
-                                'Create Account',
-                                style: GoogleFonts.outfit(
-                                  color: _tabController.index == 1 ? Colors.white : Colors.white60,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
+                      _buildTabButton('Sign In', 0),
+                      _buildTabButton('Create Account', 1),
                     ],
                   ),
                 ),
@@ -447,10 +418,29 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
                       color: Colors.redAccent.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
-                    child: Text(
-                      _errorMessage!,
-                      style: GoogleFonts.outfit(color: Colors.redAccent, fontSize: 12),
-                      textAlign: TextAlign.center,
+                    child: Column(
+                      children: [
+                        Text(
+                          _errorMessage!,
+                          style: GoogleFonts.outfit(color: Colors.redAccent, fontSize: 12),
+                          textAlign: TextAlign.center,
+                        ),
+                        if (_needsEmailVerifyFromLogin && _pendingOtpEmail.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          TextButton(
+                            onPressed: () => setState(() {
+                              _autoSendSignupOtp = true;
+                              _step = _AuthStep.signupOtp;
+                              _errorMessage = null;
+                              _needsEmailVerifyFromLogin = false;
+                            }),
+                            child: const Text(
+                              'Send & enter 6-digit verification code',
+                              style: TextStyle(color: Color(0xFFC084FC), fontSize: 12, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
 
@@ -495,7 +485,24 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
         _buildTextField(_loginEmailCtrl, 'Email Address', Icons.email_outlined),
         const SizedBox(height: 12),
         _buildTextField(_loginPassCtrl, 'Password', Icons.lock_outline, isPassword: true),
-        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed: _isLoading
+                ? null
+                : () => setState(() {
+                      _pendingOtpEmail = _loginEmailCtrl.text.trim();
+                      _step = _AuthStep.forgotPassword;
+                      _errorMessage = null;
+                      _needsEmailVerifyFromLogin = false;
+                    }),
+            child: const Text(
+              'Forgot password?',
+              style: TextStyle(color: Color(0xFFC084FC), fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        const SizedBox(height: 4),
         SizedBox(
           width: double.infinity,
           height: 48,
@@ -546,6 +553,27 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildTabButton(String label, int index) {
+    final active = _tabController.index == index;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () { if (!active) _tabController.animateTo(index); },
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          decoration: BoxDecoration(
+            color: active ? const Color(0xFF9333EA) : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: active ? [BoxShadow(color: const Color(0xFF9333EA).withValues(alpha: 0.4), blurRadius: 10, offset: const Offset(0, 2))] : null,
+          ),
+          child: Center(
+            child: Text(label, style: GoogleFonts.outfit(color: active ? Colors.white : Colors.white60, fontWeight: FontWeight.bold, fontSize: 14)),
+          ),
+        ),
+      ),
     );
   }
 

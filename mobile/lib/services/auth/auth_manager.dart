@@ -199,9 +199,13 @@ class AuthManager {
             // Automatically sync cloud library on sign in / session refresh
             SyncManager.syncAll();
           } else if (data.event == supa.AuthChangeEvent.signedOut) {
+            final prevUserId = currentUser?.id;
             tokenNotifier.value = null;
             await SecureStorageService.delete(_secureTokenKey);
-            await _clearSessionData(includePending: false);
+            await _clearSessionData(
+              includePending: false,
+              prevUserId: prevUserId,
+            );
             await loginAsGuest();
           }
         } catch (e, stack) {
@@ -432,8 +436,12 @@ class AuthManager {
         AppLogger.recordError(e, st, context: 'AuthManager.logoutEverywhere');
       }
     }
+    final prevUserId = currentUser?.id;
     await loginAsGuest();
-    await _clearSessionData(includePending: false);
+    await _clearSessionData(
+      includePending: false,
+      prevUserId: prevUserId,
+    );
     try {
       await SupabaseService.signOut(global: true);
     } catch (e, st) {

@@ -68,6 +68,14 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
 
   final heartbeatSongId = payload['songId']?.toString();
   final currentSongId = audioHandler.currentSong?.id;
+  if (_excludedFromSongId != null && _excludedFromSongId == heartbeatSongId) {
+    return;
+  }
+  if (_excludedFromSongId != null &&
+      heartbeatSongId != null &&
+      heartbeatSongId != _excludedFromSongId) {
+    _excludedFromSongId = null;
+  }
   if (heartbeatSongId != null &&
       heartbeatSongId.isNotEmpty &&
       heartbeatSongId != currentSongId &&
@@ -97,7 +105,7 @@ void _handleHeartbeatReconciliationImpl(Map<String, dynamic> payload) {
     currentLocalEpochMs: nowMs,
     clockOffsetMs: PartySyncCoordinator.clockOffsetMsNotifier.value,
     bluetoothDelayMs: PartySyncCoordinator._effectiveBluetoothDelayMs,
-    hardwareLatencyMs: SettingsManager.hardwareAudioLatencyMs,
+    hardwareLatencyMs: PartySyncCoordinator._effectiveHardwareLatencyMs,
     isPlaying: isPlaying,
   );
 

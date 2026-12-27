@@ -244,11 +244,7 @@ Future<void> _leavePartyImpl() async {
   }
 
   PartySyncCoordinator.roleNotifier.value = PartyRole.none;
-  PartySyncCoordinator.syncProfileNotifier.value = PartySyncProfile.listenTogether;
-  PartySyncCoordinator.activeSpeakerRoleNotifier.value = SpeakerRole.all;
-  PartySyncCoordinator.speakerRolesNotifier.value = const {};
-  PartySyncCoordinator.peerCalibrationDelayMsNotifier.value = const {};
-  unawaited(AudioPlatform.setPartySurround(enabled: false));
+  _resetSurroundStateImpl();
   PartySyncCoordinator.partyCodeNotifier.value = null;
   PartySyncCoordinator.partyPinNotifier.value = null;
   PartySyncCoordinator._sessionSecret = '';
@@ -322,7 +318,12 @@ void _handlePeerReadyImpl(Map<String, dynamic> payload) {
     if (warning != null) {
       AppLogger.warn('PartySyncCoordinator', 'Peer $peerId warning: $warning');
       PartySyncCoordinator.syncStatusDescription.value = warning;
-      if (profile == PartySyncProfile.sameRoom) return;
+      if (profile == PartySyncProfile.sameRoom) {
+        if (peerId != null && peerId.isNotEmpty) {
+          PartySyncCoordinator.sendExcludePeer(peerId, warning);
+        }
+        return;
+      }
     }
     if (peerId != null && peerId.isNotEmpty) {
       PartySyncCoordinator._ackedPeersForCmd.add(peerId);

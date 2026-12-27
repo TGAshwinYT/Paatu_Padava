@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../../../logic/acoustic_chirp_calibrator.dart';
 import '../../../logic/party_sync_profile.dart';
 import '../../../platform/party_acoustic_platform.dart';
+import '../../../services/party/party_lan_accelerator.dart';
 import '../../../services/party/party_speaker_role.dart';
 import '../../../services/party/party_sync_coordinator.dart';
 import '../../theme/app_theme.dart';
+import 'party_peer_role_tile.dart';
 import 'party_room_map_preview.dart';
 
 /// Guided setup sheet for **Room Surround (Beta)**.
@@ -22,6 +25,7 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
   String? _statusMessage;
   bool _calibrating = false;
   bool _sweeping = false;
+  int _lastMixSendMs = 0;
 
   void _autoAssign(List<PeerDeviceInfo> peers) {
     final next = PartySpeakerRoles.autoAssign(peers.map((p) => p.id).toList());
@@ -100,34 +104,66 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
         .toList(growable: false);
     final peers = PartySyncCoordinator.connectedPeersNotifier.value;
     if (PartySyncCoordinator.isHost && peers.isNotEmpty) {
-      int calibrated = 0;
+      const leadMs = 1200;
+      const preRollMs = 100;
+      const maxSpreadMs = 8.0;
+      final measured = <String, double>{};
+      int rejected = 0;
+
       for (final peer in peers) {
         if (!mounted) return;
         setState(() => _statusMessage = 'Calibrating ${peer.deviceName}...');
-        final res = await PartyAcousticPlatform.calibrateWithRetry(
-          referenceChirp: ref,
-          isCancelled: () => !mounted,
-          recordFn: () {
-            // Trigger target peer's chirp concurrently while recording on host.
-            PartySyncCoordinator.sendIdentifySpeaker(peer.id);
-            return PartyAcousticPlatform.recordChirpWindow(durationMs: 600);
-          },
-        );
-        if (!mounted) return;
-        if (res.isValid) {
-          PartySyncCoordinator.broadcastCalibrationDelay(
-            peer.id,
-            res.lagMs!.round(),
+        final readings = <double>[];
+        for (int pass = 0; pass < 2; pass++) {
+          if (!mounted) return;
+          final playAtEpochMs =
+              DateTime.now().millisecondsSinceEpoch + leadMs;
+          unawaited(
+            PartySyncCoordinator.sendIdentifySpeaker(
+              peer.id,
+              playAtEpochMs: playAtEpochMs,
+            ),
           );
-          calibrated++;
+          final waitMs =
+              (playAtEpochMs - preRollMs) - DateTime.now().millisecondsSinceEpoch;
+          if (waitMs > 0) {
+            await Future<void>.delayed(Duration(milliseconds: waitMs));
+          }
+          if (!mounted) return;
+          final res = await PartyAcousticPlatform.calibrateWithRetry(
+            referenceChirp: ref,
+            isCancelled: () => !mounted,
+            recordFn: () =>
+                PartyAcousticPlatform.recordChirpWindow(durationMs: 600),
+          );
+          if (res.isValid) {
+            readings.add(res.lagMs! - preRollMs);
+          }
+        }
+        if (readings.length == 2 &&
+            (readings[0] - readings[1]).abs() <= maxSpreadMs) {
+          measured[peer.id] = (readings[0] + readings[1]) / 2.0;
+        } else {
+          rejected++;
         }
       }
+
       if (!mounted) return;
+      if (measured.isNotEmpty) {
+        final baseline = measured.values.reduce((a, b) => a < b ? a : b);
+        measured.forEach((id, rawMs) {
+          PartySyncCoordinator.broadcastCalibrationDelay(
+            id,
+            (rawMs - baseline).round(),
+          );
+        });
+      }
       setState(() {
         _calibrating = false;
-        _statusMessage = calibrated > 0
-            ? 'Calibrated & applied delay for $calibrated/${peers.length} phone(s).'
-            : 'Calibration failed — use manual delay sliders.';
+        _statusMessage = measured.isNotEmpty
+            ? 'Calibrated ${measured.length}/${peers.length} phone(s) for this party'
+                '${rejected > 0 ? " ($rejected rejected — retry in quieter room)" : ""}.'
+            : 'Calibration rejected (inconsistent/noisy) — use manual sliders.';
       });
       return;
     }
@@ -201,12 +237,38 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
                     ),
                     const SizedBox(height: 6),
                     const Text(
-                      'Works best on same Wi-Fi with built-in speakers and downloaded tracks.',
+                      'Works best on same Wi-Fi with built-in speakers and downloaded tracks. Keep screens on during Same Room.',
                       style: TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 12.5,
                       ),
                     ),
+                    if (isSameRoom)
+                      ValueListenableBuilder<bool>(
+                        valueListenable: PartyLanAccelerator.isLanActiveNotifier,
+                        builder: (_, isLan, __) {
+                          if (isLan) return const SizedBox.shrink();
+                          return Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(top: 10),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: Colors.amber.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: Colors.amber.withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: const Text(
+                              'Direct Wi-Fi sync unavailable — your router may block phone-to-phone traffic. Try Host Hotspot.',
+                              style: TextStyle(
+                                color: AppColors.textWhite,
+                                fontSize: 12,
+                              ),
+                            ),
+                          );
+                        },
+                      ),
                     const SizedBox(height: 14),
                     Wrap(
                       spacing: 8,
@@ -269,15 +331,35 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
                     PartyRoomMapPreview(assignedRoles: roles.values),
                     const SizedBox(height: 14),
                     for (final peer in peers) ...[
-                      _PeerRoleTile(
+                      PartyPeerRoleTile(
                         peer: peer,
                         spec: PartySpeakerRoles.specFor(
                           roles[peer.id] ?? SpeakerRole.all,
                         ),
                         canEditRole: PartySyncCoordinator.isHost,
+                        delayMs: PartySyncCoordinator.peerCalibrationDelayMsNotifier.value[peer.id] ?? 0,
+                        volume: PartySyncCoordinator.peerVolumeNotifier.value[peer.id] ?? 1.0,
+                        muted: PartySyncCoordinator.peerMutedNotifier.value[peer.id] ?? false,
                         onRoleSelected: (r) => _assignRole(peer.id, r),
-                        onTestTone: () =>
-                            _identifyPeer(peer.id, peer.deviceName),
+                        onTestTone: () => _identifyPeer(peer.id, peer.deviceName),
+                        onToggleMute: () {
+                          final cur = PartySyncCoordinator.peerMutedNotifier.value[peer.id] ?? false;
+                          PartySyncCoordinator.broadcastPeerMix(peer.id, muted: !cur);
+                          setState(() {});
+                        },
+                        onVolumeChanged: (v) {
+                          final now = DateTime.now().millisecondsSinceEpoch;
+                          if (v <= 0.001 || v >= 0.999 || now - _lastMixSendMs >= 80) {
+                            _lastMixSendMs = now;
+                            PartySyncCoordinator.broadcastPeerMix(peer.id, volume: v, muted: v <= 0.001);
+                            setState(() {});
+                          }
+                        },
+                        onNudgeDelay: (delta) {
+                          final cur = PartySyncCoordinator.peerCalibrationDelayMsNotifier.value[peer.id] ?? 0;
+                          PartySyncCoordinator.broadcastCalibrationDelay(peer.id, cur + delta);
+                          setState(() {});
+                        },
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -300,95 +382,6 @@ class _PartySurroundSheetState extends State<PartySurroundSheet> {
             );
           },
         ),
-      ),
-    );
-  }
-}
-
-class _PeerRoleTile extends StatelessWidget {
-  final PeerDeviceInfo peer;
-  final SpeakerRoleSpec spec;
-  final bool canEditRole;
-  final ValueChanged<SpeakerRole> onRoleSelected;
-  final VoidCallback onTestTone;
-
-  const _PeerRoleTile({
-    required this.peer,
-    required this.spec,
-    required this.canEditRole,
-    required this.onRoleSelected,
-    required this.onTestTone,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.surfaceBorder),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  peer.deviceName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textWhite,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  '${spec.label} • ${spec.placementHint}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (canEditRole)
-            PopupMenuButton<SpeakerRole>(
-              tooltip: 'Assign corner role',
-              color: AppColors.surfaceElevated,
-              icon: const Icon(
-                Icons.edit_location_alt_rounded,
-                color: AppColors.textSecondary,
-                size: 20,
-              ),
-              onSelected: onRoleSelected,
-              itemBuilder: (_) => [
-                for (final role in SpeakerRole.values)
-                  PopupMenuItem<SpeakerRole>(
-                    value: role,
-                    child: Text(
-                      PartySpeakerRoles.specFor(role).label,
-                      style: const TextStyle(color: AppColors.textWhite),
-                    ),
-                  ),
-              ],
-            ),
-          IconButton(
-            tooltip: 'Test this corner',
-            icon: const Icon(
-              Icons.volume_up_rounded,
-              color: AppColors.electricCyan,
-              size: 20,
-            ),
-            onPressed: onTestTone,
-          ),
-        ],
       ),
     );
   }

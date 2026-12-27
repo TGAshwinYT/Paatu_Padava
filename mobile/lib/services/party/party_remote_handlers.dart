@@ -221,7 +221,7 @@ Future<void> _handleRemotePlayImpl(Map<String, dynamic> payload) async {
       await audioHandler.seek(Duration.zero, isPartyDriven: true);
     }
 
-    final hardwareLatencyMs = SettingsManager.hardwareAudioLatencyMs;
+    final hardwareLatencyMs = PartySyncCoordinator._effectiveHardwareLatencyMs;
     final bluetoothDelayMs = PartySyncCoordinator._effectiveBluetoothDelayMs;
     final latencyOffsetMs = bluetoothDelayMs + hardwareLatencyMs;
 
@@ -291,7 +291,7 @@ Future<void> _handleRemoteSeekImpl(Map<String, dynamic> payload) async {
     await audioHandler.pause(isPartyDriven: true);
     await audioHandler.seek(Duration(milliseconds: posMs), isPartyDriven: true);
 
-    final hardwareLatencyMs = SettingsManager.hardwareAudioLatencyMs;
+    final hardwareLatencyMs = PartySyncCoordinator._effectiveHardwareLatencyMs;
     final bluetoothDelayMs = PartySyncCoordinator._effectiveBluetoothDelayMs;
     final latencyOffsetMs = bluetoothDelayMs + hardwareLatencyMs;
 

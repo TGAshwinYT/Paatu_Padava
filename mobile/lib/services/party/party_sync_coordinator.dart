@@ -104,6 +104,10 @@ class PartySyncCoordinator {
       ValueNotifier<Map<String, SpeakerRole>>(const {});
   static final ValueNotifier<Map<String, int>> peerCalibrationDelayMsNotifier =
       ValueNotifier<Map<String, int>>(const {});
+  static final ValueNotifier<Map<String, double>> peerVolumeNotifier =
+      ValueNotifier<Map<String, double>>(const {});
+  static final ValueNotifier<Map<String, bool>> peerMutedNotifier =
+      ValueNotifier<Map<String, bool>>(const {});
   static final ValueNotifier<String?> partyCodeNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<String?> partyPinNotifier = ValueNotifier<String?>(null);
   static final ValueNotifier<int> clockOffsetMsNotifier = ValueNotifier<int>(0);
@@ -193,8 +197,16 @@ class PartySyncCoordinator {
       _setSyncProfileImpl(profile);
   static void handleSyncProfile(Map<String, dynamic> payload) =>
       _handleSyncProfileImpl(payload);
-  static Future<void> sendIdentifySpeaker(String targetPeerId) =>
-      _sendIdentifySpeakerImpl(targetPeerId);
+  /// Combined manual + session-only acoustic calibration delay (in ms).
+  static int get _effectiveHardwareLatencyMs =>
+      SettingsManager.hardwareAudioLatencyMs +
+      (peerCalibrationDelayMsNotifier.value[_clientId] ?? 0);
+
+  static Future<void> sendIdentifySpeaker(
+    String targetPeerId, {
+    int? playAtEpochMs,
+  }) =>
+      _sendIdentifySpeakerImpl(targetPeerId, playAtEpochMs: playAtEpochMs);
   static void handleIdentifySpeaker(Map<String, dynamic> payload) =>
       _handleIdentifySpeakerImpl(payload);
   static void broadcastCalibrationDelay(String targetPeerId, int delayMs) =>
@@ -205,6 +217,14 @@ class PartySyncCoordinator {
       _broadcastSpeakerRolesImpl(assignments);
   static void handleSpeakerRoleMap(Map<String, dynamic> payload) =>
       _handleSpeakerRoleMapImpl(payload);
+  static void broadcastPeerMix(String peerId, {double? volume, bool? muted}) =>
+      _broadcastPeerMixImpl(peerId, volume: volume, muted: muted);
+  static void handlePeerMix(Map<String, dynamic> payload) =>
+      _handlePeerMixImpl(payload);
+  static void sendExcludePeer(String targetPeerId, String reason) =>
+      _sendExcludePeerImpl(targetPeerId, reason);
+  static void handleExcludePeer(Map<String, dynamic> payload) =>
+      _handleExcludePeerImpl(payload);
 
   /// User-friendly name for this local phone device
   static String get localDeviceName {

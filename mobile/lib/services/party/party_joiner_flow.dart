@@ -102,6 +102,12 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
       case 'calibration_delay':
         PartySyncCoordinator.handleCalibrationDelay(payload);
         break;
+      case 'peer_mix':
+        PartySyncCoordinator.handlePeerMix(payload);
+        break;
+      case 'exclude_peer':
+        PartySyncCoordinator.handleExcludePeer(payload);
+        break;
     }
   };
 
@@ -191,6 +197,22 @@ Future<bool> _joinPartyImpl(String rawCode, {String? pin}) async {
         callback: (payload) {
           if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
           PartySyncCoordinator.handleCalibrationDelay(payload);
+        },
+      );
+
+      ch.onBroadcast(
+        event: 'peer_mix',
+        callback: (payload) {
+          if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+          PartySyncCoordinator.handlePeerMix(payload);
+        },
+      );
+
+      ch.onBroadcast(
+        event: 'exclude_peer',
+        callback: (payload) {
+          if (!PartySyncCoordinator._isValidSessionPayload(payload)) return;
+          PartySyncCoordinator.handleExcludePeer(payload);
         },
       );
 

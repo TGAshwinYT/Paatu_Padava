@@ -44,7 +44,7 @@ dependencies:
   html_unescape: ^2.0.0
 
   # UI / UX Utilities
-  cached_network_image: ^3.3.1
+  cached_network_image: ^4.1.1
   flutter_cache_manager: ^3.3.1
   google_fonts: ^6.1.0
   uuid: ^4.6.0

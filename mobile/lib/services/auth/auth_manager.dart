@@ -318,6 +318,10 @@ class AuthManager {
     required supa.OtpType type,
     String? newPassword,
   }) async {
+    // Validate new password BEFORE consuming the single-use recovery OTP.
+    if (type == supa.OtpType.recovery && newPassword != null && newPassword.isNotEmpty) {
+      SupabaseService.validatePassword(newPassword);
+    }
     final res = await SupabaseService.verifyEmailOtp(
       email: email,
       token: code,

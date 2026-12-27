@@ -13,7 +13,7 @@ class OtpVerificationStep extends StatefulWidget {
   final bool isLoading;
   final String? errorMessage;
   final Future<void> Function(String code, String? newPassword) onVerify;
-  final Future<void> Function() onResend;
+  final Future<bool> Function() onResend;
   final VoidCallback onChangeEmail;
 
   const OtpVerificationStep({
@@ -77,8 +77,8 @@ class _OtpVerificationStepState extends State<OtpVerificationStep> {
     if (_cooldownSeconds > 0 || _resending || widget.isLoading) return;
     setState(() => _resending = true);
     try {
-      await widget.onResend();
-      if (mounted) _startCooldown();
+      final sent = await widget.onResend();
+      if (mounted && sent) _startCooldown();
     } finally {
       if (mounted) setState(() => _resending = false);
     }

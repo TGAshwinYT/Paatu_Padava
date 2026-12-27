@@ -53,6 +53,7 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
       setState(() => _errorMessage = 'Please enter the 6-digit verification code.');
       return;
     }
+    final nav = Navigator.of(context, rootNavigator: true);
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -63,14 +64,15 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
         code: code,
         type: OtpType.signup,
       );
-      if (!mounted) return;
-      setState(() => _isLoading = false);
       if (ok) {
-        final nav = Navigator.of(context, rootNavigator: true);
+        if (mounted) setState(() => _isLoading = false);
         nav.pop();
         nav.push(MaterialPageRoute(builder: (_) => const OnboardingScreen()));
-      } else {
-        setState(() => _errorMessage = 'Verification could not be completed. Please try again.');
+      } else if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Verification could not be completed. Please try again.';
+        });
       }
     } catch (e) {
       if (!mounted) return;
@@ -81,28 +83,30 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
     }
   }
 
-  Future<void> _resendSignupOtp() async {
+  Future<bool> _resendSignupOtp() async {
     setState(() => _errorMessage = null);
     try {
       await AuthManager.resendSignupOtp(_pendingEmail);
-      if (!mounted) return;
+      if (!mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('A new 6-digit code has been sent to your email.'),
           backgroundColor: Color(0xFF9333EA),
         ),
       );
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _errorMessage = e.toString());
+      return false;
     }
   }
 
-  Future<void> _sendResetOtp() async {
+  Future<bool> _sendResetOtp() async {
     final email = _enteringForgotEmail ? _emailCtrl.text.trim() : _pendingEmail;
     if (email.isEmpty) {
       setState(() => _errorMessage = 'Please enter your email address.');
-      return;
+      return false;
     }
     setState(() {
       _isLoading = true;
@@ -110,18 +114,20 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
     });
     try {
       await AuthManager.sendPasswordResetOtp(email);
-      if (!mounted) return;
+      if (!mounted) return true;
       setState(() {
         _isLoading = false;
         _pendingEmail = email;
         _enteringForgotEmail = false;
       });
+      return true;
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() {
         _isLoading = false;
         _errorMessage = e.toString();
       });
+      return false;
     }
   }
 
@@ -134,6 +140,8 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
       setState(() => _errorMessage = 'Please enter your new password.');
       return;
     }
+    final nav = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(nav.context);
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -145,11 +153,8 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
         type: OtpType.recovery,
         newPassword: newPassword,
       );
-      if (!mounted) return;
-      setState(() => _isLoading = false);
       if (ok) {
-        final nav = Navigator.of(context, rootNavigator: true);
-        final messenger = ScaffoldMessenger.of(nav.context);
+        if (mounted) setState(() => _isLoading = false);
         nav.pop();
         messenger.showSnackBar(
           const SnackBar(
@@ -157,8 +162,11 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
             backgroundColor: Color(0xFF9333EA),
           ),
         );
-      } else {
-        setState(() => _errorMessage = 'Could not reset password. Please try again.');
+      } else if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'Could not reset password. Please try again.';
+        });
       }
     } catch (e) {
       if (!mounted) return;

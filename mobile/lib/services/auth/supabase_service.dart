@@ -136,7 +136,7 @@ class SupabaseService {
     }
   }
 
-  static String _mapOtpError(Object e) {
+  static String _mapOtpError(Object e, {bool isVerify = false}) {
     final msg = e is AuthException ? e.message.toLowerCase() : e.toString().toLowerCase();
     if (e is AuthRetryableFetchException || msg.contains('handshake')) {
       return 'Unable to reach the verification server. Please try again.';
@@ -144,8 +144,11 @@ class SupabaseService {
     if (msg.contains('rate limit') || msg.contains('too many') || msg.contains('security purposes')) {
       return 'Too many attempts. Please wait a minute before trying again.';
     }
-    if (msg.contains('expired') || msg.contains('invalid') || msg.contains('token')) {
+    if (isVerify && (msg.contains('expired') || msg.contains('invalid') || msg.contains('token'))) {
       return 'Invalid or expired verification code. Please check the code or request a new one.';
+    }
+    if (!isVerify && msg.contains('email') && (msg.contains('invalid') || msg.contains('format'))) {
+      return 'Please enter a valid email address.';
     }
     return e is AuthException ? e.message : 'Verification failed. Please try again.';
   }
@@ -318,7 +321,7 @@ class SupabaseService {
         type: type,
       );
     } on AuthException catch (e) {
-      throw _mapOtpError(e);
+      throw _mapOtpError(e, isVerify: true);
     } on SocketException {
       throw 'Unable to connect to the verification server. Please check your internet connection.';
     } on TimeoutException {

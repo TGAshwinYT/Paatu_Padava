@@ -2,9 +2,11 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import '../../../domain/models/song.dart';
 import '../../../services/audio/player_handler.dart';
+import '../../../services/storage/history_manager.dart';
 import '../../screens/library/history_screen.dart';
 import '../../screens/library/listening_recap_screen.dart';
 import '../../theme/app_theme.dart';
+import '../common/song_options_sheet.dart';
 
 /// Compact Spotify-inspired Recents shelf with Listening Stats shortcut and recent tracks.
 class RecentsShelf extends StatelessWidget {
@@ -159,6 +161,18 @@ class _RecentTrackCard extends StatelessWidget {
     final cachePx = AppDimensions.memCachePhysical(context, size);
     return GestureDetector(
       onTap: () => audioHandler.playSong(song, queue: queue),
+      onLongPress: () => SongOptionsSheet.show(
+        context,
+        song,
+        onRemove: () => HistoryManager.removeSong(song.id),
+        removeLabel: 'Remove from History',
+      ),
+      onSecondaryTap: () => SongOptionsSheet.show(
+        context,
+        song,
+        onRemove: () => HistoryManager.removeSong(song.id),
+        removeLabel: 'Remove from History',
+      ),
       child: SizedBox(
         width: size,
         child: Column(

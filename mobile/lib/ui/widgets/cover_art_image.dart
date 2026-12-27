@@ -129,12 +129,18 @@ class _CoverArtImageState extends State<CoverArtImage> {
       }
     }
 
-    final isAlreadyHighRes = _resolvedUrl != null &&
-        (_resolvedUrl!.contains('500x500') ||
-         _resolvedUrl!.contains('i.scdn.co') ||
-         _resolvedUrl!.contains('mzstatic.com') ||
-         _resolvedUrl!.contains('aac.saavncdn.com') ||
-         _resolvedUrl!.contains('dzcdn.net'));
+    final urlForCheck = _resolvedUrl ?? '';
+    final isLowResSaavn = urlForCheck.contains('50x50') || urlForCheck.contains('150x150');
+    final isAlreadyHighRes = urlForCheck.isNotEmpty &&
+        (urlForCheck.contains('500x500') ||
+         urlForCheck.contains('i.scdn.co') ||
+         urlForCheck.contains('mzstatic.com') ||
+         (urlForCheck.contains('c.saavncdn.com') && !isLowResSaavn) ||
+         urlForCheck.contains('dzcdn.net') ||
+         urlForCheck.contains('=w544-h544') ||
+         urlForCheck.contains('=w1000-h1000') ||
+         urlForCheck.contains('=s544') ||
+         urlForCheck.contains('=s1000'));
 
     if (widget.autoResolve && !isAlreadyHighRes) {
       final token = _resolveToken;
@@ -243,6 +249,8 @@ class _CoverArtImageState extends State<CoverArtImage> {
                 fit: BoxFit.cover,
                 memCacheWidth: effectiveCacheWidth,
                 memCacheHeight: effectiveCacheHeight,
+                fadeInDuration: const Duration(milliseconds: 120),
+                fadeOutDuration: const Duration(milliseconds: 80),
                 placeholder: (_, __) => _buildPlaceholder(radius),
                 errorWidget: (_, __, ___) => widget.errorWidget ?? _buildPlaceholder(radius),
               ),
@@ -263,6 +271,8 @@ class _CoverArtImageState extends State<CoverArtImage> {
           fit: widget.fit,
           memCacheWidth: effectiveCacheWidth,
           memCacheHeight: effectiveCacheHeight,
+          fadeInDuration: const Duration(milliseconds: 120),
+          fadeOutDuration: const Duration(milliseconds: 80),
           placeholder: (_, __) => _buildPlaceholder(radius),
           errorWidget: (_, __, ___) => widget.errorWidget ?? _buildPlaceholder(radius),
         ),

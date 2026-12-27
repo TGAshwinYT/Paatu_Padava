@@ -43,6 +43,16 @@ extension QueueLoaderExt on AudioQueueHandler {
     onSongChanged?.call(activeSong);
   }
 
+  Future<void> _rampLoadVolume(double from, double to, int token) async {
+    try {
+      for (int i = 1; i <= 6; i++) {
+        if (token != _sessionToken) return;
+        await player.setVolume(from + (to - from) * (i / 6.0));
+        await Future.delayed(const Duration(milliseconds: 28));
+      }
+    } catch (_) {}
+  }
+
   Future<void> _loadQueueImpl(
     List<dynamic> tracks, {
     int initialIndex = 0,
@@ -79,6 +89,15 @@ extension QueueLoaderExt on AudioQueueHandler {
         await _crossfadeEngine.cancelCrossfade(snapActiveToFull: false);
       } catch (e) {
         AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+      }
+      final didSoftFadeOut = autoPlay &&
+          !isPartyDriven &&
+          !PartySyncCoordinator.isActive &&
+          player.playing &&
+          SettingsManager.crossfadeSeconds > 0;
+      if (didSoftFadeOut) {
+        await _rampLoadVolume(player.volume.clamp(0.0, 1.0), 0.0, token);
+        if (token != _sessionToken) return;
       }
       try {
         await player.stop();
@@ -168,7 +187,8 @@ extension QueueLoaderExt on AudioQueueHandler {
         if (!PartySyncCoordinator.isActive) {
           final next = nextTrack;
           if (next != null) {
-            final nextSrc = await _buildAudioSource(next.toSong(), allowNetworkResolve: true);
+            // Next track attaches only if cached/local; uncached loads in background.
+            final nextSrc = await _buildAudioSource(next.toSong(), allowNetworkResolve: false);
             if (currentRequestId != _loadRequestId || token != _sessionToken) return;
             if (nextSrc != null) {
               sources.add(nextSrc);
@@ -236,7 +256,7 @@ extension QueueLoaderExt on AudioQueueHandler {
 
       final targetNorm = getEffectiveVolumeForSong(activeSong);
       try {
-        await player.setVolume(targetNorm);
+        await player.setVolume(didSoftFadeOut ? 0.0 : targetNorm);
       } catch (e) {
         AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
       }
@@ -254,10 +274,10 @@ extension QueueLoaderExt on AudioQueueHandler {
           player.play().catchError((e, st) {
             AppLogger.recordError(e, st, context: 'player.play in loadQueue');
           });
-          try {
-            await player.setVolume(targetNorm);
-          } catch (e) {
-            AppLogger.debug('AudioQueueHandler', 'Handled exception: $e');
+          if (didSoftFadeOut) {
+            await _rampLoadVolume(0.0, targetNorm, token);
+          } else {
+            try { await player.setVolume(targetNorm); } catch (_) {}
           }
           _startVolumeWatchdog(activeSong);
         } else {
@@ -307,6 +327,7 @@ extension QueueLoaderExt on AudioQueueHandler {
                   initialPosition: Duration.zero,
                 );
                 if (token == _sessionToken && autoPlay) {
+                  await player.setVolume(targetNorm);
                   await _ensureAudioSessionActive();
                   player.play().catchError((err, st) {
                     AppLogger.recordError(err, st, context: 'player.play retry in loadQueue');
@@ -315,6 +336,7 @@ extension QueueLoaderExt on AudioQueueHandler {
                 return;
               }
             } catch (retryErr, retryStack) {
+              try { await player.setVolume(targetNorm); } catch (_) {}
               DefaultStreamResolver.recordTrace(activeSong.id, 're-resolve retry failed: $retryErr');
               AppLogger.recordError(retryErr, retryStack, context: 'AudioQueueHandler.loadQueue setAudioSource retry');
               await handlePlaybackError(retryErr, retryStack, context: 'loadQueue');
@@ -322,6 +344,7 @@ extension QueueLoaderExt on AudioQueueHandler {
             }
           }
         }
+        try { await player.setVolume(targetNorm); } catch (_) {}
         DefaultStreamResolver.recordTrace(activeSong.id, 'setAudioSource fatal: $e');
         AppLogger.recordError(e, stack, context: 'AudioQueueHandler.loadQueue setAudioSource');
         await handlePlaybackError(e, stack, context: 'loadQueue');

@@ -133,6 +133,8 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                         "attenuation" to currentVocalAttenuation,
                         "stereoBalance" to effectiveBalance,
                         "stereoBalanceSupported" to true,
+                        "bassBoostSupported" to (bassBoost?.strengthSupported == true),
+                        "virtualizerSupported" to (virtualizer?.strengthSupported == true),
                         "mode" to when {
                             isRustDsp -> "rust_dsp_pipeline"
                             karaokeAttached -> (karaokeStatus["mode"] ?: "exo_center_cancellation")
@@ -163,7 +165,7 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                             val clamped = level.coerceIn(range[0].toInt(), range[1].toInt()).toShort()
                             cachedBandLevels[band] = clamped
                             eq.setBandLevel(band.toShort(), clamped)
-                            eq.enabled = true
+                            if (!eq.enabled) eq.enabled = true
                         }
                     }
                     result.success(true)
@@ -189,7 +191,7 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                             cachedBandLevels[i] = clamped
                             eq.setBandLevel(i.toShort(), clamped)
                         }
-                        eq.enabled = true
+                        if (!eq.enabled) eq.enabled = true
                     }
                     result.success(true)
                 } catch (_: Exception) {
@@ -200,11 +202,13 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                 val strength = (call.argument<Number>("strength")?.toInt() ?: 0).coerceIn(0, 1000)
                 try {
                     val s = strength.toShort()
+                    val changed = cachedBassStrength != s
                     cachedBassStrength = s
                     bassBoost?.let { bb ->
                         if (bb.strengthSupported) {
-                            bb.setStrength(s)
-                            bb.enabled = strength > 0
+                            val wantEnabled = strength > 0
+                            if (changed) bb.setStrength(s)
+                            if (bb.enabled != wantEnabled) bb.enabled = wantEnabled
                         }
                     }
                     result.success(true)
@@ -216,11 +220,13 @@ class AudioDspBridge private constructor(private val appContext: Context) {
                 val strength = (call.argument<Number>("strength")?.toInt() ?: 0).coerceIn(0, 1000)
                 try {
                     val s = strength.toShort()
+                    val changed = cachedVirtualizerStrength != s
                     cachedVirtualizerStrength = s
                     virtualizer?.let { vz ->
                         if (vz.strengthSupported) {
-                            vz.setStrength(s)
-                            vz.enabled = strength > 0
+                            val wantEnabled = strength > 0
+                            if (changed) vz.setStrength(s)
+                            if (vz.enabled != wantEnabled) vz.enabled = wantEnabled
                         }
                     }
                     result.success(true)

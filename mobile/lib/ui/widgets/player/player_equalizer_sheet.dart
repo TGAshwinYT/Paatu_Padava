@@ -191,7 +191,6 @@ class PlayerEqualizerSheet {
                                             min: -10.0,
                                             max: 10.0,
                                             onChanged: (val) {
-                                              SettingsManager.setEqBand(index, val);
                                               EqualizerService.setBandLevel(index, val);
                                             },
                                           ),
@@ -382,7 +381,6 @@ class PlayerEqualizerSheet {
         ),
         onSelected: (selected) {
           if (selected) {
-            SettingsManager.setEqPreset(presetKey);
             EqualizerService.setPreset(presetKey);
           }
         },

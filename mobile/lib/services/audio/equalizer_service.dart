@@ -17,6 +17,8 @@ class EqualizerService {
   static bool _isBound = false;
   static bool _useMediaKitFilter = false;
   static bool _isDspAvailable = false;
+  static bool _nativeBassBoostSupported = false;
+  static bool _nativeVirtualizerSupported = false;
   static int _hardwareBandCount = 5;
 
   static int? get activeSessionId => _activeSessionId;
@@ -30,6 +32,15 @@ class EqualizerService {
   static Timer? _throttleTimer;
   static Timer? _vocalIpcThrottleTimer;
   static double? _pendingVocalDspValue;
+  static const Duration _fxThrottleDuration = Duration(milliseconds: 45);
+  static Timer? _bassIpcThrottleTimer;
+  static int? _pendingBassStrength;
+  static int? _lastSentBassStrength;
+  static Timer? _virtIpcThrottleTimer;
+  static int? _pendingVirtStrength;
+  static int? _lastSentVirtStrength;
+  static Timer? _bandsIpcThrottleTimer;
+  static bool _bandsFlushPending = false;
 
   static VoidCallback? _eqBandsListener;
   static VoidCallback? _bassBoostListener;
@@ -125,6 +136,10 @@ class EqualizerService {
       ]);
       final dspStatus = results[0] as Map<String, dynamic>;
       _isDspAvailable = dspStatus['attached'] == true;
+      _nativeBassBoostSupported = dspStatus['bassBoostSupported'] == true;
+      _nativeVirtualizerSupported = dspStatus['virtualizerSupported'] == true;
+      _lastSentBassStrength = null;
+      _lastSentVirtStrength = null;
       _hardwareBandCount = results[1] as int;
       debugPrint('[EqualizerService] Bound to Android AudioSession: $sessionId (DSP: $_isDspAvailable, bands: $_hardwareBandCount)');
 
@@ -143,10 +158,10 @@ class EqualizerService {
       if (!isNeutral) {
         await Future.wait([
           if (SettingsManager.bassBoost > 0.0)
-            _channel.invokeMethod('setBassBoostStrength', {'strength': (SettingsManager.bassBoost * 1000).round()}),
+            _sendBassBoostNow((SettingsManager.bassBoost * 1000).round()),
           if (SettingsManager.virtualizer > 0.0)
-            _channel.invokeMethod('setVirtualizerStrength', {'strength': (SettingsManager.virtualizer * 1000).round()}),
-          applyCurrentBands(),
+            _sendVirtualizerNow((SettingsManager.virtualizer * 1000).round()),
+          _sendCurrentBandsNow(),
         ]);
       }
     } catch (e) {
@@ -285,6 +300,8 @@ class EqualizerService {
   static Future<bool> refreshDspStatus() async {
     final status = await AudioPlatform.getDspStatus();
     _isDspAvailable = status['attached'] == true;
+    _nativeBassBoostSupported = status['bassBoostSupported'] == true;
+    _nativeVirtualizerSupported = status['virtualizerSupported'] == true;
     if (_isDspAvailable && _vocalAttenuation > 0.0) {
       await AudioPlatform.setVocalCancellation(_vocalAttenuation);
       isDspActiveNotifier.value = true;
@@ -341,8 +358,25 @@ class EqualizerService {
   }
 
   /// Converts dB gains (-10.0 to +10.0 dB) to millibels (-1000 to +1000 mB) and sends to native.
-  /// When native DSP is active, preserves clean baseline EQ without artificial mid scoops.
+  /// Throttled during rapid slider drags to prevent audio HAL clicks/pops and libmpv filter rebuilds.
   static Future<void> applyCurrentBands() async {
+    if (!_useMediaKitFilter && defaultTargetPlatform != TargetPlatform.android) return;
+    if (!_useMediaKitFilter && (_activeSessionId == null || _activeSessionId == 0)) return;
+    if (_bandsIpcThrottleTimer?.isActive == true) {
+      _bandsFlushPending = true;
+      return;
+    }
+    _bandsIpcThrottleTimer = Timer(_fxThrottleDuration, () {
+      _bandsIpcThrottleTimer = null;
+      if (_bandsFlushPending) {
+        _bandsFlushPending = false;
+        _sendCurrentBandsNow();
+      }
+    });
+    await _sendCurrentBandsNow();
+  }
+
+  static Future<void> _sendCurrentBandsNow() async {
     if (_useMediaKitFilter) {
       try {
         final effectiveBands = calculateEffectiveBands(
@@ -362,12 +396,11 @@ class EqualizerService {
     try {
       final baseBands = SettingsManager.eqBands;
       final isDsp = isDspActiveNotifier.value;
-      final bassBoostRatio = isDsp
-          ? SettingsManager.bassBoost
-          : (SettingsManager.bassBoost + (_vocalAttenuation * 0.25)).clamp(0.0, 1.0);
-      final virtualizerRatio = isDsp
-          ? SettingsManager.virtualizer
-          : (SettingsManager.virtualizer + (_vocalAttenuation * 0.40)).clamp(0.0, 1.0);
+      // Avoid double-boosting on Android when native BassBoost/Virtualizer effects are active.
+      final bassBase = _nativeBassBoostSupported ? 0.0 : SettingsManager.bassBoost;
+      final virtBase = _nativeVirtualizerSupported ? 0.0 : SettingsManager.virtualizer;
+      final bassBoostRatio = isDsp ? bassBase : (bassBase + (_vocalAttenuation * 0.25)).clamp(0.0, 1.0);
+      final virtualizerRatio = isDsp ? virtBase : (virtBase + (_vocalAttenuation * 0.40)).clamp(0.0, 1.0);
       final effectiveVocalAttenuation = isDsp ? 0.0 : _vocalAttenuation;
 
       final effectiveBands = calculateEffectiveBands(
@@ -377,9 +410,7 @@ class EqualizerService {
         vocalAttenuation: effectiveVocalAttenuation,
       );
 
-      // Logarithmically interpolate effective bands to hardware band count
       final interpolated = interpolateBands(effectiveBands, _hardwareBandCount);
-      // Convert dB to millibels (1 dB = 100 mB)
       final targetBands = interpolated.map((dB) => (dB * 100).round()).toList();
       await _channel.invokeMethod('setAllBands', {'levels': targetBands});
     } catch (e) {
@@ -387,7 +418,7 @@ class EqualizerService {
     }
   }
 
-  /// Sends bass boost strength (0 to 1000) to native DSP and updates acoustic warmth
+  /// Sends bass boost strength (0 to 1000) to native DSP with 45 ms throttling and trailing send.
   static Future<void> applyBassBoost() async {
     if (_useMediaKitFilter) {
       await applyCurrentBands();
@@ -395,15 +426,36 @@ class EqualizerService {
     }
     if (defaultTargetPlatform != TargetPlatform.android) return;
     if (_activeSessionId == null || _activeSessionId == 0) return;
+    final strength = (SettingsManager.bassBoost * 1000).round().clamp(0, 1000);
+    if (strength == 0 || strength == 1000) {
+      _bassIpcThrottleTimer?.cancel();
+      _bassIpcThrottleTimer = null;
+      _pendingBassStrength = null;
+      await _sendBassBoostNow(strength);
+      return;
+    }
+    _pendingBassStrength = strength;
+    if (_bassIpcThrottleTimer?.isActive == true) return;
+    _bassIpcThrottleTimer = Timer(_fxThrottleDuration, () {
+      _bassIpcThrottleTimer = null;
+      final val = _pendingBassStrength;
+      _pendingBassStrength = null;
+      if (val != null) _sendBassBoostNow(val);
+    });
+  }
+
+  static Future<void> _sendBassBoostNow(int strength) async {
+    if (_lastSentBassStrength == strength) return;
+    _lastSentBassStrength = strength;
     try {
-      final strength = (SettingsManager.bassBoost * 1000).round();
       await _channel.invokeMethod('setBassBoostStrength', {'strength': strength});
     } catch (e) {
+      _lastSentBassStrength = null;
       debugPrint('[EqualizerService] applyBassBoost error: $e');
     }
   }
 
-  /// Sends virtualizer strength (0 to 1000) to native DSP and updates acoustic stage
+  /// Sends virtualizer strength (0 to 1000) to native DSP with 45 ms throttling and trailing send.
   static Future<void> applyVirtualizer() async {
     if (_useMediaKitFilter) {
       await applyCurrentBands();
@@ -411,10 +463,31 @@ class EqualizerService {
     }
     if (defaultTargetPlatform != TargetPlatform.android) return;
     if (_activeSessionId == null || _activeSessionId == 0) return;
+    final strength = (SettingsManager.virtualizer * 1000).round().clamp(0, 1000);
+    if (strength == 0 || strength == 1000) {
+      _virtIpcThrottleTimer?.cancel();
+      _virtIpcThrottleTimer = null;
+      _pendingVirtStrength = null;
+      await _sendVirtualizerNow(strength);
+      return;
+    }
+    _pendingVirtStrength = strength;
+    if (_virtIpcThrottleTimer?.isActive == true) return;
+    _virtIpcThrottleTimer = Timer(_fxThrottleDuration, () {
+      _virtIpcThrottleTimer = null;
+      final val = _pendingVirtStrength;
+      _pendingVirtStrength = null;
+      if (val != null) _sendVirtualizerNow(val);
+    });
+  }
+
+  static Future<void> _sendVirtualizerNow(int strength) async {
+    if (_lastSentVirtStrength == strength) return;
+    _lastSentVirtStrength = strength;
     try {
-      final strength = (SettingsManager.virtualizer * 1000).round();
       await _channel.invokeMethod('setVirtualizerStrength', {'strength': strength});
     } catch (e) {
+      _lastSentVirtStrength = null;
       debugPrint('[EqualizerService] applyVirtualizer error: $e');
     }
   }
@@ -464,8 +537,21 @@ class EqualizerService {
     _vocalIpcThrottleTimer?.cancel();
     _vocalIpcThrottleTimer = null;
     _pendingVocalDspValue = null;
+    _bassIpcThrottleTimer?.cancel();
+    _bassIpcThrottleTimer = null;
+    _pendingBassStrength = null;
+    _lastSentBassStrength = null;
+    _virtIpcThrottleTimer?.cancel();
+    _virtIpcThrottleTimer = null;
+    _pendingVirtStrength = null;
+    _lastSentVirtStrength = null;
+    _bandsIpcThrottleTimer?.cancel();
+    _bandsIpcThrottleTimer = null;
+    _bandsFlushPending = false;
     _vocalAttenuation = 0.0;
     _isDspAvailable = false;
+    _nativeBassBoostSupported = false;
+    _nativeVirtualizerSupported = false;
     isDspActiveNotifier.value = false;
     _sessionSub?.cancel();
     _sessionSub = null;

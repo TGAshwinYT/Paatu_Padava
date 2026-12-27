@@ -7,6 +7,7 @@ import '../../../services/audio/player_handler.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/mini_player.dart';
 import '../../widgets/common/song_tile.dart';
+import '../../widgets/common/song_options_sheet.dart';
 import '../../widgets/desktop/desktop_shell_scope.dart';
 import '../../widgets/desktop/desktop_track_table.dart';
 import '../../widgets/history/session_card.dart';
@@ -425,15 +426,44 @@ class _HistoryScreenState extends State<HistoryScreen> {
                                   song: song,
                                   queue: group.value.map((e) => e.track.toSong()).toList(),
                                   index: index,
+                                  showDownload: false,
                                   playbackContext: const PlaybackContext(
                                     id: 'history',
                                     title: 'Listening History',
                                     type: 'history',
                                   ),
-                                  onRemove: () {
-                                    HistoryManager.removeSong(song.id);
-                                  },
-                                  removeTooltip: 'Remove',
+                                  onRemove: () => HistoryManager.removeSong(song.id),
+                                  removeTooltip: 'Remove from History',
+                                  customTrailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        tooltip: 'Remove from History',
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const Icon(
+                                          Icons.delete_outline_rounded,
+                                          color: Color(0xFF94A3B8),
+                                          size: 20,
+                                        ),
+                                        onPressed: () => HistoryManager.removeSong(song.id),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'More options',
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const Icon(
+                                          Icons.more_vert_rounded,
+                                          color: Color(0xFF94A3B8),
+                                          size: 20,
+                                        ),
+                                        onPressed: () => SongOptionsSheet.show(
+                                          context,
+                                          song,
+                                          onRemove: () => HistoryManager.removeSong(song.id),
+                                          removeLabel: 'Remove from History',
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 );
                               },
                               childCount: group.value.length,

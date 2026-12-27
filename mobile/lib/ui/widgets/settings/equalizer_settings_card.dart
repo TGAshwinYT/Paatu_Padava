@@ -22,8 +22,7 @@ class EqualizerSettingsCard extends StatelessWidget {
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         onSelected: (_) {
-          SettingsManager.setEqPreset(presetKey);
-          EqualizerService.applyCurrentBands();
+          EqualizerService.setPreset(presetKey);
         },
       ),
     );
@@ -198,7 +197,6 @@ class EqualizerSettingsCard extends StatelessWidget {
                               min: -10.0,
                               max: 10.0,
                               onChanged: (val) {
-                                SettingsManager.setEqBand(index, val);
                                 EqualizerService.setBandLevel(index, val);
                               },
                             ),

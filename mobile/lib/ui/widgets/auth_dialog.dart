@@ -7,6 +7,7 @@ import '../screens/onboarding_screen.dart';
 import '../theme/app_dimensions.dart';
 import 'auth/auth_otp_flow.dart';
 import 'auth/auth_signed_in_profile_card.dart';
+import 'auth/turnstile_captcha_widget.dart';
 import 'guest_playlist_import_dialog.dart';
 
 enum _AuthStep { form, signupOtp, forgotPassword }
@@ -38,6 +39,8 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
   final TextEditingController _regEmailCtrl = TextEditingController();
   final TextEditingController _regPassCtrl = TextEditingController();
 
+  final TurnstileCaptchaController _captchaCtrl = TurnstileCaptchaController();
+  String? _captchaToken;
   _AuthStep _step = _AuthStep.form;
   String _pendingOtpEmail = '';
   bool _autoSendSignupOtp = false;
@@ -85,8 +88,9 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
     });
 
     try {
-      final success = await AuthManager.login(email, pass);
+      final success = await AuthManager.login(email, pass, captchaToken: _captchaToken);
       if (!mounted) return;
+      _captchaCtrl.reset();
 
       setState(() => _isLoading = false);
 
@@ -116,6 +120,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
       }
     } catch (e) {
       if (!mounted) return;
+      _captchaCtrl.reset();
       final msg = ErrorHandler.resolve(e, context: 'AuthDialog._handleLogin').userMessage;
       final lower = msg.toLowerCase();
       setState(() {
@@ -144,8 +149,9 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
     });
 
     try {
-      final result = await AuthManager.registerWithResult(username, email, pass);
+      final result = await AuthManager.registerWithResult(username, email, pass, captchaToken: _captchaToken);
       if (!mounted) return;
+      _captchaCtrl.reset();
       setState(() => _isLoading = false);
 
       if (result == AuthActionResult.signedIn) {
@@ -170,6 +176,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
     } catch (e) {
       final err = ErrorHandler.resolve(e, context: 'AuthDialog._handleRegister');
       if (!mounted) return;
+      _captchaCtrl.reset();
       if (err.category == AppErrorCategory.authEmailExists || err.userMessage.toLowerCase().contains('already registered')) {
         setState(() {
           _isLoading = false;
@@ -233,6 +240,7 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
       }
     } catch (e) {
       if (!mounted) return;
+      _captchaCtrl.reset();
       final resolved = ErrorHandler.resolve(e, context: 'AuthDialog._handleGoogleSignIn');
       setState(() {
         _isLoading = false;
@@ -449,6 +457,10 @@ class _AuthDialogState extends State<AuthDialog> with SingleTickerProviderStateM
                   child: _tabController.index == 0
                       ? _buildSignInForm()
                       : _buildSignUpForm(),
+                ),
+                TurnstileCaptchaWidget(
+                  controller: _captchaCtrl,
+                  onTokenChanged: (t) => _captchaToken = t,
                 ),
 
                 const SizedBox(height: 12),

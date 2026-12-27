@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show OtpType;
 import '../../../services/auth/auth_manager.dart';
 import '../../screens/onboarding_screen.dart';
 import 'otp_verification_step.dart';
+import 'turnstile_captcha_widget.dart';
 
 /// Encapsulates the 6-digit signup OTP verification and forgot-password recovery
 /// steps so [AuthDialog] stays modular and under the 25 KB file-size limit.
@@ -26,6 +27,8 @@ class AuthOtpFlow extends StatefulWidget {
 
 class _AuthOtpFlowState extends State<AuthOtpFlow> {
   late final TextEditingController _emailCtrl;
+  final TurnstileCaptchaController _captchaCtrl = TurnstileCaptchaController();
+  String? _captchaToken;
   late bool _enteringForgotEmail;
   late String _pendingEmail;
   bool _isLoading = false;
@@ -37,7 +40,10 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
     _pendingEmail = widget.initialEmail.trim();
     _emailCtrl = TextEditingController(text: _pendingEmail);
     _enteringForgotEmail = widget.isForgotPassword;
-    if (widget.autoSendOnStart && !widget.isForgotPassword && _pendingEmail.isNotEmpty) {
+    if (widget.autoSendOnStart &&
+        !widget.isForgotPassword &&
+        _pendingEmail.isNotEmpty &&
+        !TurnstileCaptchaWidget.isSupported) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _resendSignupOtp());
     }
   }
@@ -86,7 +92,8 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
   Future<bool> _resendSignupOtp() async {
     setState(() => _errorMessage = null);
     try {
-      await AuthManager.resendSignupOtp(_pendingEmail);
+      await AuthManager.resendSignupOtp(_pendingEmail, captchaToken: _captchaToken);
+      _captchaCtrl.reset();
       if (!mounted) return true;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -113,7 +120,8 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
       _errorMessage = null;
     });
     try {
-      await AuthManager.sendPasswordResetOtp(email);
+      await AuthManager.sendPasswordResetOtp(email, captchaToken: _captchaToken);
+      _captchaCtrl.reset();
       if (!mounted) return true;
       setState(() {
         _isLoading = false;
@@ -177,10 +185,31 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
     }
   }
 
+  Widget _buildForgotEmailField() => Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF0D0B14),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: TextField(
+          controller: _emailCtrl,
+          keyboardType: TextInputType.emailAddress,
+          style: const TextStyle(color: Colors.white, fontSize: 14),
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.email_outlined, color: Colors.white38, size: 20),
+            hintText: 'Email Address',
+            hintStyle: TextStyle(color: Colors.white30, fontSize: 13),
+            border: InputBorder.none,
+            contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    Widget body;
     if (_enteringForgotEmail) {
-      return Column(
+      body = Column(
         key: const ValueKey('forgot_email_step'),
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -211,25 +240,7 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
                 style: const TextStyle(color: Colors.redAccent, fontSize: 12),
               ),
             ),
-          Container(
-            decoration: BoxDecoration(
-              color: const Color(0xFF0D0B14),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white12),
-            ),
-            child: TextField(
-              controller: _emailCtrl,
-              keyboardType: TextInputType.emailAddress,
-              style: const TextStyle(color: Colors.white, fontSize: 14),
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.email_outlined, color: Colors.white38, size: 20),
-                hintText: 'Email Address',
-                hintStyle: TextStyle(color: Colors.white30, fontSize: 13),
-                border: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              ),
-            ),
-          ),
+          _buildForgotEmailField(),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
@@ -253,10 +264,8 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
           ),
         ],
       );
-    }
-
-    if (widget.isForgotPassword) {
-      return OtpVerificationStep(
+    } else if (widget.isForgotPassword) {
+      body = OtpVerificationStep(
         email: _pendingEmail,
         title: 'Reset Password',
         subtitle: 'Enter the 6-digit code sent to',
@@ -271,18 +280,30 @@ class _AuthOtpFlowState extends State<AuthOtpFlow> {
           _errorMessage = null;
         }),
       );
+    } else {
+      body = OtpVerificationStep(
+        email: _pendingEmail,
+        title: 'Verify Your Email',
+        subtitle: 'Enter the 6-digit code we sent to',
+        submitLabel: 'Verify & Continue',
+        isLoading: _isLoading,
+        errorMessage: _errorMessage,
+        onVerify: _verifySignupOtp,
+        onResend: _resendSignupOtp,
+        onChangeEmail: widget.onCancel,
+      );
     }
 
-    return OtpVerificationStep(
-      email: _pendingEmail,
-      title: 'Verify Your Email',
-      subtitle: 'Enter the 6-digit code we sent to',
-      submitLabel: 'Verify & Continue',
-      isLoading: _isLoading,
-      errorMessage: _errorMessage,
-      onVerify: _verifySignupOtp,
-      onResend: _resendSignupOtp,
-      onChangeEmail: widget.onCancel,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        body,
+        TurnstileCaptchaWidget(
+          controller: _captchaCtrl,
+          onTokenChanged: (t) => _captchaToken = t,
+        ),
+      ],
     );
   }
 }

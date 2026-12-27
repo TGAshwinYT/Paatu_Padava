@@ -257,8 +257,12 @@ class AuthManager {
     unawaited(SupabaseService.syncPendingUserTaste());
   }
 
-  static Future<bool> login(String email, String password) async {
-    final res = await SupabaseService.signIn(email: email, password: password);
+  static Future<bool> login(String email, String password, {String? captchaToken}) async {
+    final res = await SupabaseService.signIn(
+      email: email,
+      password: password,
+      captchaToken: captchaToken,
+    );
     if (res?.user != null) {
       final accessToken = res?.session?.accessToken;
       if (accessToken == null || accessToken.isEmpty) {

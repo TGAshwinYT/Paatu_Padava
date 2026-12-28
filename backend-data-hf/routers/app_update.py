@@ -4,7 +4,7 @@ import os
 import re
 import time
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["app-update"])
 
 _CACHE_TTL_SECONDS = 900  # 15 minutes
+_STALE_TTL_SECONDS = 86_400  # 24 hours
+_GITHUB_TIMEOUT_SECONDS = 4.5
 _DEFAULT_REPO = "TGAshwinYT/Paatu_Padava_Build"
 _ALLOWED_REDIRECT_SUFFIXES = (
     ".githubusercontent.com",
@@ -26,6 +28,7 @@ _ALLOWED_REDIRECT_SUFFIXES = (
 _cache_lock = asyncio.Lock()
 _cached_releases: List[Dict[str, Any]] = []
 _cache_expires_at: float = 0.0
+_stale_expires_at: float = 0.0
 
 _SEMVER_RE = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:\+(\d+))?", re.IGNORECASE)
 _BUILD_TAG_RE = re.compile(r"build[-_]?(\d+)", re.IGNORECASE)
@@ -134,7 +137,7 @@ def _github_headers(token: str, accept: str = "application/vnd.github+json") -> 
 
 
 async def _fetch_releases(force_refresh: bool = False) -> List[Dict[str, Any]]:
-    global _cached_releases, _cache_expires_at
+    global _cached_releases, _cache_expires_at, _stale_expires_at
     now = time.monotonic()
     if not force_refresh and _cached_releases and now < _cache_expires_at:
         return _cached_releases
@@ -147,24 +150,28 @@ async def _fetch_releases(force_refresh: bool = False) -> List[Dict[str, Any]]:
         repo, token = _get_repo_config()
         if not token:
             logger.warning("[AppUpdate] PRIVATE_RELEASES_TOKEN is not configured.")
-            return []
+            raise HTTPException(status_code=503, detail="Release check service is not configured")
 
         url = f"https://api.github.com/repos/{repo}/releases?per_page=10"
         try:
-            async with httpx.AsyncClient(timeout=8.0) as client:
+            async with httpx.AsyncClient(timeout=_GITHUB_TIMEOUT_SECONDS) as client:
                 resp = await client.get(url, headers=_github_headers(token))
-            if resp.status_code != 200:
-                logger.warning("[AppUpdate] GitHub releases fetch returned HTTP %s", resp.status_code)
-                return _cached_releases
-            data = resp.json()
-            if isinstance(data, list):
-                releases = [r for r in data if isinstance(r, dict) and not r.get("draft")]
-                _cached_releases = releases
-                _cache_expires_at = time.monotonic() + _CACHE_TTL_SECONDS
-                return releases
+            if resp.status_code == 200:
+                data = resp.json()
+                if isinstance(data, list):
+                    releases = [r for r in data if isinstance(r, dict) and not r.get("draft")]
+                    _cached_releases = releases
+                    _cache_expires_at = time.monotonic() + _CACHE_TTL_SECONDS
+                    _stale_expires_at = time.monotonic() + _STALE_TTL_SECONDS
+                    return releases
+            logger.warning("[AppUpdate] GitHub releases fetch returned HTTP %s", resp.status_code)
         except Exception as exc:
             logger.warning("[AppUpdate] Failed to fetch GitHub releases: %s", exc)
-        return _cached_releases
+
+        # Serve up to 24h stale backup if GitHub is temporarily down; otherwise 503.
+        if _cached_releases and time.monotonic() < _stale_expires_at:
+            return _cached_releases
+        raise HTTPException(status_code=503, detail="Unable to reach release service")
 
 
 def _select_target_release(releases: List[Dict[str, Any]], tag: Optional[str] = None) -> Optional[Dict[str, Any]]:
@@ -235,10 +242,11 @@ async def check_app_update(
     latest = _select_target_release(releases)
     if not latest:
         return {
-            "available": False,
+            "available": True,
             "update_available": False,
             "force_update": False,
-            "reason": "no_releases_configured",
+            "latest_version": "",
+            "changelog": [],
         }
 
     tag_name = str(latest.get("tag_name") or "")
@@ -260,7 +268,9 @@ async def check_app_update(
     download_url = ""
     if asset:
         base_url = str(request.base_url).rstrip("/")
-        download_url = f"{base_url}/api/app-update/download?platform={platform.lower()}&tag={tag_name}"
+        if base_url.startswith("http://") and "localhost" not in base_url and "127.0.0.1" not in base_url:
+            base_url = "https://" + base_url[7:]
+        download_url = f"{base_url}/api/app-update/download?platform={quote(platform.lower(), safe='')}&tag={quote(tag_name, safe='')}"
 
     return {
         "available": True,

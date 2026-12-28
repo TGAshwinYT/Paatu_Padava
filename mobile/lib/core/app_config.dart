@@ -7,6 +7,13 @@ class AppConfig {
     defaultValue: 'https://tgashwinyt-paatu-padava.hf.space',
   );
 
+  /// Optional slim Vercel update-check API base URL (tried first, falls back to [backendUrl]).
+  /// Set at build time via `--dart-define=VERCEL_UPDATE_BASE_URL=https://...`
+  static const String vercelUpdateBaseUrl = String.fromEnvironment(
+    'VERCEL_UPDATE_BASE_URL',
+    defaultValue: '',
+  );
+
   /// App Version String
   static const String appVersion = String.fromEnvironment(
     'APP_VERSION',

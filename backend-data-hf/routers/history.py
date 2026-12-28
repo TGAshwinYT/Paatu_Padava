@@ -9,6 +9,11 @@ from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 from repositories.history_repo import HistoryRepository
 from services.phonetic_search import CollectiveRewriteCache, record_persistent_click
+from services.search_index_writer import mark_played_over_30s
+
+
+class SearchClickPlayedPayload(BaseModel):
+    event_id: str = Field(..., min_length=1, max_length=128)
 
 class HistoryCreate(BaseModel):
     id: str
@@ -180,6 +185,19 @@ async def add_search_click_history(
     except Exception as e:
         await db.rollback()
         raise HTTPException(status_code=500, detail="Failed to track search click")
+
+@router.post("/search-click/played")
+async def mark_search_click_played(
+    payload: SearchClickPlayedPayload,
+    user: User = Depends(get_current_user),
+):
+    """
+    Marks an existing search_click_history event as played_over_30s=true
+    for learning-to-rank feedback.
+    """
+    updated = await mark_played_over_30s(payload.event_id, user_id=str(user.id))
+    return {"updated": updated}
+
 
 @router.get("/recent-searches")
 async def get_recent_searches(

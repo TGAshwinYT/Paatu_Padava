@@ -21,6 +21,7 @@ class AppUpdateInfo {
   final bool forceUpdate;
   final List<String> changelog;
   final String downloadUrl;
+  final String fallbackDownloadUrl;
   final String assetName;
   final int assetSizeBytes;
 
@@ -36,6 +37,7 @@ class AppUpdateInfo {
     required this.forceUpdate,
     required this.changelog,
     required this.downloadUrl,
+    this.fallbackDownloadUrl = '',
     required this.assetName,
     required this.assetSizeBytes,
   });
@@ -112,7 +114,45 @@ class AppUpdateService {
     await box.put(_skippedTagKey, tagName.trim());
   }
 
-  /// Checks `/api/app-update` for a newer app release.
+  /// Ordered base URLs for update checks: Vercel first (when configured), HF Spaces fallback.
+  static List<String> getCandidateBaseUrls({String? vercelUrl, String? hfUrl}) {
+    final v = (vercelUrl ?? AppConfig.vercelUpdateBaseUrl).trim().replaceAll(RegExp(r'/+$'), '');
+    final h = (hfUrl ?? AppConfig.backendUrl).trim().replaceAll(RegExp(r'/+$'), '');
+    return [
+      if (v.isNotEmpty) v,
+      if (h.isNotEmpty && h != v) h,
+    ];
+  }
+
+  static Future<http.Response?> _fetchUpdateWithFallback({
+    required String currentVersion,
+    required int currentBuild,
+    required String platform,
+    List<String>? baseUrls,
+  }) async {
+    final candidates = baseUrls ?? getCandidateBaseUrls();
+    for (final base in candidates) {
+      final uri = Uri.parse('$base/api/app-update').replace(
+        queryParameters: {
+          'current': currentVersion,
+          'build': '$currentBuild',
+          'platform': platform,
+        },
+      );
+      try {
+        final resp = await http.get(uri).timeout(const Duration(seconds: 6));
+        if (resp.statusCode == 200) {
+          return resp;
+        }
+        AppLogger.debug('AppUpdateService', 'Update check $base returned HTTP ${resp.statusCode}; trying fallback');
+      } catch (e) {
+        AppLogger.debug('AppUpdateService', 'Update check $base failed ($e); trying fallback');
+      }
+    }
+    return null;
+  }
+
+  /// Checks `/api/app-update` for a newer app release (Vercel first, HF fallback).
   /// When [manual] is `false`, throttles automatic checks to once every 24h
   /// and suppresses optional updates the user previously skipped.
   static Future<AppUpdateInfo?> checkForUpdate({bool manual = false}) async {
@@ -131,19 +171,12 @@ class AppUpdateService {
       final currentBuild = int.tryParse(pkg.buildNumber.trim()) ?? 0;
       final platform = _currentPlatform();
 
-      final uri = Uri.parse('${AppConfig.backendUrl}/api/app-update').replace(
-        queryParameters: {
-          'current': currentVersion,
-          'build': '$currentBuild',
-          'platform': platform,
-        },
+      final response = await _fetchUpdateWithFallback(
+        currentVersion: currentVersion,
+        currentBuild: currentBuild,
+        platform: platform,
       );
-
-      final response = await http.get(uri).timeout(const Duration(seconds: 6));
-      if (response.statusCode != 200) {
-        AppLogger.debug('AppUpdateService', 'Update check returned HTTP ${response.statusCode}');
-        return null;
-      }
+      if (response == null) return null;
       if (box != null) {
         await box.put(_lastCheckKey, nowMs);
       }
@@ -183,6 +216,11 @@ class AppUpdateService {
           ? rawChangelog.map((e) => e.toString().trim()).where((e) => e.isNotEmpty).toList()
           : const <String>[];
 
+      final primaryDl = (data['download_url'] ?? '').toString().trim();
+      final hfBase = AppConfig.backendUrl.trim().replaceAll(RegExp(r'/+$'), '');
+      final hfDl = (primaryDl.isNotEmpty && hfBase.isNotEmpty && tagName.isNotEmpty)
+          ? '$hfBase/api/app-update/download?platform=$platform&tag=${Uri.encodeQueryComponent(tagName)}'
+          : '';
       return AppUpdateInfo(
         currentVersion: currentVersion,
         currentBuild: pkg.buildNumber.trim(),
@@ -194,7 +232,8 @@ class AppUpdateService {
         updateAvailable: updateAvailable,
         forceUpdate: forceUpdate,
         changelog: changelog,
-        downloadUrl: (data['download_url'] ?? '').toString().trim(),
+        downloadUrl: primaryDl,
+        fallbackDownloadUrl: (hfDl.isNotEmpty && hfDl != primaryDl) ? hfDl : '',
         assetName: (data['asset_name'] ?? '').toString().trim(),
         assetSizeBytes: int.tryParse('${data['asset_size_bytes'] ?? 0}') ?? 0,
       );

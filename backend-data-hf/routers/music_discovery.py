@@ -24,7 +24,9 @@ from services.spotify_import import (
 )
 
 logger = logging.getLogger(__name__)
+from services.search_index_writer import upsert_songs_index
 router = APIRouter(prefix="/api/music", tags=["music-discovery"])
+_bg_index_tasks: set = set()
 
 
 @router.get("/spotify/token", operation_id="get_spotify_token_v1")
@@ -156,7 +158,24 @@ async def search_tracks(
 ):
     """Global search across JioSaavn and YouTube catalogs with transliteration and deduplication."""
     try:
-        return await execute_search(query, q, user, db)
+        result = await execute_search(query, q, user, db)
+        if isinstance(result, dict):
+            global_matches = result.get("global_matches")
+            songs = (
+                (global_matches.get("songs") if isinstance(global_matches, dict) else None)
+                or result.get("songs")
+                or result.get("results")
+                or []
+            )
+        elif isinstance(result, list):
+            songs = result
+        else:
+            songs = []
+        if songs:
+            task = asyncio.create_task(upsert_songs_index(songs))
+            _bg_index_tasks.add(task)
+            task.add_done_callback(_bg_index_tasks.discard)
+        return result
     except (httpx.ConnectError, httpx.TimeoutException, asyncio.TimeoutError) as ue:
         logger.warning("Router Upstream Error (search): %s", ue)
         raise HTTPException(

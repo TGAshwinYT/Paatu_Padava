@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/platform/app_update_service.dart';
@@ -20,21 +21,47 @@ class UpdateAvailableDialog extends StatelessWidget {
     );
   }
 
+  Future<Uri?> _resolveRedirect(Uri uri) async {
+    final client = http.Client();
+    try {
+      final req = http.Request('GET', uri)..followRedirects = false;
+      final res = await client.send(req).timeout(const Duration(seconds: 4));
+      if (res.statusCode >= 300 && res.statusCode < 400) {
+        final loc = res.headers['location']?.trim() ?? '';
+        return loc.isNotEmpty ? Uri.tryParse(loc) : null;
+      }
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        return uri;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    } finally {
+      client.close();
+    }
+  }
+
   Future<void> _openDownload(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    final url = info.downloadUrl.trim();
-    if (url.isEmpty) {
+    final candidates = [
+      info.downloadUrl.trim(),
+      if (info.fallbackDownloadUrl.trim().isNotEmpty) info.fallbackDownloadUrl.trim(),
+    ].where((u) => u.isNotEmpty).toList();
+    if (candidates.isEmpty) {
       messenger.showSnackBar(
         const SnackBar(content: Text('Download link is unavailable right now.')),
       );
       return;
     }
-    final uri = Uri.tryParse(url);
-    if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Could not open download link.')),
-      );
+    for (final raw in candidates) {
+      final uri = Uri.tryParse(raw);
+      if (uri == null) continue;
+      final target = await _resolveRedirect(uri) ?? (candidates.length == 1 ? uri : null);
+      if (target != null && await launchUrl(target, mode: LaunchMode.externalApplication)) return;
     }
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Could not open download link.')),
+    );
   }
 
   @override

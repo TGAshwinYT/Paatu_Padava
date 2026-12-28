@@ -339,58 +339,63 @@ class _LyricsScreenState extends State<LyricsScreen> {
                     ),
                   ),
 
-                // 3.6. Vertical Apple Music Sing Vocal Attenuation Capsule Slider
+                // 4. Dynamic Bottom Dock (Floating Overlays + Playback Bar)
+                // Lays out SyncToLyricPill, LyricsSyncAdjusterBar, and KaraokeVocalSlider
+                // directly above the actual height of LyricsPlaybackBar on every device & text scale.
                 Positioned(
-                  bottom: _isFullscreen
-                      ? 36
-                      : (AppDimensions.isCompactHeight(context) ? 98 : 124),
-                  right: 14 + MediaQuery.paddingOf(context).right,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: audioHandler.isKaraokeModeNotifier,
-                    builder: (context, isKaraoke, _) {
-                      if (!isKaraoke) return const SizedBox.shrink();
-                      return const KaraokeVocalSlider();
-                    },
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(
+                          left: 16 + MediaQuery.paddingOf(context).left,
+                          right: 14 + MediaQuery.paddingOf(context).right,
+                          bottom: 10,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SyncToLyricPill(
+                                    visible: _isLrc && _isUserScrolling,
+                                    onTap: _syncToCurrentLyric,
+                                  ),
+                                  if (_showSyncAdjuster && _isLrc) ...[
+                                    const SizedBox(height: 10),
+                                    LyricsSyncAdjusterBar(
+                                      onClose: () => setState(() => _showSyncAdjuster = false),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            ValueListenableBuilder<bool>(
+                              valueListenable: audioHandler.isKaraokeModeNotifier,
+                              builder: (context, isKaraoke, _) {
+                                if (!isKaraoke) return const SizedBox.shrink();
+                                return const Padding(
+                                  padding: EdgeInsets.only(left: 10),
+                                  child: KaraokeVocalSlider(),
+                                );
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!_isFullscreen)
+                        LyricsPlaybackBar(song: currentSong)
+                      else
+                        SizedBox(height: MediaQuery.paddingOf(context).bottom + 12),
+                    ],
                   ),
                 ),
-
-                // 4. Floating Live Sync Timing Adjuster Pill
-                if (_showSyncAdjuster && _isLrc)
-                  Positioned(
-                    bottom: _isFullscreen
-                        ? 28
-                        : (AppDimensions.isCompactHeight(context) ? 94 : 116),
-                    left: 16 + MediaQuery.paddingOf(context).left,
-                    right: 16 + MediaQuery.paddingOf(context).right,
-                    child: LyricsSyncAdjusterBar(
-                      onClose: () => setState(() => _showSyncAdjuster = false),
-                    ),
-                  ),
-
-                // 4b. Floating "Sync to Lyric" Pill when user scrolls away
-                Positioned(
-                  bottom: (_isFullscreen
-                          ? 28.0
-                          : (AppDimensions.isCompactHeight(context) ? 94.0 : 116.0)) +
-                      (_showSyncAdjuster && _isLrc ? 68.0 : 0.0),
-                  left: 16 + MediaQuery.paddingOf(context).left,
-                  right: 16 + MediaQuery.paddingOf(context).right,
-                  child: Center(
-                    child: SyncToLyricPill(
-                      visible: _isLrc && _isUserScrolling,
-                      onTap: _syncToCurrentLyric,
-                    ),
-                  ),
-                ),
-
-                // 5. Glassmorphic Bottom Playback Controls (Hidden in Fullscreen)
-                if (!_isFullscreen)
-                  Positioned(
-                    bottom: 0,
-                    left: 0,
-                    right: 0,
-                    child: LyricsPlaybackBar(song: currentSong),
-                  ),
 
                 // 6. Floating Exit-Fullscreen Button
                 if (_isFullscreen)

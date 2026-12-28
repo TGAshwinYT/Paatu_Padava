@@ -71,7 +71,7 @@ class LyricsClient {
   static const int _maxMemoryCacheSize = 100;
 
   final Map<String, LyricsState> _memoryCache = {};
-  final Map<String, ({String title, String artist, String? album, int duration})> _trackMeta = {};
+  final Map<String, ({String title, String artist, String? album, int duration, String coverUrl, String source, String language})> _trackMeta = {};
   final Map<String, List<Map<String, dynamic>>> _candidatesCache = {};
 
   void _putCandidatesCache(String trackId, List<Map<String, dynamic>> candidates) {
@@ -421,10 +421,21 @@ class LyricsClient {
     required String artist,
     String? album,
     int durationSeconds = 0,
+    String coverUrl = '',
+    String source = '',
+    String language = '',
   }) async {
     if (trackId.isNotEmpty && title.isNotEmpty) {
       if (_trackMeta.length >= 200) _trackMeta.remove(_trackMeta.keys.first);
-      _trackMeta[trackId] = (title: title, artist: artist, album: album, duration: durationSeconds);
+      _trackMeta[trackId] = (
+        title: title,
+        artist: artist,
+        album: album,
+        duration: durationSeconds,
+        coverUrl: coverUrl,
+        source: source,
+        language: language,
+      );
     }
     // 1. In-memory LRU cache check (0ms)
     final cachedMem = _memoryCache[trackId];
@@ -471,6 +482,9 @@ class LyricsClient {
               artist: artist,
               album: album,
               durationSeconds: durationSeconds,
+              coverUrl: coverUrl,
+              source: source,
+              language: language,
               state: state,
             );
             return state;
@@ -845,6 +859,9 @@ class LyricsClient {
     required String artist,
     String? album,
     required int durationSeconds,
+    required String coverUrl,
+    required String source,
+    required String language,
     required LyricsState state,
   }) {
     if (state.status != LyricsStatus.loaded) return;
@@ -858,11 +875,12 @@ class LyricsClient {
         artist: artist,
         album: album ?? '',
         duration: durationSeconds,
-        coverUrl: '',
-        source: trackId.length == 11 ? 'youtube' : 'saavn',
+        coverUrl: coverUrl,
+        source: source.isNotEmpty ? source : 'saavn',
       ),
       text,
       romanizedLyrics: (roman != null && roman != text) ? roman : null,
+      language: language,
     );
   }
 
@@ -882,6 +900,9 @@ class LyricsClient {
         artist: meta.artist,
         album: meta.album,
         durationSeconds: durationSeconds > 0 ? durationSeconds : meta.duration,
+        coverUrl: meta.coverUrl,
+        source: meta.source,
+        language: meta.language,
         state: LyricsState.loaded(lrc, dualLyrics: dual),
       );
     }

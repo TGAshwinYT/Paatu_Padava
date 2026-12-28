@@ -632,7 +632,11 @@ class DownloadManager {
                 trackId: song.id,
                 title: song.title,
                 artist: song.artist,
+                album: song.album,
                 durationSeconds: song.duration,
+                coverUrl: song.coverUrl,
+                source: song.source,
+                language: song.language ?? '',
               )
               .then<LyricsState?>((s) => s)
               .timeout(const Duration(seconds: 6), onTimeout: () => null)

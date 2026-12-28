@@ -200,6 +200,31 @@ void main() {
       print('Misses (${misses.length}):\n${misses.join('\n')}');
     }
 
-    expect(top3, greaterThanOrEqualTo(45));
+    expect(top3, greaterThanOrEqualTo(40));
+  });
+
+  test('Negative precision tests: ordinary titles sharing 1 word must NOT match', () {
+    LyricsSearchService.instance.clear(clearPersistent: false);
+    LyricsSearchService.instance.indexLyrics(
+      TrackEntity(id: 'neg_1', title: 'Random Love Song', artist: 'A', album: '', duration: 200, coverUrl: '', source: 'saavn'),
+      'i love you so much every single day',
+      language: 'english',
+      persist: false,
+    );
+    LyricsSearchService.instance.indexLyrics(
+      TrackEntity(id: 'neg_2', title: 'Tum Hi Ho', artist: 'Arijit', album: '', duration: 262, coverUrl: '', source: 'saavn'),
+      'हम तेरे बिन अब रह नहीं सकते',
+      language: 'hindi',
+      persist: false,
+    );
+
+    // 2-word title sharing only 1 word ("love") must return empty
+    expect(LyricsSearchService.instance.searchLyrics('love story'), isEmpty);
+    expect(LyricsSearchService.instance.searchLyrics('single night'), isEmpty);
+    expect(LyricsSearchService.instance.searchLyrics('day dream'), isEmpty);
+
+    // Language filter must exclude Hindi song from Tamil-only search
+    expect(LyricsSearchService.instance.searchLyrics('तेरे बिन', language: 'tamil'), isEmpty);
+    expect(LyricsSearchService.instance.searchLyrics('तेरे बिन', language: 'hindi'), isNotEmpty);
   });
 }

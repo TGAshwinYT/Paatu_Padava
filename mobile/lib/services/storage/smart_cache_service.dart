@@ -264,10 +264,9 @@ class SmartCacheService {
     try {
       // Pre-fetch lyrics simultaneously in background
       unawaited(LyricsClient.instance.fetchLyrics(
-        trackId: song.id,
-        title: song.title,
-        artist: song.artist,
-        durationSeconds: song.duration,
+        trackId: song.id, title: song.title, artist: song.artist, album: song.album,
+        durationSeconds: song.duration, coverUrl: song.coverUrl, source: song.source,
+        language: song.language ?? '',
       ).catchError((_) => const LyricsState.idle()));
 
       // Resolve stream URL

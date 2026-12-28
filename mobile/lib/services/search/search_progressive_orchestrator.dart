@@ -294,7 +294,11 @@ class SearchProgressiveOrchestrator {
       List<Map<String, dynamic>> catArtists = [];
       try {
         catalogSongs = await LocalCatalogSearch.searchCatalogSongs(intent, language: effectiveLang, limit: limit);
-        final lyricHits = LyricsSearchService.instance.searchLyrics(intent.cleanQuery, limit: 6);
+        final lyricHits = LyricsSearchService.instance.searchLyrics(
+          intent.cleanQuery,
+          language: effectiveLang,
+          limit: 6,
+        );
         if (lyricHits.isNotEmpty) {
           final existingIds = catalogSongs.map((s) => s.id).toSet();
           final lyricSongs = <Song>[];
@@ -304,8 +308,9 @@ class SearchProgressiveOrchestrator {
             existingIds.add(entity.id);
             lyricSongs.add(entity.toSong().copyWith(matchedLyricSnippet: hit.matchingSnippet));
           }
+          // Place lyric-only hits BELOW strong title/catalog matches.
           if (lyricSongs.isNotEmpty) {
-            catalogSongs = [...lyricSongs, ...catalogSongs];
+            catalogSongs = [...catalogSongs, ...lyricSongs];
           }
         }
         catMovies = await LocalCatalogSearch.searchCatalogMovies(intent, limit: 8);

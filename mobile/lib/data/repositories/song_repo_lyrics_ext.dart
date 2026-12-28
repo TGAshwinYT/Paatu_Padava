@@ -6,6 +6,9 @@ Future<LyricsState> _getLyricsImpl({
   required String artist,
   String? album,
   int durationSeconds = 0,
+  String coverUrl = '',
+  String source = '',
+  String language = '',
 }) {
   return LyricsClient.instance.fetchLyrics(
     trackId: trackId,
@@ -13,6 +16,9 @@ Future<LyricsState> _getLyricsImpl({
     artist: artist,
     album: album,
     durationSeconds: durationSeconds,
+    coverUrl: coverUrl,
+    source: source,
+    language: language,
   );
 }
 
@@ -24,12 +30,15 @@ Future<LyricsState> _getLyricsForSongImpl(Song song) {
       duration = audioHandler.player.duration?.inSeconds ?? 0;
     }
   }
-  return SongRepository.getLyrics(
+  return _getLyricsImpl(
     trackId: song.id,
     title: song.title,
     artist: song.artist,
     album: song.album,
     durationSeconds: duration,
+    coverUrl: song.coverUrl,
+    source: song.source,
+    language: song.language ?? '',
   );
 }
 

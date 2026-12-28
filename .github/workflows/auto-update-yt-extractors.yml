@@ -86,7 +86,8 @@ jobs:
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          channel: 'stable'
+          flutter-version: '3.47.5'
           cache: true
 
       - name: Check Latest youtube_explode_dart
@@ -94,16 +95,23 @@ jobs:
         working-directory: mobile
         run: |
           flutter pub get
-          read -r CURRENT LATEST < <(dart pub outdated --json | python3 -c "
+          OUT=$(dart pub outdated --json | python3 -c "
           import json, sys
-          data = json.load(sys.stdin)
+          raw = sys.stdin.read()
+          try:
+              data = json.loads(raw) if raw.strip() else {}
+          except Exception:
+              data = {}
+          cur = lat = ''
           for p in data.get('packages', []):
               if p.get('package') == 'youtube_explode_dart':
-                  cur = (p.get('current') or {}).get('version', '')
-                  lat = (p.get('latest') or {}).get('version', '')
-                  print(cur, lat)
+                  cur = (p.get('current') or {}).get('version', '') or ''
+                  lat = (p.get('latest') or {}).get('version', '') or ''
                   break
+          print(f'{cur}|{lat}')
           ")
+          CURRENT="${OUT%%|*}"
+          LATEST="${OUT#*|}"
           echo "current=$CURRENT" >> "$GITHUB_OUTPUT"
           echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
           if [ -n "$LATEST" ] && [ "$CURRENT" != "$LATEST" ]; then
@@ -111,7 +119,7 @@ jobs:
             echo "New youtube_explode_dart available: $CURRENT -> $LATEST"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "youtube_explode_dart is already up to date ($CURRENT)."
+            echo "youtube_explode_dart is already up to date (${CURRENT:-current})."
           fi
 
       - name: Bump youtube_explode_dart & Verify

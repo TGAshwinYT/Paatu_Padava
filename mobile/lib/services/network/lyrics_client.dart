@@ -9,6 +9,8 @@ import '../../logic/lyrics/indic_romanizer.dart';
 import '../../domain/models/song.dart';
 import '../platform/app_logger.dart';
 import 'lyrics_fallback_providers.dart';
+import '../search/lyrics_search_service.dart';
+import '../../domain/models/track_entity.dart';
 import 'lyrics_sanitizer.dart';
 import 'lyrics_word_tag_parser.dart';
 
@@ -69,6 +71,7 @@ class LyricsClient {
   static const int _maxMemoryCacheSize = 100;
 
   final Map<String, LyricsState> _memoryCache = {};
+  final Map<String, ({String title, String artist, String? album, int duration})> _trackMeta = {};
   final Map<String, List<Map<String, dynamic>>> _candidatesCache = {};
 
   void _putCandidatesCache(String trackId, List<Map<String, dynamic>> candidates) {
@@ -419,6 +422,10 @@ class LyricsClient {
     String? album,
     int durationSeconds = 0,
   }) async {
+    if (trackId.isNotEmpty && title.isNotEmpty) {
+      if (_trackMeta.length >= 200) _trackMeta.remove(_trackMeta.keys.first);
+      _trackMeta[trackId] = (title: title, artist: artist, album: album, duration: durationSeconds);
+    }
     // 1. In-memory LRU cache check (0ms)
     final cachedMem = _memoryCache[trackId];
     if (cachedMem != null && cachedMem.status == LyricsStatus.loaded) {
@@ -458,6 +465,14 @@ class LyricsClient {
             );
             final state = LyricsState.loaded(lrc, dualLyrics: dual);
             _putMemoryCache(trackId, state);
+            _indexForLyricSearch(
+              trackId: trackId,
+              title: title,
+              artist: artist,
+              album: album,
+              durationSeconds: durationSeconds,
+              state: state,
+            );
             return state;
           }
         }
@@ -824,6 +839,33 @@ class LyricsClient {
     return null;
   }
 
+  static void _indexForLyricSearch({
+    required String trackId,
+    required String title,
+    required String artist,
+    String? album,
+    required int durationSeconds,
+    required LyricsState state,
+  }) {
+    if (state.status != LyricsStatus.loaded) return;
+    final text = state.lyrics ?? '';
+    if (trackId.isEmpty || title.isEmpty || text.trim().isEmpty) return;
+    final roman = state.dualLyrics?.englishLyrics;
+    LyricsSearchService.instance.indexLyrics(
+      TrackEntity(
+        id: trackId,
+        title: title,
+        artist: artist,
+        album: album ?? '',
+        duration: durationSeconds,
+        coverUrl: '',
+        source: trackId.length == 11 ? 'youtube' : 'saavn',
+      ),
+      text,
+      romanizedLyrics: (roman != null && roman != text) ? roman : null,
+    );
+  }
+
   void _putMemoryCache(String trackId, LyricsState state) {
     if (_memoryCache.length >= _maxMemoryCacheSize) {
       _memoryCache.remove(_memoryCache.keys.first);
@@ -832,6 +874,17 @@ class LyricsClient {
   }
 
   Future<void> _savePersistentCache(String trackId, String lrc, DualLyrics dual, {int durationSeconds = 0}) async {
+    final meta = _trackMeta[trackId];
+    if (meta != null) {
+      _indexForLyricSearch(
+        trackId: trackId,
+        title: meta.title,
+        artist: meta.artist,
+        album: meta.album,
+        durationSeconds: durationSeconds > 0 ? durationSeconds : meta.duration,
+        state: LyricsState.loaded(lrc, dualLyrics: dual),
+      );
+    }
     try {
       final box = await _getBox();
       if (box != null) {

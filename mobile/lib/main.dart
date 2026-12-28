@@ -10,6 +10,7 @@ import 'services/storage/download_manager.dart';
 import 'services/storage/favorites_manager.dart';
 import 'services/storage/search_history_manager.dart';
 import 'services/search/search_service.dart';
+import 'services/search/lyrics_search_service.dart';
 import 'services/storage/settings_manager.dart';
 import 'services/storage/playlist_manager.dart';
 import 'services/storage/playback_persistence_service.dart';
@@ -187,6 +188,7 @@ Future<void> _initDeferredServices() async {
       DynamicScraperConfigService.initLocal(),
       DefaultStreamResolver.init(),
       SearchClickFeedbackService.init(),
+      LyricsSearchService.instance.init(),
     ]);
     final cachedUid = AuthManager.currentUser?.id;
     if (cachedUid != null && cachedUid.isNotEmpty && cachedUid != 'guest') {

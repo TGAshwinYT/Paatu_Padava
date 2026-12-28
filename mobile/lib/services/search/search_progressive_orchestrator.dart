@@ -7,6 +7,7 @@ import '../youtube_client.dart';
 import '../network/connectivity_service.dart';
 import '../storage/settings_manager.dart';
 import 'fuzzy_search_service.dart';
+import 'lyrics_search_service.dart';
 import '../platform/error_handler.dart';
 import '../platform/app_logger.dart';
 import '../platform/artist_sanitizer.dart';
@@ -52,7 +53,9 @@ class SearchProgressiveOrchestrator {
         (language != null && language.isNotEmpty && language.toLowerCase() != 'all' && language.toLowerCase() != 'any' ? language : null);
 
     FuzzyCorrectionResult? autoCorrection;
-    if (!forceExactQuery && intent.cleanQuery.length > 3) {
+    final queryWordCount = intent.cleanQuery.split(RegExp(r'\s+')).where((t) => t.length >= 2).length;
+    // Skip word-by-word autocorrect on 4+ word queries (likely lyric phrases).
+    if (!forceExactQuery && intent.cleanQuery.length > 3 && queryWordCount < 4) {
       final candidate = FuzzySearchService.findCorrection(
         intent.cleanQuery,
         allowWordByWord: true,
@@ -291,6 +294,20 @@ class SearchProgressiveOrchestrator {
       List<Map<String, dynamic>> catArtists = [];
       try {
         catalogSongs = await LocalCatalogSearch.searchCatalogSongs(intent, language: effectiveLang, limit: limit);
+        final lyricHits = LyricsSearchService.instance.searchLyrics(intent.cleanQuery, limit: 6);
+        if (lyricHits.isNotEmpty) {
+          final existingIds = catalogSongs.map((s) => s.id).toSet();
+          final lyricSongs = <Song>[];
+          for (final hit in lyricHits) {
+            final entity = LyricsSearchService.instance.getSong(hit.songId);
+            if (entity == null || existingIds.contains(entity.id)) continue;
+            existingIds.add(entity.id);
+            lyricSongs.add(entity.toSong().copyWith(matchedLyricSnippet: hit.matchingSnippet));
+          }
+          if (lyricSongs.isNotEmpty) {
+            catalogSongs = [...lyricSongs, ...catalogSongs];
+          }
+        }
         catMovies = await LocalCatalogSearch.searchCatalogMovies(intent, limit: 8);
         catArtists = await LocalCatalogSearch.searchCatalogArtists(intent, limit: 6);
       } catch (e, stack) {

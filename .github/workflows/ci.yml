@@ -180,7 +180,7 @@ jobs:
         run: flutter build apk --config-only --debug
 
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '9.3.1'
 

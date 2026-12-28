@@ -27,7 +27,9 @@ pinned: false
 |---|---|---|
 | **`mobile/`** | Flutter (`Android`, `iOS`, `Windows Desktop`), `just_audio_media_kit`, Hive, SQLite FFI | Cross-platform player with adaptive 4-tier `DesktopShell`, SMTC hardware media keys, headphone-scoped Ear Balancer, gapless playback, LAN/Cloud PartySync, YouTube loopback Range proxy, and offline downloads |
 | **`rust_core/`** | Rust (`flutter_rust_bridge` 2.13, `wasm-pack`) | High-speed `Trigram` / `SymSpell` search, pulli-safe Tamil text normalization, and Mutex-guarded PCM16 karaoke DSP (`rust_core.dll` / `.so`) |
-| **`backend-data-hf/`** | FastAPI, Python 3.13, SQLAlchemy, Upstash Redis | Stream resolution & decryption, multi-provider search orchestration, JWT/JWKS auth, and collaborative recommendations |
+| **`backend-data-hf/`** | FastAPI, Python 3.13, SQLAlchemy, Upstash Redis | Stream resolution & decryption, multi-provider search orchestration, background Supabase `songs_index` writer, click/30s-play tracking, fallback app-update endpoint, and collaborative recommendations |
+| **`vercel-api/`** | FastAPI, Python serverless (`@vercel/python`), Upstash Redis | Always-on primary **Check for Update** (`/api/app-update` + signed `302` GitHub Releases redirect), and read-only `/music/search` backed by Supabase `pg_trgm` RPC (zero write/secret keys) |
+| **`supabase/`** | Postgres 17 + `pg_trgm`, Auth, RLS migrations | Auth (Email/Password + 6-digit OTP, Google Sign-In, disposable-email blocking hook), `songs_index` / `song_aliases` read-only search index, and `search_click_history` analytics |
 | **`tools/mcp/mcp_server.py`** | Model Context Protocol (MCP) | Local AI tooling bridge for search, smart shuffle, and recommendations |
 
 ---
@@ -47,10 +49,13 @@ Organized following standard product-engineering monorepo and layered Clean Arch
 ```text
 Paatu_Paaduva/
 ├── .github/                      # CI/CD workflows (Android, iOS, Windows Desktop, Rust, Backend, Security)
-├── backend-data-hf/              # FastAPI + Python 3.13 API, DES decryption & recommendation engine
+├── backend-data-hf/              # FastAPI + Python 3.13 API, DES decryption, index writer & recommendation engine
+├── vercel-api/                   # Slim serverless FastAPI (primary update check/redirect + read-only pg_trgm search)
+├── supabase/                     # Postgres migrations (songs_index, song_aliases, search_click_history, Auth hooks) & OTP setup
 ├── docs/                         # Architecture documentation & visual diagrams (docs/images/*.svg, *.jpg)
+├── plans/                        # Engineering & architecture plans
 ├── rust_core/                    # Shared Rust DSP & search core (FFI DLL/.so/XCFramework)
-├── scripts/                      # Developer launch & automation scripts (start_server.bat)
+├── scripts/                      # Developer launch & evaluation scripts (start_server.bat, eval_live_search_baseline.py)
 ├── tools/                        # AI & developer tooling (tools/mcp/mcp_server.py)
 ├── mobile/                       # Unified Flutter client (Android, iOS & Windows Desktop)
 │   ├── lib/
@@ -104,8 +109,21 @@ uvicorn main:app --reload --port 7860
 Run backend tests:
 ```bash
 cd backend-data-hf
+pytest tests/test_search_index_writer.py -v
+# or full suite:
 python -m unittest discover -s tests
 ```
+
+### 3. Edge Update & Read-Only Search API (`vercel-api/`)
+Deployed on Vercel with **Root Directory** set to `vercel-api/`. Requires `PRIVATE_RELEASES_TOKEN` (read-only on releases repo), `UPSTASH_REDIS_REST_URL`/`TOKEN`, and read-only `SUPABASE_URL`/`SUPABASE_ANON_KEY` (never `SUPABASE_SERVICE_ROLE_KEY`).
+```bash
+# Run mocked Vercel API tests
+pytest vercel-api/tests/test_app_update.py -v
+```
+
+### App Update Flow & Backwards Compatibility
+* **Current apps** (built with `VERCEL_UPDATE_BASE_URL`) check **Vercel first** (`6s` timeout) and automatically fall back to **Hugging Face Spaces** on error, `503`, or timeout. Failed download redirects also fall back to the HF download URL.
+* **Older apps** only call Hugging Face Spaces (`/api/app-update`). Because the response JSON schema is unchanged, older installs still detect and download newer releases normally, and automatically gain Vercel-first fallback once updated.
 
 ---
 

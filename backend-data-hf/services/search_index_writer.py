@@ -26,12 +26,14 @@ def _config() -> Optional[Tuple[str, str]]:
 
 
 def _headers(key: str, prefer: str = "resolution=merge-duplicates,return=minimal") -> Dict[str, str]:
-    return {
+    headers = {
         "apikey": key,
-        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "Prefer": prefer,
     }
+    if not key.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
 
 
 def _clean_text(value: Any, max_len: int) -> str:

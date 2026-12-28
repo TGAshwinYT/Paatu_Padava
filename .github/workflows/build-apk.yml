@@ -218,6 +218,7 @@ jobs:
           SPOTIFY_ID=$(printf '%s' "${{ secrets.SPOTIFY_CLIENT_ID }}" | tr -d '\r\n "' | sed "s/'//g")
           GOOGLE_CLIENT_ID=$(printf '%s' "${{ secrets.GOOGLE_WEB_CLIENT_ID }}" | tr -d '\r\n "' | sed "s/'//g")
           TURNSTILE_KEY=$(printf '%s' "${{ secrets.TURNSTILE_SITE_KEY }}" | tr -d '\r\n "' | sed "s/'//g")
+          VERCEL_URL=$(printf '%s' "${{ secrets.VERCEL_UPDATE_BASE_URL }}" | tr -d '\r\n "' | sed "s/'//g" | sed 's:/*$::')
 
           echo "Building APK with Git commit: $SHORT_SHA ($BUILD_TIME, run #${{ github.run_number }})..."
 
@@ -234,6 +235,7 @@ jobs:
                 "--dart-define=SPOTIFY_CLIENT_ID=$SPOTIFY_ID" \
                 "--dart-define=GOOGLE_WEB_CLIENT_ID=$GOOGLE_CLIENT_ID" \
                 "--dart-define=TURNSTILE_SITE_KEY=$TURNSTILE_KEY" \
+                "--dart-define=VERCEL_UPDATE_BASE_URL=$VERCEL_URL" \
                 "--dart-define=GIT_COMMIT=$SHORT_SHA" \
                 "--dart-define=BUILD_TIME=$BUILD_TIME"; then
               echo "✅ APK built successfully on attempt $i!"
@@ -328,6 +330,7 @@ jobs:
           SPOTIFY_ID=$(printf '%s' "${{ secrets.SPOTIFY_CLIENT_ID }}" | tr -d '\r\n "' | sed "s/'//g")
           GOOGLE_CLIENT_ID=$(printf '%s' "${{ secrets.GOOGLE_WEB_CLIENT_ID }}" | tr -d '\r\n "' | sed "s/'//g")
           TURNSTILE_KEY=$(printf '%s' "${{ secrets.TURNSTILE_SITE_KEY }}" | tr -d '\r\n "' | sed "s/'//g")
+          VERCEL_URL=$(printf '%s' "${{ secrets.VERCEL_UPDATE_BASE_URL }}" | tr -d '\r\n "' | sed "s/'//g" | sed 's:/*$::')
 
           echo "== 1. Compiling iOS Release IPA for Physical iPhones =="
           flutter build ios --release --no-codesign -t lib/main.dart \
@@ -339,6 +342,7 @@ jobs:
             "--dart-define=SPOTIFY_CLIENT_ID=$SPOTIFY_ID" \
             "--dart-define=GOOGLE_WEB_CLIENT_ID=$GOOGLE_CLIENT_ID" \
             "--dart-define=TURNSTILE_SITE_KEY=$TURNSTILE_KEY" \
+            "--dart-define=VERCEL_UPDATE_BASE_URL=$VERCEL_URL" \
             "--dart-define=GIT_COMMIT=$SHORT_SHA" \
             "--dart-define=BUILD_TIME=$BUILD_TIME"
 
@@ -357,6 +361,7 @@ jobs:
           SPOTIFY_ID=$(printf '%s' "${{ secrets.SPOTIFY_CLIENT_ID }}" | tr -d '\r\n "' | sed "s/'//g")
           GOOGLE_CLIENT_ID=$(printf '%s' "${{ secrets.GOOGLE_WEB_CLIENT_ID }}" | tr -d '\r\n "' | sed "s/'//g")
           TURNSTILE_KEY=$(printf '%s' "${{ secrets.TURNSTILE_SITE_KEY }}" | tr -d '\r\n "' | sed "s/'//g")
+          VERCEL_URL=$(printf '%s' "${{ secrets.VERCEL_UPDATE_BASE_URL }}" | tr -d '\r\n "' | sed "s/'//g" | sed 's:/*$::')
           GIT_SHA="${{ github.sha }}"
           SHORT_SHA="${GIT_SHA:0:7}"
           BUILD_TIME=$(TZ=Asia/Kolkata date +'%Y-%m-%d_%H:%M_IST')
@@ -367,6 +372,7 @@ jobs:
             "--dart-define=SPOTIFY_CLIENT_ID=$SPOTIFY_ID" \
             "--dart-define=GOOGLE_WEB_CLIENT_ID=$GOOGLE_CLIENT_ID" \
             "--dart-define=TURNSTILE_SITE_KEY=$TURNSTILE_KEY" \
+            "--dart-define=VERCEL_UPDATE_BASE_URL=$VERCEL_URL" \
             "--dart-define=GIT_COMMIT=$SHORT_SHA" \
             "--dart-define=BUILD_TIME=$BUILD_TIME"
 
@@ -435,6 +441,7 @@ jobs:
           $cleanKey = ("${{ secrets.SUPABASE_ANON_KEY }}" -replace '[\r\n"'']', '')
           $spotifyId = ("${{ secrets.SPOTIFY_CLIENT_ID }}" -replace '[\r\n"'']', '')
           $googleId = ("${{ secrets.GOOGLE_WEB_CLIENT_ID }}" -replace '[\r\n"'']', '')
+          $vercelUrl = ("${{ secrets.VERCEL_UPDATE_BASE_URL }}" -replace '[\r\n"'']', '').TrimEnd('/')
 
           flutter build windows --release -t lib/main.dart `
             --obfuscate `
@@ -444,6 +451,7 @@ jobs:
             "--dart-define=SUPABASE_ANON_KEY=$cleanKey" `
             "--dart-define=SPOTIFY_CLIENT_ID=$spotifyId" `
             "--dart-define=GOOGLE_WEB_CLIENT_ID=$googleId" `
+            "--dart-define=VERCEL_UPDATE_BASE_URL=$vercelUrl" `
             "--dart-define=GIT_COMMIT=$gitSha" `
             "--dart-define=BUILD_TIME=$buildTime"
 

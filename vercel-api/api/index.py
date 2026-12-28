@@ -254,6 +254,11 @@ def _build_changelog_since(
     return combined[:24] if combined else _extract_changelog_lines(latest.get("body"), limit=15)
 
 
+@app.get("/")
+async def root():
+    return {"status": "ok", "service": "paatu-padava-update-api"}
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
@@ -376,9 +381,10 @@ async def search_music_readonly(
     rpc_url = f"{supa_url}/rest/v1/rpc/search_songs_index"
     headers = {
         "apikey": supa_anon,
-        "Authorization": f"Bearer {supa_anon}",
         "Content-Type": "application/json",
     }
+    if not supa_anon.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {supa_anon}"
     payload = {
         "p_query": q.strip(),
         "p_language": norm_lang or None,

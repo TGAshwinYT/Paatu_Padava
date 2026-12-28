@@ -11,6 +11,14 @@ class _FakeResp:
         self.status_code = status_code
 
 
+def test_headers_omit_bearer_for_new_sb_keys():
+    sb_headers = writer._headers("sb_secret_example")
+    assert sb_headers["apikey"] == "sb_secret_example"
+    assert "Authorization" not in sb_headers
+    jwt_headers = writer._headers("eyJhbGciOiJIUzI1NiJ9.legacy")
+    assert jwt_headers["Authorization"] == "Bearer eyJhbGciOiJIUzI1NiJ9.legacy"
+
+
 def test_sanitize_song_row_validates_and_normalizes():
     assert writer.sanitize_song_row({"id": "", "title": "Song"}) is None
     assert writer.sanitize_song_row({"id": "abc", "title": ""}) is None
